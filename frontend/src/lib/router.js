@@ -14,6 +14,7 @@ export const NAV_GROUPS = [
     items: [
       { id: 'overview', path: '/overview', label: 'tab.overview', subtitle: 'sub.overview', icon: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z' },
       { id: 'flights', path: '/flights', label: 'tab.flights', subtitle: 'sub.flights', icon: 'M3 12h18M12 3v18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4' },
+      { id: 'replay', path: '/replay', label: 'tab.replay', subtitle: 'sub.replay', icon: 'M4 12a8 8 0 1 1 2.3 5.7M4 12V4m0 8h8M12 8l4 4-4 4' },
       { id: 'career', path: '/career', label: 'tab.career', subtitle: 'sub.career', icon: 'M12 3l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z' },
       { id: 'stats', path: '/stats', label: 'tab.stats', subtitle: 'sub.stats', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     ],

@@ -363,6 +363,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/history/events", s.handleHistoryEvents)
 	mux.HandleFunc("/api/history/chat", s.handleHistoryChat)
 	mux.HandleFunc("/api/history/missions", s.handleHistoryMissions)
+	mux.HandleFunc("/api/missions/", s.handleMissionTrack)
 	mux.HandleFunc("/api/debriefs", s.handleDebriefs)
 	mux.HandleFunc("/api/debriefs/", s.handleDebrief)
 	mux.HandleFunc("/api/stats/overview", s.handleStatsOverview)

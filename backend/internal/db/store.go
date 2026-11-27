@@ -32,6 +32,7 @@ type Store interface {
 	MissionsWithSource(source string, limit int) ([]model.Mission, error)
 	MissionsForPilot(pilot string, limit int) ([]model.Mission, error)
 	MissionsSince(sinceID int64, limit int) ([]model.Mission, error)
+	MissionByID(id int64) (model.Mission, error)
 
 	// Events, chat and statistics snapshots.
 	SaveEvent(missionID int64, e model.Event) error
@@ -48,6 +49,7 @@ type Store interface {
 	// Position tracking.
 	SaveSamples(missionID int64, samples []model.Sample) error
 	SaveLoss(missionID int64, s model.Sample) error
+	MissionTrack(missionID int64, limit int, units []string) (model.MissionTrack, error)
 	PruneTracking(olderThan time.Duration) (int64, error)
 
 	// Debriefs.

@@ -24,6 +24,20 @@ func (d *DB) OpenMissionID() int64 {
 	return id
 }
 
+// MissionByID returns one mission with its uploader name, or sql.ErrNoRows.
+func (d *DB) MissionByID(id int64) (model.Mission, error) {
+	var m model.Mission
+	err := d.sql.QueryRow(
+		`SELECT m.id, m.name, COALESCE(m.theatre,''), COALESCE(m.source,'live'), m.started_at,
+		        COALESCE(m.ended_at,0), COALESCE(m.winner,''), COALESCE(m.owner_id,0),
+		        COALESCE(u.username,'')
+		 FROM missions m LEFT JOIN users u ON u.id = m.owner_id
+		 WHERE m.id = ?`, id,
+	).Scan(&m.ID, &m.Name, &m.Theatre, &m.Source, &m.StartedAt,
+		&m.EndedAt, &m.Winner, &m.OwnerID, &m.Uploader)
+	return m, err
+}
+
 // EndOpenMission closes the open mission and records the winner.
 func (d *DB) EndOpenMission(winner string) error {
 	_, err := d.sql.Exec(

@@ -4,6 +4,7 @@
   import OverviewPanel from './lib/OverviewPanel.svelte';
   import ServerOverview from './lib/ServerOverview.svelte';
   import FlightsPanel from './lib/FlightsPanel.svelte';
+  import ReplayPanel from './lib/ReplayPanel.svelte';
   import CareerPanel from './lib/CareerPanel.svelte';
   import StatsPanel from './lib/StatsPanel.svelte';
   import ChecklistsPanel from './lib/ChecklistsPanel.svelte';
@@ -229,6 +230,8 @@
         <div class="view"><OverviewPanel /></div>
       {:else if $routeID === 'flights'}
         <div class="view"><FlightsPanel /></div>
+      {:else if $routeID === 'replay'}
+        <div class="view"><ReplayPanel /></div>
       {:else if $routeID === 'career'}
         <div class="view"><CareerPanel /></div>
       {:else if $routeID === 'stats'}

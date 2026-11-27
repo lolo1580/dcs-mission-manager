@@ -7,6 +7,8 @@
   import EmptyState from './ui/EmptyState.svelte';
   import Skeleton from './ui/Skeleton.svelte';
   import { fmtTime } from './debriefs.js';
+  import { replayMission } from './replay.js';
+  import { navigate } from './router.js';
 
   let missions = [];
   let debriefs = [];
@@ -132,6 +134,11 @@
   function title(flight) {
     return flight.mission?.name || flight.debrief?.mission || `#${flight.mission?.id ?? flight.debrief?.id}`;
   }
+
+  function openReplay(missionId) {
+    replayMission.set(missionId);
+    navigate('replay');
+  }
 </script>
 
 <section class="flights">
@@ -214,6 +221,12 @@
                 {#if selected.mission?.uploader}· {$t('flights.uploader')}: {selected.mission.uploader}{/if}
               </p>
             </div>
+            {#if selected.mission}
+              <button class="btn ghost replay-btn" on:click={() => openReplay(selected.mission.id)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+                {$t('flights.replay')}
+              </button>
+            {/if}
           </header>
 
           {#if selected.mission}
@@ -400,6 +413,20 @@
     margin: 0.15rem 0 0;
     color: var(--muted);
     font-size: 0.75rem;
+  }
+
+  .replay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    align-self: flex-start;
+    white-space: nowrap;
+  }
+
+  .replay-btn svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    fill: currentColor;
   }
 
   .meta-grid {
