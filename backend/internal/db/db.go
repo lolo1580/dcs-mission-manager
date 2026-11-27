@@ -244,6 +244,7 @@ CREATE TABLE IF NOT EXISTS checklist_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_checklist_runs_checklist ON checklist_runs(checklist_uid, finished_at DESC);
 CREATE INDEX IF NOT EXISTS idx_checklist_runs_owner ON checklist_runs(owner_id, finished_at DESC);
+CREATE INDEX IF NOT EXISTS idx_checklist_runs_sync ON checklist_runs(sync_revision);
 
 -- Server-wide revision counter for document synchronisation.
 CREATE TABLE IF NOT EXISTS server_meta (
