@@ -173,7 +173,6 @@
   }
 
   function closeHistory() {
-    if (historyLoading) return;
     historyOpen = false;
     historyChecklist = null;
     historyRuns = [];
