@@ -289,9 +289,12 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		// another member, is skipped rather than blocking the whole push: the
 		// desktop has already cleared its progress and the run is not useful
 		// without a visible checklist.
-		if _, err := s.auth.ChecklistFor(run.ChecklistUID, user.ID, admin); err != nil {
+		if _, err := s.auth.ChecklistFor(run.ChecklistUID, user.ID, admin); errors.Is(err, sql.ErrNoRows) {
 			skippedRuns++
 			continue
+		} else if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("run %d: %v", i+1, err)})
+			return
 		}
 		saved, _, err := s.auth.UpsertChecklistRunFromSync(user.ID, admin, accountLabel(user), run)
 		if err != nil {
