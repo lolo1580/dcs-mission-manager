@@ -26,8 +26,8 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   récentes et les check-lists.
 - **Toasts avec annulation** pour la quarantaine d'un mod/d'une livrée et la
   suppression d'une check-list.
-- **Filtres persistants** sur les vols, check-lists, mods, livrées, statistiques
-  et aérodromes.
+- **Filtres et tri persistants** sur les vols, check-lists, mods, livrées,
+  statistiques et aérodromes.
 - Tests des helpers frontend (`npm test`) dans la CI.
 
 ### Modifié

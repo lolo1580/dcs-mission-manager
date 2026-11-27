@@ -21,6 +21,7 @@
   const uploaderFilter = persisted('flights.uploader', '');
   const pilotFilter = persisted('flights.pilot', '');
   const mineOnly = persisted('flights.mineOnly', false);
+  const sort = persisted('flights.sort', 'recent');
   let selectedKey = '';
   let pilots = [];
 
@@ -98,6 +99,11 @@
     if ($uploaderFilter && flight.mission?.uploader !== $uploaderFilter) return false;
     if ($mineOnly && $isServer && flight.mission?.ownerId !== $sessionUser?.id) return false;
     return true;
+  }).sort((a, b) => {
+    if ($sort === 'oldest') return flightTime(a) - flightTime(b);
+    if ($sort === 'name') return title(a).localeCompare(title(b));
+    if ($sort === 'duration') return flightDuration(b) - flightDuration(a);
+    return flightTime(b) - flightTime(a);
   });
 
   $: if (flights.length > 0 && !flights.some((flight) => flight.key === selectedKey)) {
@@ -136,6 +142,16 @@
     return flight.mission?.name || flight.debrief?.mission || `#${flight.mission?.id ?? flight.debrief?.id}`;
   }
 
+  function flightTime(flight) {
+    return flight.mission?.endedAt || flight.mission?.startedAt || flight.debrief?.createdAt || 0;
+  }
+
+  function flightDuration(flight) {
+    const mission = flight.mission;
+    if (!mission?.startedAt) return 0;
+    return Math.max(0, (mission.endedAt || Date.now()) - mission.startedAt);
+  }
+
   function openReplay(missionId) {
     replayMission.set(missionId);
     navigate('replay');
@@ -154,6 +170,12 @@
       <option value="all">{$t('flights.sourceAll')}</option>
       <option value="live">{$t('flights.sourceLive')}</option>
       <option value="test">{$t('flights.sourceTest')}</option>
+    </select>
+    <select bind:value={$sort} aria-label={$t('flights.sort')}>
+      <option value="recent">{$t('flights.sortRecent')}</option>
+      <option value="oldest">{$t('flights.sortOldest')}</option>
+      <option value="name">{$t('flights.sortName')}</option>
+      <option value="duration">{$t('flights.sortDuration')}</option>
     </select>
     {#if pilots.length > 0}
       <select value={$pilotFilter} aria-label={$t('flights.pilot')}

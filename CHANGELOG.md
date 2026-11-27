@@ -25,8 +25,8 @@ to [semantic versioning](https://semver.org/).
 - **Command palette** (`Ctrl`/`Cmd`+`K`) for pages, recent missions and
   checklists.
 - **Undo toasts** for mod/livery quarantine and checklist deletion.
-- **Persistent filters** across flights, checklists, mods, liveries, statistics
-  and airfields.
+- **Persistent filters and sort order** across flights, checklists, mods,
+  liveries, statistics and airfields.
 - Frontend helper tests (`npm test`) in CI.
 
 ### Changed
