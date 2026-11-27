@@ -98,6 +98,12 @@ func IsInputArchive(categories []string) bool {
 // folder under Config\Input is included (including root files such as
 // disabled.lua); otherwise only the named aircraft folders are archived.
 func CreateMappings(savedGames, outDir string, aircraft []string, appVersion string) (Archive, error) {
+	return CreateMappingsTagged(savedGames, outDir, aircraft, appVersion, "")
+}
+
+// CreateMappingsTagged is CreateMappings with a manifest tag ("auto" for the
+// scheduled backup), so retention can prune it.
+func CreateMappingsTagged(savedGames, outDir string, aircraft []string, appVersion, tag string) (Archive, error) {
 	if savedGames == "" {
 		return Archive{}, fmt.Errorf("DCS Saved Games folder not found")
 	}
@@ -120,9 +126,9 @@ func CreateMappings(savedGames, outDir string, aircraft []string, appVersion str
 		return Archive{}, err
 	}
 
-	name := uniqueMappingName(outDir)
+	name := uniqueMappingName(outDir, tag)
 	path := filepath.Join(outDir, name)
-	if err := createMappingsTo(savedGames, inputDir, path, selected, appVersion); err != nil {
+	if err := createMappingsTo(savedGames, inputDir, path, selected, appVersion, tag); err != nil {
 		return Archive{}, err
 	}
 	a, err := readArchive(path)
@@ -164,8 +170,8 @@ func normalizeAircraft(inputDir string, aircraft []string) ([]string, error) {
 	return out, nil
 }
 
-func uniqueMappingName(dir string) string {
-	base := "dcsmanager-mappings-" + time.Now().Format("20060102-150405")
+func uniqueMappingName(dir, tag string) string {
+	base := strings.TrimSuffix(archiveName("mappings", tag), ".zip")
 	name := base + ".zip"
 	for i := 1; i <= 100; i++ {
 		_, err := os.Stat(filepath.Join(dir, name))
@@ -177,7 +183,7 @@ func uniqueMappingName(dir string) string {
 	return fmt.Sprintf("%s-%d.zip", base, time.Now().UnixNano())
 }
 
-func createMappingsTo(savedGames, inputDir, path string, aircraft []string, appVersion string) (err error) {
+func createMappingsTo(savedGames, inputDir, path string, aircraft []string, appVersion, tag string) (err error) {
 	tmp := path + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -240,6 +246,7 @@ func createMappingsTo(savedGames, inputDir, path string, aircraft []string, appV
 		CreatedAt:  time.Now().UTC(),
 		SavedGames: filepath.Base(savedGames),
 		AppVersion: appVersion,
+		Tag:        tag,
 		Categories: []string{"input"},
 		Aircraft:   aircraft,
 		Entries:    entries,

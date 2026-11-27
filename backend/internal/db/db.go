@@ -209,6 +209,42 @@ CREATE TABLE IF NOT EXISTS checklists (
 );
 CREATE INDEX IF NOT EXISTS idx_checklists_updated ON checklists(updated_at);
 
+-- Per-account library preferences: favourites and an explicit order. Position
+-- is -1 until the player reorders the library, so new checklists still appear
+-- by recency on a fresh account.
+CREATE TABLE IF NOT EXISTS checklist_prefs (
+	owner_id   INTEGER NOT NULL,
+	uid        TEXT NOT NULL,
+	favorite   INTEGER NOT NULL DEFAULT 0,
+	position   INTEGER NOT NULL DEFAULT -1,
+	updated_at INTEGER NOT NULL,
+	PRIMARY KEY(owner_id, uid)
+);
+CREATE INDEX IF NOT EXISTS idx_checklist_prefs_owner ON checklist_prefs(owner_id);
+
+-- Completed checklist runs. Progress itself stays local to each device; a run
+-- is appended when the player finishes or stops an execution, so the squadron
+-- can see a shared history without fighting over a live counter.
+CREATE TABLE IF NOT EXISTS checklist_runs (
+	id             INTEGER PRIMARY KEY AUTOINCREMENT,
+	run_uid        TEXT NOT NULL UNIQUE,
+	checklist_uid  TEXT NOT NULL,
+	owner_id       INTEGER,
+	owner_name     TEXT,
+	aircraft       TEXT,
+	checked        INTEGER NOT NULL DEFAULT 0,
+	total          INTEGER NOT NULL DEFAULT 0,
+	completed      INTEGER NOT NULL DEFAULT 0,
+	started_at     INTEGER NOT NULL,
+	finished_at    INTEGER NOT NULL,
+	device         TEXT,
+	deleted_at     INTEGER,
+	sync_revision  INTEGER NOT NULL DEFAULT 0,
+	dirty          INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_checklist_runs_checklist ON checklist_runs(checklist_uid, finished_at DESC);
+CREATE INDEX IF NOT EXISTS idx_checklist_runs_owner ON checklist_runs(owner_id, finished_at DESC);
+
 -- Server-wide revision counter for document synchronisation.
 CREATE TABLE IF NOT EXISTS server_meta (
 	key   TEXT PRIMARY KEY,

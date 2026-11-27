@@ -208,6 +208,7 @@ type documentPush struct {
 	ClientID   string                `json:"clientId"`
 	Plans      []flightplan.Plan     `json:"plans"`
 	Checklists []checklist.Checklist `json:"checklists"`
+	Runs       []checklist.Run       `json:"runs"`
 }
 
 func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +234,7 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "malformed document push"})
 		return
 	}
-	if len(payload.Plans) > 500 || len(payload.Checklists) > 500 {
+	if len(payload.Plans) > 500 || len(payload.Checklists) > 500 || len(payload.Runs) > 500 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "too many documents (500 maximum each)"})
 		return
 	}
@@ -275,15 +276,48 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		checklists = append(checklists, saved)
 	}
 
-	_ = s.auth.Audit(user.ID, "sync_documents", fmt.Sprintf("%s: %d plan(s), %d checklist(s), %d conflict(s)",
-		payload.ClientID, len(plans), len(checklists), conflicts))
+	runs := make([]checklist.Run, 0, len(payload.Runs))
+	for i := range payload.Runs {
+		run := payload.Runs[i]
+		if err := checklist.NormalizeRun(&run); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("run %d: %v", i+1, err)})
+			return
+		}
+		// The checklist itself was pushed earlier in this request (or exists
+		// already); refusing a run for an invisible checklist prevents a member
+		// from attaching history to somebody else's private procedure.
+		if _, err := s.auth.ChecklistFor(run.ChecklistUID, user.ID, admin); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": fmt.Sprintf("run %d: checklist not found", i+1),
+			})
+			return
+		}
+		saved, _, err := s.auth.UpsertChecklistRunFromSync(user.ID, admin, accountLabel(user), run)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("run %d: %v", i+1, err)})
+			return
+		}
+		runs = append(runs, saved)
+	}
+
+	_ = s.auth.Audit(user.ID, "sync_documents", fmt.Sprintf("%s: %d plan(s), %d checklist(s), %d run(s), %d conflict(s)",
+		payload.ClientID, len(plans), len(checklists), len(runs), conflicts))
 	cursor, _ := s.auth.SyncCursor()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"plans":      plans,
 		"checklists": checklists,
+		"runs":       runs,
 		"conflicts":  conflicts,
 		"cursor":     cursor,
 	})
+}
+
+// accountLabel is the name shown next to a shared run.
+func accountLabel(user auth.User) string {
+	if strings.TrimSpace(user.DisplayName) != "" {
+		return strings.TrimSpace(user.DisplayName)
+	}
+	return user.Username
 }
 
 func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
@@ -313,6 +347,11 @@ func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	runs, err := s.auth.SyncChecklistRuns(since, user.ID, admin, 500)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
 	cursor, err := s.auth.SyncCursor()
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -324,9 +363,13 @@ func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
 	if checklists == nil {
 		checklists = []checklist.Checklist{}
 	}
+	if runs == nil {
+		runs = []checklist.Run{}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"plans":      plans,
 		"checklists": checklists,
+		"runs":       runs,
 		"cursor":     cursor,
 	})
 }

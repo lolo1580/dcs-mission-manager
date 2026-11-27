@@ -297,6 +297,7 @@ func (c *Client) Upload(ctx context.Context) (Result, error) {
 // DocumentResult reports the documents exchanged by SyncDocuments.
 type DocumentResult struct {
 	Checklists int `json:"checklists"`
+	Runs       int `json:"runs"`
 	Conflicts  int `json:"conflicts"`
 }
 
@@ -320,6 +321,10 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	if err != nil {
 		return DocumentResult{}, cursor, err
 	}
+	runs, err := database.ExportChecklistRunsForSync(500)
+	if err != nil {
+		return DocumentResult{}, cursor, err
+	}
 
 	pullURL := c.BaseURL + "/api/sync/pull?since=" + strconv.FormatInt(cursor, 10)
 	pullReq, err := http.NewRequestWithContext(ctx, http.MethodGet, pullURL, nil)
@@ -337,6 +342,7 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	var pulled struct {
 		Checklists []checklist.Checklist `json:"checklists"`
+		Runs       []checklist.Run       `json:"runs"`
 		Cursor     int64                 `json:"cursor"`
 	}
 	if err := json.NewDecoder(io.LimitReader(pullResp.Body, 32<<20)).Decode(&pulled); err != nil {
@@ -347,12 +353,18 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 			return DocumentResult{}, cursor, err
 		}
 	}
+	for _, item := range pulled.Runs {
+		if _, err := database.ApplySyncedChecklistRun(item); err != nil {
+			return DocumentResult{}, cursor, err
+		}
+	}
 	nextCursor := pulled.Cursor
 
 	push := struct {
 		ClientID   string                `json:"clientId"`
 		Checklists []checklist.Checklist `json:"checklists"`
-	}{ClientID: c.ClientID, Checklists: checklists}
+		Runs       []checklist.Run       `json:"runs"`
+	}{ClientID: c.ClientID, Checklists: checklists, Runs: runs}
 	body, err := json.Marshal(push)
 	if err != nil {
 		return DocumentResult{}, cursor, err
@@ -373,6 +385,7 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	var pushed struct {
 		Checklists []checklist.Checklist `json:"checklists"`
+		Runs       []checklist.Run       `json:"runs"`
 		Conflicts  int                   `json:"conflicts"`
 		Cursor     int64                 `json:"cursor"`
 	}
@@ -384,7 +397,15 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 			return DocumentResult{}, cursor, err
 		}
 	}
+	for _, item := range pushed.Runs {
+		if _, err := database.ApplySyncedChecklistRun(item); err != nil {
+			return DocumentResult{}, cursor, err
+		}
+	}
 	if err := database.MarkChecklistsSynced(checklists); err != nil {
+		return DocumentResult{}, cursor, err
+	}
+	if err := database.MarkChecklistRunsSynced(runs); err != nil {
 		return DocumentResult{}, cursor, err
 	}
 	if pushed.Cursor > nextCursor {
@@ -392,6 +413,7 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	return DocumentResult{
 		Checklists: len(pushed.Checklists),
+		Runs:       len(pushed.Runs),
 		Conflicts:  pushed.Conflicts,
 	}, nextCursor, nil
 }

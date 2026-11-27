@@ -385,6 +385,9 @@ func Run(onReady func(addr string)) error {
 	log.Printf("tracker: sampling every %s (grace %s, retention %s)",
 		cfg.TrackInterval, cfg.TrackGrace, cfg.TrackRetention)
 
+	// ---- Scheduled profile backups ----------------------------------------
+	startAutoBackup(cfg, ctx.Done())
+
 	// Listen ourselves rather than calling ListenAndServe, so that a port of 0
 	// can be resolved to the real one before the window is opened.
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)

@@ -407,6 +407,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/career", s.handleCareer)
 	mux.HandleFunc("/api/backup", s.handleBackup)
 	mux.HandleFunc("/api/backup/categories", s.handleBackupCategories)
+	mux.HandleFunc("/api/backup/settings", s.handleBackupSettings)
 	mux.HandleFunc("/api/backup/restore", s.handleBackupRestore)
 	mux.HandleFunc("/api/backup/mappings", s.handleBackupMappings)
 	mux.HandleFunc("/api/backup/mappings/restore", s.handleBackupMappingsRestore)

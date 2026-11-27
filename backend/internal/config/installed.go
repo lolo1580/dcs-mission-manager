@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -30,10 +31,27 @@ const DatabaseFile = "dcsmanager.db"
 // Manager build.
 const LegacyDatabaseFile = "flightsimmanager.db"
 
+// BackupSettings is the scheduled profile backup chosen in Settings. It lives
+// in settings.json rather than the database so the scheduler can read it
+// before the database is opened, and so a portable copy keeps its own schedule.
+type BackupSettings struct {
+	Auto       bool     `json:"auto,omitempty"`
+	Interval   string   `json:"interval,omitempty"` // "daily" or "weekly"
+	Hour       int      `json:"hour,omitempty"`     // local time, 0-23
+	Retention  int      `json:"retention,omitempty"`
+	Categories []string `json:"categories,omitempty"`
+	Mappings   bool     `json:"mappings,omitempty"`
+	LastRun    int64    `json:"lastRun,omitempty"`
+	LastResult string   `json:"lastResult,omitempty"`
+}
+
 type UserSettings struct {
 	SavedGames string `json:"savedGames,omitempty"`
 	ChartsDir  string `json:"chartsDir,omitempty"`
 	DCSInstall string `json:"dcsInstall,omitempty"`
+	// Backup is the scheduled profile backup. It is optional; older settings
+	// files simply leave it zero-valued.
+	Backup BackupSettings `json:"backup,omitempty"`
 	// ServerURL, SyncToken and ClientID configure the optional upload to a
 	// DCS Manager server. The token is a personal API token created on that
 	// server; it is kept in this file, which is readable only by the user.
@@ -241,7 +259,7 @@ func migrateLegacyData(legacy, root string) error {
 	if merged.ChartsDir == "" {
 		merged.ChartsDir = legacySettings.ChartsDir
 	}
-	if merged != (UserSettings{}) {
+	if !reflect.DeepEqual(merged, UserSettings{}) {
 		if err := WriteUserSettings(root, merged); err != nil {
 			return err
 		}

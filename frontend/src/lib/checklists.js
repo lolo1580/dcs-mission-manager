@@ -15,6 +15,26 @@ export const checklistsError = writable('');
 /** False when the backend runs without persistence. */
 export const checklistsEnabled = writable(true);
 
+/** Per-account favourites and explicit order. */
+export const checklistPrefs = writable([]);
+/** Latest run per checklist, for the "last execution" badge. */
+export const latestRuns = writable([]);
+
+/**
+ * Keep only the most recent run of each checklist. The API returns runs in
+ * reverse chronological order, so the first occurrence wins.
+ */
+function latestByChecklist(runs) {
+  const seen = new Set();
+  const out = [];
+  for (const run of runs ?? []) {
+    if (seen.has(run.checklistUid)) continue;
+    seen.add(run.checklistUid);
+    out.push(run);
+  }
+  return out;
+}
+
 export async function loadChecklists() {
   checklistsLoading.set(true);
   checklistsError.set('');
@@ -25,11 +45,101 @@ export async function loadChecklists() {
     const enabled = body.enabled !== false;
     checklistsEnabled.set(enabled);
     checklists.set(enabled ? body.checklists ?? [] : []);
+    checklistPrefs.set(enabled ? body.prefs ?? [] : []);
+    latestRuns.set(enabled ? latestByChecklist(body.latestRuns) : []);
   } catch (error) {
     checklistsError.set(tNow('checklist.error', { detail: error.message }));
   } finally {
     checklistsLoading.set(false);
   }
+}
+
+/**
+ * Sort the library by explicit position, then by recency for checklists the
+ * player has not ordered yet.
+ */
+export function sortChecklists(list, prefs) {
+  const byUID = new Map((prefs ?? []).map((pref) => [pref.uid, pref]));
+  return [...(list ?? [])].sort((a, b) => {
+    const prefA = byUID.get(a.uid);
+    const prefB = byUID.get(b.uid);
+    const positionA = prefA && prefA.position >= 0 ? prefA.position : Number.MAX_SAFE_INTEGER;
+    const positionB = prefB && prefB.position >= 0 ? prefB.position : Number.MAX_SAFE_INTEGER;
+    if (positionA !== positionB) return positionA - positionB;
+    return (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
+  });
+}
+
+/** Upsert the whole preference batch used for favourites and reordering. */
+export async function saveChecklistPrefs(prefs) {
+  const response = await fetch('/api/checklists/prefs', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefs }),
+  });
+  if (!response.ok) {
+    let detail = `${response.status}`;
+    try {
+      const body = await response.json();
+      if (body?.error) detail = body.error;
+    } catch {
+      /* keep the status */
+    }
+    throw new Error(detail);
+  }
+  const body = await response.json();
+  const saved = body.prefs ?? [];
+  checklistPrefs.set(saved);
+  return saved;
+}
+
+/** Record one finished execution and refresh the card badge. */
+export async function saveChecklistRun(checklist, progress, options = {}) {
+  const checked = Array.isArray(progress?.checked) ? progress.checked.length : 0;
+  const total = checklist?.items?.length ?? 0;
+  const now = Date.now();
+  const run = {
+    runUid:
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `run_${crypto.randomUUID()}`
+        : `run_${now}_${Math.random().toString(36).slice(2, 10)}`,
+    checklistUid: checklist.uid,
+    aircraft: checklist.aircraft ?? '',
+    checked,
+    total,
+    completed: Boolean(options.completed),
+    startedAt: progress?.startedAt || now,
+    finishedAt: now,
+    device: options.device ?? '',
+  };
+  const response = await fetch(`/api/checklists/${encodeURIComponent(checklist.uid)}/runs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(run),
+  });
+  if (!response.ok) {
+    let detail = `${response.status}`;
+    try {
+      const body = await response.json();
+      if (body?.error) detail = body.error;
+    } catch {
+      /* keep the status */
+    }
+    throw new Error(detail);
+  }
+  const saved = await response.json();
+  latestRuns.update((list) => latestByChecklist([saved, ...list]));
+  return saved;
+}
+
+/** Read the shared execution history of one checklist. */
+export async function loadChecklistRuns(uid, limit = 20) {
+  const response = await fetch(
+    `/api/checklists/${encodeURIComponent(uid)}/runs?limit=${encodeURIComponent(limit)}`
+  );
+  if (!response.ok) throw new Error(`${response.status}`);
+  const body = await response.json();
+  return body.runs ?? [];
 }
 
 /** Create or update a checklist. The server upserts on the uid. */
@@ -66,6 +176,8 @@ export async function deleteChecklist(uid) {
     throw new Error(`${response.status}`);
   }
   checklists.update((list) => list.filter((item) => item.uid !== uid));
+  checklistPrefs.update((list) => list.filter((pref) => pref.uid !== uid));
+  latestRuns.update((list) => list.filter((run) => run.checklistUid !== uid));
   clearProgress(uid);
 }
 
@@ -78,14 +190,15 @@ const PROGRESS_PREFIX = 'dcsmanager.checklist.progress.';
 export function loadProgress(uid) {
   try {
     const raw = localStorage.getItem(PROGRESS_PREFIX + uid);
-    if (!raw) return { checked: [], current: 0 };
+    if (!raw) return { checked: [], current: 0, startedAt: 0 };
     const parsed = JSON.parse(raw);
     return {
       checked: Array.isArray(parsed.checked) ? parsed.checked : [],
       current: Number.isInteger(parsed.current) ? parsed.current : 0,
+      startedAt: Number.isFinite(parsed.startedAt) ? parsed.startedAt : 0,
     };
   } catch {
-    return { checked: [], current: 0 };
+    return { checked: [], current: 0, startedAt: 0 };
   }
 }
 

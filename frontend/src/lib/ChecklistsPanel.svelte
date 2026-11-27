@@ -8,8 +8,14 @@
     checklistsLoading,
     checklistsError,
     checklistsEnabled,
+    checklistPrefs,
+    latestRuns,
     loadChecklists,
     saveChecklist,
+    saveChecklistPrefs,
+    saveChecklistRun,
+    loadChecklistRuns,
+    sortChecklists,
     deleteChecklist,
     loadProgress,
     saveProgress,
@@ -31,26 +37,39 @@
   let query = '';
   let phaseFilter = '';
   let aircraftFilter = '';
+  let favoriteOnly = false;
 
   let editorOpen = false;
   let draft = null;
   let editError = '';
   let saving = false;
 
+  let historyOpen = false;
+  let historyChecklist = null;
+  let historyRuns = [];
+  let historyLoading = false;
+
+  let dragUid = '';
+  let dragOverUid = '';
+
   let importInput;
   let running = null;
-  let progress = { checked: [], current: 0 };
+  let progress = { checked: [], current: 0, startedAt: 0 };
   let activeItem = 0;
+  let savingRun = false;
 
   onMount(loadChecklists);
 
   $: aircrafts = [...new Set($checklists.map((item) => item.aircraft).filter(Boolean))].sort();
   $: templates = builtinTemplates($lang);
-  $: visible = $checklists.filter((item) => {
+  $: prefsByUID = new Map($checklistPrefs.map((pref) => [pref.uid, pref]));
+  $: ordered = sortChecklists($checklists, $checklistPrefs);
+  $: visible = ordered.filter((item) => {
     const text = `${item.name} ${item.aircraft ?? ''} ${item.description ?? ''}`.toLowerCase();
     if (query && !text.includes(query.trim().toLowerCase())) return false;
     if (phaseFilter && item.phase !== phaseFilter) return false;
     if (aircraftFilter && item.aircraft !== aircraftFilter) return false;
+    if (favoriteOnly && !isFavorite(item)) return false;
     return true;
   });
 
@@ -61,6 +80,131 @@
   function canEditChecklist(checklist) {
     if (!$isServer || !checklist.ownerId) return true;
     return checklist.ownerId === $sessionUser?.id || $sessionUser?.role === 'admin';
+  }
+
+  function isFavorite(checklist) {
+    return Boolean(prefsByUID.get(checklist.uid)?.favorite);
+  }
+
+  function lastRunOf(checklist) {
+    return $latestRuns.find((run) => run.checklistUid === checklist.uid) ?? null;
+  }
+
+  async function toggleFavorite(checklist) {
+    const current = prefsByUID.get(checklist.uid) ?? { uid: checklist.uid, position: -1 };
+    const next = [
+      ...$checklistPrefs.filter((pref) => pref.uid !== checklist.uid),
+      { uid: checklist.uid, favorite: !current.favorite, position: current.position ?? -1 },
+    ];
+    try {
+      await saveChecklistPrefs(next);
+    } catch (error) {
+      showToast($t('checklist.prefsError', { detail: error.message }), 'error');
+    }
+  }
+
+  /**
+   * Persist a full order. Assigning dense positions to every card keeps the
+   * order stable even when the player later removes one of them.
+   */
+  async function persistOrder(list) {
+    const prefs = list.map((item, index) => ({
+      uid: item.uid,
+      favorite: isFavorite(item),
+      position: index,
+    }));
+    try {
+      await saveChecklistPrefs(prefs);
+    } catch (error) {
+      showToast($t('checklist.prefsError', { detail: error.message }), 'error');
+    }
+  }
+
+  function moveChecklist(checklist, delta) {
+    const list = ordered.slice();
+    const index = list.findIndex((item) => item.uid === checklist.uid);
+    if (index < 0) return;
+    // Skip cards hidden by the current filters so the visible neighbour is the
+    // one that actually moves.
+    let target = index + delta;
+    while (target >= 0 && target < list.length && !visible.some((item) => item.uid === list[target].uid)) {
+      target += delta;
+    }
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    persistOrder(list);
+  }
+
+  function startDrag(event, checklist) {
+    dragUid = checklist.uid;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', checklist.uid);
+    }
+  }
+
+  function dropOn(checklist) {
+    const sourceUID = dragUid;
+    dragUid = '';
+    dragOverUid = '';
+    if (!sourceUID || sourceUID === checklist.uid) return;
+    const list = ordered.slice();
+    const from = list.findIndex((item) => item.uid === sourceUID);
+    const to = list.findIndex((item) => item.uid === checklist.uid);
+    if (from < 0 || to < 0) return;
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    persistOrder(list);
+  }
+
+  async function openHistory(checklist) {
+    historyChecklist = checklist;
+    historyRuns = [];
+    historyOpen = true;
+    historyLoading = true;
+    try {
+      historyRuns = await loadChecklistRuns(checklist.uid, 30);
+    } catch (error) {
+      showToast($t('checklist.historyError', { detail: error.message }), 'error');
+    } finally {
+      historyLoading = false;
+    }
+  }
+
+  function closeHistory() {
+    if (historyLoading) return;
+    historyOpen = false;
+    historyChecklist = null;
+    historyRuns = [];
+  }
+
+  function formatRunDate(ms) {
+    if (!ms) return '—';
+    return new Date(ms).toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  async function finishRun() {
+    if (!running || savingRun) return;
+    savingRun = true;
+    try {
+      await saveChecklistRun(running, progress, {
+        completed: doneCount === totalItems,
+        device: typeof navigator !== 'undefined' ? navigator.platform : '',
+      });
+      clearProgress(running.uid);
+      showToast($t('checklist.runSaved'), 'success');
+      stopRun();
+    } catch (error) {
+      showToast($t('checklist.runSaveError', { detail: error.message }), 'error');
+    } finally {
+      savingRun = false;
+    }
   }
 
   function templateCount() {
@@ -219,12 +363,16 @@
   function run(checklist) {
     running = checklist;
     progress = loadProgress(checklist.uid);
+    if (!progress.startedAt) {
+      progress = { ...progress, startedAt: Date.now() };
+      saveProgress(checklist.uid, progress);
+    }
     activeItem = Math.min(Math.max(progress.current ?? 0, 0), Math.max(0, checklist.items.length - 1));
   }
 
   function stopRun() {
     running = null;
-    progress = { checked: [], current: 0 };
+    progress = { checked: [], current: 0, startedAt: 0 };
     activeItem = 0;
   }
 
@@ -251,9 +399,9 @@
 
   function resetRun() {
     if (!running) return;
-    progress = { checked: [], current: 0 };
+    progress = { checked: [], current: 0, startedAt: Date.now() };
     activeItem = 0;
-    clearProgress(running.uid);
+    saveProgress(running.uid, progress);
   }
 
   function onKey(event) {
@@ -320,13 +468,18 @@
         <button class="btn" on:click={resetRun}>{$t('checklist.reset')}</button>
         <span class="spacer"></span>
         <button class="btn" on:click={() => go(-1)} disabled={activeItem === 0}>{$t('checklist.previous')}</button>
-        <button class="btn primary" on:click={() => go(1)} disabled={activeItem >= totalItems - 1}>{$t('checklist.next')}</button>
+        <button class="btn" on:click={() => go(1)} disabled={activeItem >= totalItems - 1}>{$t('checklist.next')}</button>
+        <button class="btn primary" on:click={finishRun} disabled={savingRun}>
+          {savingRun ? $t('checklist.savingRun') : $t('checklist.finish')}
+        </button>
       </footer>
-      <p class="shortcuts">{$t('checklist.shortcuts')}</p>
+      <p class="shortcuts">{$t('checklist.shortcuts')} · {$t('checklist.finishHint')}</p>
     </div>
   {:else}
     <div class="toolbar">
       <input class="search" type="search" bind:value={query} placeholder={$t('checklist.search')} aria-label={$t('checklist.search')} />
+      <button class="btn ghost favorites-filter" class:active={favoriteOnly} aria-pressed={favoriteOnly}
+        on:click={() => (favoriteOnly = !favoriteOnly)}>★ {$t('checklist.favorites')}</button>
       <select bind:value={phaseFilter} aria-label={$t('checklist.phase')}>
         <option value="">{$t('checklist.allPhases')}</option>
         {#each PHASES as phase (phase)}
@@ -360,8 +513,18 @@
       {:else}
         <div class="grid">
           {#each visible as checklist (checklist.uid)}
-            <article class="item-card">
+            <article
+              class="item-card"
+              class:drag-over={dragOverUid === checklist.uid}
+              on:dragover|preventDefault={() => (dragOverUid = checklist.uid)}
+              on:dragleave={() => { if (dragOverUid === checklist.uid) dragOverUid = ''; }}
+              on:drop|preventDefault={() => dropOn(checklist)}
+            >
               <header>
+                <span class="drag-handle" draggable="true" role="button" tabindex="-1"
+                  title={$t('checklist.reorderHint')} aria-hidden="true"
+                  on:dragstart={(event) => startDrag(event, checklist)}
+                  on:dragend={() => { dragUid = ''; dragOverUid = ''; }}>⠿</span>
                 <div class="title">
                   <h3>{checklist.name}</h3>
                   <p>
@@ -369,13 +532,25 @@
                     {#if checklist.aircraft}· {checklist.aircraft}{/if}
                   </p>
                 </div>
-                <Badge tone={checklist.source === 'builtin' ? 'blue' : 'neutral'}>
-                  {checklist.source === 'import' ? $t('checklist.sourceImport') : checklist.source === 'builtin' ? $t('checklist.sourceBuiltin') : $t('checklist.sourceUser')}
-                </Badge>
-                {#if checklist.visibility === 'squadron'}<Badge tone="green">{$t('checklist.visibilitySquadron')}</Badge>{/if}
+                <div class="badges">
+                  <button class="star" class:active={isFavorite(checklist)} aria-pressed={isFavorite(checklist)}
+                    title={isFavorite(checklist) ? $t('checklist.unfavorite') : $t('checklist.favorite')}
+                    on:click={() => toggleFavorite(checklist)}>★</button>
+                  <Badge tone={checklist.source === 'builtin' ? 'blue' : 'neutral'}>
+                    {checklist.source === 'import' ? $t('checklist.sourceImport') : checklist.source === 'builtin' ? $t('checklist.sourceBuiltin') : $t('checklist.sourceUser')}
+                  </Badge>
+                  {#if checklist.visibility === 'squadron'}<Badge tone="green">{$t('checklist.visibilitySquadron')}</Badge>{/if}
+                </div>
               </header>
               {#if checklist.description}<p class="description">{checklist.description}</p>{/if}
               <p class="count">{$t(checklist.items.length === 1 ? 'checklist.itemCountOne' : 'checklist.itemCount', { count: checklist.items.length })}</p>
+              {#if lastRunOf(checklist)}
+                {@const lastRun = lastRunOf(checklist)}
+                <p class="last-run">
+                  {$t('checklist.lastRun', { date: formatRunDate(lastRun.finishedAt), done: lastRun.checked, total: lastRun.total })}
+                  {#if lastRun.owner}<span class="muted">· {lastRun.owner}</span>{/if}
+                </p>
+              {/if}
               <div class="card-actions primary">
                 <button class="btn primary" on:click={() => run(checklist)}>{$t('checklist.run')}</button>
                 {#if canEditChecklist(checklist)}
@@ -384,6 +559,11 @@
                 <button class="btn ghost" on:click={() => duplicate(checklist)}>{$t('checklist.duplicate')}</button>
               </div>
               <div class="card-actions secondary">
+                <span class="order-buttons">
+                  <button class="btn ghost icon" on:click={() => moveChecklist(checklist, -1)} title={$t('checklist.moveUp')} aria-label={$t('checklist.moveUp')}>↑</button>
+                  <button class="btn ghost icon" on:click={() => moveChecklist(checklist, 1)} title={$t('checklist.moveDown')} aria-label={$t('checklist.moveDown')}>↓</button>
+                </span>
+                <button class="btn ghost" on:click={() => openHistory(checklist)}>{$t('checklist.history')}</button>
                 <button class="btn ghost" on:click={() => exportOne(checklist, 'json')}>JSON</button>
                 <button class="btn ghost" on:click={() => exportOne(checklist, 'csv')}>CSV</button>
                 {#if canEditChecklist(checklist)}
@@ -493,6 +673,34 @@
     <button class="btn" on:click={closeEditor} disabled={saving}>{$t('checklist.cancel')}</button>
     <button class="btn primary" on:click={save} disabled={saving}>{$t('checklist.save')}</button>
   </div>
+</Modal>
+
+<Modal
+  open={historyOpen}
+  title={$t('checklist.historyTitle', { name: historyChecklist?.name ?? '' })}
+  on:close={closeHistory}
+>
+  {#if historyLoading}
+    <Skeleton lines={4} />
+  {:else if historyRuns.length === 0}
+    <EmptyState title={$t('checklist.historyEmpty')} message={$t('checklist.historyEmptyHint')} icon="M5 4h14v16H5zM8 9h8M8 13h8" />
+  {:else}
+    <ul class="history">
+      {#each historyRuns as run (run.runUid)}
+        <li>
+          <div class="history-main">
+            <strong>{formatRunDate(run.finishedAt)}</strong>
+            <span class="muted">{run.checked} / {run.total}</span>
+            {#if run.owner}<span class="muted">· {run.owner}</span>{/if}
+            {#if run.aircraft}<span class="muted">· {run.aircraft}</span>{/if}
+          </div>
+          <Badge tone={run.completed ? 'green' : 'amber'}>
+            {run.completed ? $t('checklist.completed') : $t('checklist.partial')}
+          </Badge>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </Modal>
 
 <style>
@@ -941,6 +1149,113 @@
     align-items: center;
     gap: 0.4rem;
     width: 100%;
+  }
+
+  .favorites-filter.active {
+    color: var(--amber, #d6b25e);
+    border-color: color-mix(in srgb, var(--amber, #d6b25e) 45%, transparent);
+  }
+
+  .item-card {
+    position: relative;
+    transition: border-color 120ms ease, background 120ms ease;
+  }
+
+  .item-card.drag-over {
+    border-color: var(--blue);
+    background: color-mix(in srgb, var(--blue) 7%, var(--panel));
+  }
+
+  .drag-handle {
+    flex: none;
+    margin-top: -0.15rem;
+    padding: 0 0.1rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    line-height: 1.1;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .drag-handle:active {
+    cursor: grabbing;
+  }
+
+  .badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    flex: none;
+  }
+
+  .star {
+    padding: 0 0.2rem;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .star:hover,
+  .star.active {
+    color: var(--amber, #d6b25e);
+  }
+
+  .last-run {
+    margin: -0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+
+  .order-buttons {
+    display: inline-flex;
+    gap: 1px;
+  }
+
+  .btn.icon {
+    padding: 0.16rem 0.34rem;
+    line-height: 1.2;
+  }
+
+  .history {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .history li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0.55rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .history-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+  }
+
+  .history-main strong {
+    font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 820px) {

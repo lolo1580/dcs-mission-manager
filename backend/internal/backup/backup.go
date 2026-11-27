@@ -128,7 +128,10 @@ type Manifest struct {
 	CreatedAt  time.Time `json:"createdAt"`
 	SavedGames string    `json:"savedGames,omitempty"`
 	AppVersion string    `json:"appVersion,omitempty"`
-	Categories []string  `json:"categories"`
+	// Tag marks a scheduled archive ("auto"), so retention can prune only its
+	// own archives and never a manual backup.
+	Tag        string   `json:"tag,omitempty"`
+	Categories []string `json:"categories"`
 	// Aircraft narrows a control-mapping backup to selected folders. Empty
 	// means every aircraft, which is also what older archives mean.
 	Aircraft []string `json:"aircraft,omitempty"`
@@ -146,6 +149,7 @@ type Archive struct {
 	Entries    int       `json:"entries"`
 	Bytes      int64     `json:"bytes"`
 	AppVersion string    `json:"appVersion,omitempty"`
+	Tag        string    `json:"tag,omitempty"`
 }
 
 const manifestName = "manifest.json"
@@ -162,6 +166,12 @@ const (
 // Create writes a new archive of the selected categories under outDir and returns
 // its metadata. The archive name is timestamped, so repeated calls never clash.
 func Create(savedGames, outDir string, ids []string, appVersion string) (Archive, error) {
+	return CreateTagged(savedGames, outDir, ids, appVersion, "")
+}
+
+// CreateTagged is Create with a tag recorded in the manifest ("auto" for a
+// scheduled backup). Retention only prunes tagged archives.
+func CreateTagged(savedGames, outDir string, ids []string, appVersion, tag string) (Archive, error) {
 	cats, err := Resolve(ids)
 	if err != nil {
 		return Archive{}, err
@@ -179,17 +189,33 @@ func Create(savedGames, outDir string, ids []string, appVersion string) (Archive
 		return Archive{}, err
 	}
 
-	name := "dcsmanager-backup-" + time.Now().Format("20060102-150405") + ".zip"
+	name := archiveName("backup", tag)
 	path := filepath.Join(outDir, name)
-	if err := createTo(savedGames, path, cats, appVersion); err != nil {
+	if err := createTo(savedGames, path, cats, appVersion, tag); err != nil {
 		return Archive{}, err
 	}
 	return readArchive(path)
 }
 
+// archiveName keeps the historical names for manual archives and adds the tag
+// before the timestamp for scheduled ones.
+func archiveName(kind, tag string) string {
+	tag = strings.TrimSpace(tag)
+	switch {
+	case kind == "mappings" && tag != "":
+		return "dcsmanager-mappings-" + tag + "-" + time.Now().Format("20060102-150405") + ".zip"
+	case kind == "mappings":
+		return "dcsmanager-mappings-" + time.Now().Format("20060102-150405") + ".zip"
+	case tag != "":
+		return "dcsmanager-" + tag + "-" + time.Now().Format("20060102-150405") + ".zip"
+	default:
+		return "dcsmanager-backup-" + time.Now().Format("20060102-150405") + ".zip"
+	}
+}
+
 // createTo writes the archive at a precise path. Restore uses it for the
 // pre-restore safety copy, where the name must be predictable.
-func createTo(savedGames, path string, cats []Category, appVersion string) (err error) {
+func createTo(savedGames, path string, cats []Category, appVersion, tag string) (err error) {
 	tmp := path + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {
@@ -264,6 +290,7 @@ func createTo(savedGames, path string, cats []Category, appVersion string) (err 
 		CreatedAt:  time.Now().UTC(),
 		SavedGames: filepath.Base(savedGames),
 		AppVersion: appVersion,
+		Tag:        tag,
 		Categories: categoryIDsOf(cats),
 		Entries:    entries,
 		Bytes:      bytes,
@@ -372,27 +399,60 @@ func readArchive(path string) (Archive, error) {
 		return Archive{}, fmt.Errorf("not a zip archive: %w", err)
 	}
 	defer zr.Close()
+
+	var man Manifest
+	haveManifest := false
+	aircraft := map[string]bool{}
 	for _, f := range zr.File {
-		if f.Name != manifestName {
+		if f.Name == manifestName {
+			rc, err := f.Open()
+			if err != nil {
+				continue
+			}
+			decErr := json.NewDecoder(io.LimitReader(rc, 1<<20)).Decode(&man)
+			rc.Close()
+			haveManifest = decErr == nil
 			continue
 		}
-		rc, err := f.Open()
-		if err != nil {
-			return a, nil
+		// Older mapping archives do not list their aircraft in the manifest.
+		// Deriving the folders from the entries lets the UI offer a filtered
+		// restore even for those archives.
+		if name, ok := aircraftOfEntry(f.Name); ok {
+			aircraft[name] = true
 		}
-		var man Manifest
-		decErr := json.NewDecoder(io.LimitReader(rc, 1<<20)).Decode(&man)
-		rc.Close()
-		if decErr == nil {
-			a.CreatedAt = man.CreatedAt
-			a.Categories = man.Categories
-			a.Aircraft = man.Aircraft
-			a.Entries = man.Entries
-			a.AppVersion = man.AppVersion
+	}
+	if haveManifest {
+		a.CreatedAt = man.CreatedAt
+		a.Categories = man.Categories
+		a.Aircraft = man.Aircraft
+		a.Entries = man.Entries
+		a.AppVersion = man.AppVersion
+		a.Tag = man.Tag
+	}
+	if len(a.Aircraft) == 0 && len(aircraft) > 0 {
+		for name := range aircraft {
+			a.Aircraft = append(a.Aircraft, name)
 		}
-		return a, nil
+		sort.Slice(a.Aircraft, func(i, j int) bool {
+			return strings.ToLower(a.Aircraft[i]) < strings.ToLower(a.Aircraft[j])
+		})
 	}
 	return a, nil
+}
+
+// aircraftOfEntry extracts the aircraft folder from a mapping archive entry:
+// files/input/Config/Input/<aircraft>/...
+func aircraftOfEntry(name string) (string, bool) {
+	const prefix = filesPrefix + "input/Config/Input/"
+	if !strings.HasPrefix(name, prefix) {
+		return "", false
+	}
+	rest := name[len(prefix):]
+	slash := strings.IndexByte(rest, '/')
+	if slash <= 0 {
+		return "", false
+	}
+	return rest[:slash], true
 }
 
 // CategoriesOf reads an archive's manifest categories without listing the whole
@@ -412,6 +472,16 @@ type RestoreResult struct {
 	SafetyBackup string `json:"safetyBackup,omitempty"`
 }
 
+// RestoreOptions narrows a restore. The zero value restores the whole archive,
+// which is what the profile restore and older clients expect.
+type RestoreOptions struct {
+	DryRun bool
+	// Aircraft limits a control-mapping restore to the selected Config\Input
+	// folders. Empty restores every folder. Root files such as disabled.lua are
+	// deliberately excluded when the filter is set.
+	Aircraft []string
+}
+
 // Restore extracts an archive back into the Saved Games folder.
 //
 // Safety first, because this overwrites live DCS files:
@@ -422,6 +492,12 @@ type RestoreResult struct {
 //     can be undone;
 //   - a dry run reports the file count without touching the disk.
 func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error) {
+	return RestoreWithOptions(archivePath, savedGames, RestoreOptions{DryRun: dryRun})
+}
+
+// RestoreWithOptions is Restore with an optional aircraft filter.
+func RestoreWithOptions(archivePath, savedGames string, opts RestoreOptions) (RestoreResult, error) {
+	dryRun := opts.DryRun
 	if savedGames == "" {
 		return RestoreResult{}, errors.New("DCS Saved Games folder not found")
 	}
@@ -435,6 +511,27 @@ func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error)
 	defer zr.Close()
 
 	var man Manifest
+	for _, f := range zr.File {
+		if f.Name != manifestName {
+			continue
+		}
+		rc, oErr := f.Open()
+		if oErr == nil {
+			_ = json.NewDecoder(io.LimitReader(rc, 1<<20)).Decode(&man)
+			rc.Close()
+		}
+		break
+	}
+
+	filter, err := normalizeAircraftFilter(opts.Aircraft)
+	if err != nil {
+		return RestoreResult{}, err
+	}
+	if len(filter) > 0 && !manifestHasCategory(man.Categories, "input") {
+		return RestoreResult{}, errors.New("this archive has no control mappings")
+	}
+	matched := map[string]bool{}
+
 	type target struct {
 		src  *zip.File
 		dest string
@@ -445,11 +542,6 @@ func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error)
 
 	for _, f := range zr.File {
 		if f.Name == manifestName {
-			rc, oErr := f.Open()
-			if oErr == nil {
-				_ = json.NewDecoder(io.LimitReader(rc, 1<<20)).Decode(&man)
-				rc.Close()
-			}
 			continue
 		}
 		if !strings.HasPrefix(f.Name, filesPrefix) {
@@ -470,6 +562,13 @@ func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error)
 			return RestoreResult{}, fmt.Errorf("malformed entry %q", f.Name)
 		}
 		rel := rest[slash+1:] // drop the category segment
+		if len(filter) > 0 {
+			name, ok := matchAircraftEntry(rel, filter)
+			if !ok {
+				continue
+			}
+			matched[strings.ToLower(name)] = true
+		}
 		dest := filepath.Join(root, filepath.FromSlash(rel))
 		// Path-traversal guard: the resolved target must stay under Saved Games.
 		if dest != root && !strings.HasPrefix(dest, root+string(os.PathSeparator)) {
@@ -485,6 +584,11 @@ func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error)
 			return RestoreResult{}, fmt.Errorf("archive expands past the %d byte limit", int64(maxRestoreBytes))
 		}
 		targets = append(targets, target{src: f, dest: dest})
+	}
+	for name := range filter {
+		if !matched[strings.ToLower(name)] {
+			return RestoreResult{}, fmt.Errorf("aircraft %q not found in the archive", name)
+		}
 	}
 
 	res := RestoreResult{Files: len(targets), DryRun: dryRun}
@@ -502,7 +606,7 @@ func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error)
 		if sErr != nil {
 			return res, fmt.Errorf("refusing to restore: cannot resolve the backup categories: %w", sErr)
 		}
-		if cErr := createTo(savedGames, safety, cats, man.AppVersion); cErr != nil {
+		if cErr := createTo(savedGames, safety, cats, man.AppVersion, ""); cErr != nil {
 			return res, fmt.Errorf("refusing to restore: the safety backup failed: %w", cErr)
 		}
 		res.SafetyBackup = safety
@@ -517,6 +621,53 @@ func Restore(archivePath, savedGames string, dryRun bool) (RestoreResult, error)
 		}
 	}
 	return res, nil
+}
+
+// normalizeAircraftFilter validates the folder names accepted by a filtered
+// mappings restore and returns them keyed by lower-case name.
+func normalizeAircraftFilter(names []string) (map[string]string, error) {
+	filter := map[string]string{}
+	for _, raw := range names {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			continue
+		}
+		if name == "." || name == ".." || strings.ContainsAny(name, `/\:`) {
+			return nil, fmt.Errorf("invalid aircraft folder %q", raw)
+		}
+		if len(filter) >= 200 {
+			return nil, errors.New("too many aircraft folders (200 maximum)")
+		}
+		filter[strings.ToLower(name)] = name
+	}
+	return filter, nil
+}
+
+// matchAircraftEntry reports whether a zip entry belongs to one of the selected
+// Config\Input\<aircraft>\ folders. Root files directly under Config\Input are
+// excluded: they are global bindings, not aircraft-specific ones.
+func matchAircraftEntry(rel string, filter map[string]string) (string, bool) {
+	clean := strings.ReplaceAll(rel, "\\", "/")
+	const prefix = "config/input/"
+	if !strings.HasPrefix(strings.ToLower(clean), prefix) {
+		return "", false
+	}
+	rest := clean[len(prefix):]
+	slash := strings.IndexByte(rest, '/')
+	if slash <= 0 {
+		return "", false
+	}
+	name, ok := filter[strings.ToLower(rest[:slash])]
+	return name, ok
+}
+
+func manifestHasCategory(categories []string, want string) bool {
+	for _, category := range categories {
+		if strings.EqualFold(category, want) {
+			return true
+		}
+	}
+	return false
 }
 
 func extractFile(f *zip.File, dest string) error {

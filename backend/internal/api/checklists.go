@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"dcsmanager/internal/checklist"
@@ -26,6 +27,34 @@ func (s *Server) handleChecklists(w http.ResponseWriter, r *http.Request) {
 			s.listChecklists(w, r)
 		case http.MethodPost:
 			s.saveChecklist(w, r, "")
+		default:
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET or POST"})
+		}
+		return
+	}
+	// /api/checklists/prefs is a collection endpoint, not a checklist uid.
+	if path == "prefs" {
+		switch r.Method {
+		case http.MethodGet:
+			s.listChecklistPrefs(w, r)
+		case http.MethodPut, http.MethodPost:
+			s.saveChecklistPrefs(w, r)
+		default:
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET or PUT"})
+		}
+		return
+	}
+	if strings.HasSuffix(path, "/runs") {
+		uid := strings.TrimSuffix(path, "/runs")
+		if uid == "" || strings.Contains(uid, "/") {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			s.listChecklistRuns(w, r, uid)
+		case http.MethodPost:
+			s.saveChecklistRun(w, r, uid)
 		default:
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET or POST"})
 		}
@@ -54,9 +83,27 @@ func (s *Server) listChecklists(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []checklist.Checklist{}
 	}
+	runs, err := s.db.LatestChecklistRuns(ownerID, admin, 500)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if runs == nil {
+		runs = []checklist.Run{}
+	}
+	prefs, err := s.db.ChecklistPrefs(ownerID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if prefs == nil {
+		prefs = []checklist.Pref{}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"enabled":    true,
 		"checklists": list,
+		"latestRuns": runs,
+		"prefs":      prefs,
 		"count":      len(list),
 	})
 }
@@ -133,4 +180,126 @@ func (s *Server) deleteChecklist(w http.ResponseWriter, r *http.Request, uid str
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": uid})
+}
+
+// listChecklistPrefs returns the account's favourites and explicit order.
+//
+//	GET /api/checklists/prefs
+func (s *Server) listChecklistPrefs(w http.ResponseWriter, r *http.Request) {
+	ownerID, _ := s.documentScope(r)
+	prefs, err := s.db.ChecklistPrefs(ownerID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if prefs == nil {
+		prefs = []checklist.Pref{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"prefs": prefs, "count": len(prefs)})
+}
+
+// saveChecklistPrefs upserts a batch of favourites/positions.
+//
+//	PUT /api/checklists/prefs
+func (s *Server) saveChecklistPrefs(w http.ResponseWriter, r *http.Request) {
+	ownerID, _ := s.documentScope(r)
+	var body struct {
+		Prefs []checklist.Pref `json:"prefs"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "malformed preferences"})
+		return
+	}
+	if len(body.Prefs) > 500 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "too many preferences (500 maximum)"})
+		return
+	}
+	prefs, err := s.db.SaveChecklistPrefs(ownerID, body.Prefs)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"prefs": prefs, "count": len(prefs)})
+}
+
+// listChecklistRuns returns the shared execution history of one checklist.
+//
+//	GET /api/checklists/{uid}/runs?limit=20
+func (s *Server) listChecklistRuns(w http.ResponseWriter, r *http.Request, uid string) {
+	ownerID, admin := s.documentScope(r)
+	if _, err := s.db.ChecklistFor(uid, ownerID, admin); errors.Is(err, sql.ErrNoRows) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "checklist not found"})
+		return
+	} else if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	limit := 20
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid limit"})
+			return
+		}
+		if parsed < 1 {
+			parsed = 1
+		}
+		if parsed > 200 {
+			parsed = 200
+		}
+		limit = parsed
+	}
+	runs, err := s.db.ChecklistRunsFor(uid, limit)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if runs == nil {
+		runs = []checklist.Run{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"runs": runs, "count": len(runs)})
+}
+
+// saveChecklistRun appends one finished execution.
+//
+//	POST /api/checklists/{uid}/runs
+func (s *Server) saveChecklistRun(w http.ResponseWriter, r *http.Request, uid string) {
+	ownerID, admin := s.documentScope(r)
+	if _, err := s.db.ChecklistFor(uid, ownerID, admin); errors.Is(err, sql.ErrNoRows) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "checklist not found"})
+		return
+	} else if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	var run checklist.Run
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&run); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "malformed run"})
+		return
+	}
+	run.ChecklistUID = uid
+	if err := checklist.NormalizeRun(&run); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	saved, err := s.db.SaveChecklistRunFor(ownerID, admin, checklistOwnerName(r), run)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, saved)
+}
+
+// checklistOwnerName is the display name stored with a run. On the desktop
+// there is no account, so the run simply has no owner.
+func checklistOwnerName(r *http.Request) string {
+	user, ok := currentUser(r)
+	if !ok {
+		return ""
+	}
+	if strings.TrimSpace(user.DisplayName) != "" {
+		return strings.TrimSpace(user.DisplayName)
+	}
+	return user.Username
 }

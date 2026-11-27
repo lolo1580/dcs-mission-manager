@@ -7,6 +7,7 @@
    */
   import { onMount } from 'svelte';
   import { t } from './i18n.js';
+  import Modal from './ui/Modal.svelte';
 
   let categories = [];
   let selected = new Set();
@@ -22,6 +23,33 @@
   let mappingBusy = false;
   let error = '';
   let notice = '';
+
+  let autoSettings = {
+    auto: false,
+    interval: 'daily',
+    hour: 3,
+    retention: 5,
+    categories: [],
+    mappings: false,
+    lastRun: 0,
+    lastResult: '',
+  };
+  let autoNextRun = 0;
+  let autoBusy = false;
+
+  let mappingRestore = null;
+  let mappingRestoreAircraft = new Set();
+  let mappingRestoreResult = null;
+  let restoreBusy = false;
+
+  $: restoreAircraftNames = mappingRestore
+    ? mappingRestore.aircraft?.length
+      ? mappingRestore.aircraft
+      : (mappings?.aircraft ?? []).map((a) => a.name)
+    : [];
+
+  const HOURS = [...Array(24).keys()];
+  const RETENTIONS = [1, 3, 5, 10, 20, 50];
 
   async function getJSON(url) {
     const r = await fetch(url, { cache: 'no-store' });
@@ -43,14 +71,17 @@
     loading = true;
     error = '';
     try {
-      const [cfg, list, mappingData] = await Promise.all([
+      const [cfg, list, mappingData, settingsData] = await Promise.all([
         getJSON('/api/backup/categories'),
         getJSON('/api/backup'),
         getJSON('/api/backup/mappings'),
+        getJSON('/api/backup/settings'),
       ]);
       categories = cfg.categories ?? [];
       directory = cfg.directory ?? '';
       savedGames = cfg.savedGames ?? '';
+      autoSettings = { ...autoSettings, ...(settingsData.settings ?? {}) };
+      autoNextRun = settingsData.nextRun ?? 0;
       if (selected.size === 0) selected = new Set(cfg.default ?? []);
       backups = list.backups ?? [];
       generalBackups = backups.filter(
@@ -76,6 +107,103 @@
     const next = new Set(selected);
     next.has(id) ? next.delete(id) : next.add(id);
     selected = next;
+  }
+
+  function toggleAutoCategory(id) {
+    const next = new Set(autoSettings.categories ?? []);
+    next.has(id) ? next.delete(id) : next.add(id);
+    autoSettings = { ...autoSettings, categories: [...next] };
+  }
+
+  async function saveAuto() {
+    autoBusy = true;
+    error = '';
+    notice = '';
+    try {
+      const r = await fetch('/api/backup/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...autoSettings,
+          hour: Number(autoSettings.hour),
+          retention: Number(autoSettings.retention),
+        }),
+      });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${r.status}`);
+      }
+      const body = await r.json();
+      autoSettings = body.settings;
+      autoNextRun = body.nextRun ?? 0;
+      notice = $t('backup.auto.saved');
+    } catch (e) {
+      error = $t('backup.auto.error', { detail: String(e.message ?? e) });
+    } finally {
+      autoBusy = false;
+    }
+  }
+
+  function openMappingRestore(archive) {
+    mappingRestore = archive;
+    const available = archive.aircraft?.length
+      ? archive.aircraft
+      : (mappings?.aircraft ?? []).map((a) => a.name);
+    mappingRestoreAircraft = new Set(available);
+    mappingRestoreResult = null;
+  }
+
+  function closeMappingRestore() {
+    if (restoreBusy) return;
+    mappingRestore = null;
+    mappingRestoreAircraft = new Set();
+    mappingRestoreResult = null;
+  }
+
+  function toggleRestoreAircraft(name) {
+    const next = new Set(mappingRestoreAircraft);
+    next.has(name) ? next.delete(name) : next.add(name);
+    mappingRestoreAircraft = next;
+  }
+
+  async function restoreMappingSelection(dryRun) {
+    if (!mappingRestore) return;
+    const available = mappingRestore.aircraft?.length
+      ? mappingRestore.aircraft
+      : (mappings?.aircraft ?? []).map((a) => a.name);
+    const chosen = available.filter((name) => mappingRestoreAircraft.has(name));
+    if (chosen.length === 0) {
+      error = $t('backup.mappings.selectOne');
+      return;
+    }
+    restoreBusy = true;
+    error = '';
+    notice = '';
+    try {
+      // Selecting every current aircraft means a full restore, which keeps the
+      // archive's root files (disabled.lua) consistent.
+      const aircraft = chosen.length === available.length ? [] : chosen;
+      const res = await postJSON('/api/backup/mappings/restore', {
+        name: mappingRestore.name,
+        dryRun,
+        aircraft,
+      });
+      mappingRestoreResult = res.result;
+      if (!dryRun) {
+        notice = $t('backup.mappings.restored', {
+          files: res.result.files,
+          name: mappingRestore.name,
+        });
+        await reload();
+        // closeMappingRestore refuses to run while a restore is marked busy.
+        restoreBusy = false;
+        closeMappingRestore();
+      }
+    } catch (e) {
+      error = String(e.message ?? e);
+    } finally {
+      restoreBusy = false;
+    }
   }
 
   async function createBackup() {
@@ -134,17 +262,18 @@
     }
   }
 
-  async function restoreMappings(a, dryRun) {
+  async function restoreMappings(a, dryRun, aircraft = []) {
     mappingBusy = true;
     error = '';
     notice = '';
     try {
-      const res = await postJSON('/api/backup/mappings/restore', { name: a.name, dryRun });
+      const res = await postJSON('/api/backup/mappings/restore', { name: a.name, dryRun, aircraft });
       const r = res.result;
       notice = $t(dryRun ? 'backup.mappings.dryRun' : 'backup.mappings.restored', {
         files: r.files,
         name: a.name,
       });
+      if (!dryRun) await reload();
     } catch (e) {
       error = String(e.message ?? e);
     } finally {
@@ -200,6 +329,69 @@
   {#if !savedGames && !loading}
     <p class="empty">{$t('backup.noSavedGames')}</p>
   {/if}
+
+  <div class="block auto">
+    <h3>{$t('backup.auto.title')}</h3>
+    <p class="hint">{$t('backup.auto.hint')}</p>
+    <label class="switch">
+      <input type="checkbox" bind:checked={autoSettings.auto} />
+      <span>{$t('backup.auto.enable')}</span>
+    </label>
+    <div class="auto-row">
+      <label>
+        <span>{$t('backup.auto.interval')}</span>
+        <select bind:value={autoSettings.interval}>
+          <option value="daily">{$t('backup.auto.daily')}</option>
+          <option value="weekly">{$t('backup.auto.weekly')}</option>
+        </select>
+      </label>
+      <label>
+        <span>{$t('backup.auto.hour')}</span>
+        <select bind:value={autoSettings.hour}>
+          {#each HOURS as hour (hour)}
+            <option value={hour}>{String(hour).padStart(2, '0')}:00</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        <span>{$t('backup.auto.retention')}</span>
+        <select bind:value={autoSettings.retention}>
+          {#each RETENTIONS as count (count)}
+            <option value={count}>{$t('backup.auto.retentionValue', { count })}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+    <div class="cats">
+      {#each categories as c (c.id)}
+        <label class="cat" class:large={c.large}>
+          <input type="checkbox" checked={autoSettings.categories?.includes(c.id)}
+            on:change={() => toggleAutoCategory(c.id)} />
+          <span class="label">{$t('backup.cat.' + c.id)}</span>
+          {#if c.large}<span class="tag">{$t('backup.large')}</span>{/if}
+        </label>
+      {/each}
+    </div>
+    <label class="switch">
+      <input type="checkbox" bind:checked={autoSettings.mappings} />
+      <span>{$t('backup.auto.mappings')}</span>
+    </label>
+    <div class="auto-footer">
+      <button class="primary" on:click={saveAuto} disabled={autoBusy}>
+        {$t(autoBusy ? 'backup.auto.saving' : 'backup.auto.save')}
+      </button>
+      <span class="muted">
+        {#if autoSettings.lastResult}
+          {$t('backup.auto.last', { date: fmtDate(autoSettings.lastRun) })} · {autoSettings.lastResult}
+        {:else}
+          {$t('backup.auto.never')}
+        {/if}
+      </span>
+      {#if autoSettings.auto && autoNextRun}
+        <span class="muted">{$t('backup.auto.next', { date: fmtDate(autoNextRun) })}</span>
+      {/if}
+    </div>
+  </div>
 
   <div class="block mappings">
     <h3>
@@ -264,6 +456,7 @@
             <tr>
               <td class="name" title={a.name}>
                 {a.name}
+                {#if a.tag === 'auto'}<span class="tag auto">{$t('backup.auto.badge')}</span>{/if}
                 {#if a.aircraft?.length}<div class="archive-aircraft">{a.aircraft.join(', ')}</div>{/if}
               </td>
               <td class="num">{fmtDate(a.createdAt)}</td>
@@ -271,7 +464,7 @@
               <td class="actions">
                 <a class="link" href={'/api/backup/download/' + encodeURIComponent(a.name)} download>{$t('backup.download')}</a>
                 <button on:click={() => restoreMappings(a, true)} disabled={mappingBusy}>{$t('backup.dryRun')}</button>
-                <button class="danger" on:click={() => restoreMappings(a, false)} disabled={mappingBusy}>{$t('backup.restore')}</button>
+                <button class="danger" on:click={() => openMappingRestore(a)} disabled={mappingBusy}>{$t('backup.restore')}</button>
               </td>
             </tr>
           {/each}
@@ -317,7 +510,10 @@
         <tbody>
           {#each generalBackups as a (a.name)}
             <tr>
-              <td class="name" title={a.name}>{a.name}</td>
+              <td class="name" title={a.name}>
+                {a.name}
+                {#if a.tag === 'auto'}<span class="tag auto">{$t('backup.auto.badge')}</span>{/if}
+              </td>
               <td class="num">{fmtDate(a.createdAt)}</td>
               <td class="num">{fmtSize(a.bytes)}</td>
               <td class="cats-cell">
@@ -336,6 +532,56 @@
     {#if directory}<p class="hint">{$t('backup.dir')}: <code>{directory}</code></p>{/if}
   </div>
 </section>
+
+<Modal
+  open={mappingRestore !== null}
+  title={$t('backup.restoreAircraft.title', { name: mappingRestore?.name ?? '' })}
+  subtitle={$t('backup.restoreAircraft.hint')}
+  on:close={closeMappingRestore}
+>
+  {#if mappingRestore}
+    {#if !mappingRestore.aircraft?.length}
+      <p class="hint">{$t('backup.restoreAircraft.unknown')}</p>
+    {/if}
+    <div class="mapping-tools">
+      <button class="mini" type="button" on:click={() => (mappingRestoreAircraft = new Set(restoreAircraftNames))} disabled={restoreBusy}>
+        {$t('backup.restoreAircraft.all')}
+      </button>
+      <button class="mini" type="button" on:click={() => (mappingRestoreAircraft = new Set())} disabled={restoreBusy}>
+        {$t('backup.restoreAircraft.none')}
+      </button>
+      <span class="muted">
+        {$t('backup.restoreAircraft.selected', { count: mappingRestoreAircraft.size })}
+      </span>
+    </div>
+    <div class="aircraft-list">
+      {#each restoreAircraftNames as name (name)}
+        <label class="aircraft-chip" class:selected={mappingRestoreAircraft.has(name)}>
+          <input type="checkbox" checked={mappingRestoreAircraft.has(name)}
+            on:change={() => toggleRestoreAircraft(name)} disabled={restoreBusy} />
+          <span>{name}</span>
+        </label>
+      {/each}
+    </div>
+    {#if mappingRestoreResult}
+      <p class="notice">
+        {$t('backup.restoreAircraft.result', { files: mappingRestoreResult.files })}
+        {#if mappingRestoreResult.safetyBackup}· {$t('backup.restoreAircraft.safety')}{/if}
+      </p>
+    {/if}
+  {/if}
+
+  <div slot="footer" class="modal-actions">
+    <span class="spacer"></span>
+    <button class="btn" on:click={closeMappingRestore} disabled={restoreBusy}>{$t('checklist.cancel')}</button>
+    <button class="btn" on:click={() => restoreMappingSelection(true)} disabled={restoreBusy}>
+      {$t('backup.restoreAircraft.dryRun')}
+    </button>
+    <button class="btn primary" on:click={() => restoreMappingSelection(false)} disabled={restoreBusy || mappingRestoreAircraft.size === 0}>
+      {$t('backup.restoreAircraft.restore')}
+    </button>
+  </div>
+</Modal>
 
 <style>
   .backup {
@@ -622,5 +868,72 @@
   .notice {
     color: var(--green);
     font-size: 0.78rem;
+  }
+
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.35rem 0;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+
+  .switch input {
+    accent-color: var(--blue);
+  }
+
+  .auto-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.55rem 0 0.6rem;
+  }
+
+  .auto-row label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+
+  .auto-row select {
+    padding: 0.26rem 0.4rem;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.76rem;
+  }
+
+  .auto-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+  }
+
+  .tag.auto {
+    color: var(--blue);
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+    background: color-mix(in srgb, var(--blue) 10%, transparent);
+  }
+
+  .muted {
+    color: var(--muted);
+    font-size: 0.74rem;
+  }
+
+  .modal-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+  }
+
+  .modal-actions .spacer {
+    flex: 1;
   }
 </style>

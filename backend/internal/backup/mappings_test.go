@@ -107,11 +107,64 @@ func TestCreateMappingsSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(full.Aircraft) != 0 {
+	// A full archive has no aircraft filter in its manifest, but the archive
+	// metadata now derives the folders from the entries so the UI can offer a
+	// filtered restore.
+	if len(full.Aircraft) != 2 || full.Aircraft[0] != "F-16C_50" || full.Aircraft[1] != "FA-18C_hornet" {
 		t.Fatalf("full archive aircraft = %v", full.Aircraft)
 	}
 	if _, err := CreateMappings(sg, out, []string{"../escape"}, "test"); err == nil {
 		t.Fatal("invalid aircraft accepted")
+	}
+}
+
+func TestRestoreMappingsFilterByAircraft(t *testing.T) {
+	sg := t.TempDir()
+	out := t.TempDir()
+	put := func(rel, body string) string {
+		t.Helper()
+		path := filepath.Join(sg, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	root := put("Config/Input/disabled.lua", "root-old")
+	viper := put("Config/Input/F-16C_50/keyboard/Keyboard.diff.lua", "viper-old")
+	hornet := put("Config/Input/FA-18C_hornet/keyboard/Keyboard.diff.lua", "hornet-old")
+
+	full, err := CreateMappings(sg, out, nil, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{root, viper, hornet} {
+		if err := os.WriteFile(path, []byte("new"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := RestoreWithOptions(full.Path, sg, RestoreOptions{Aircraft: []string{"f-16c_50"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Files != 1 {
+		t.Fatalf("restored %d files, want 1", res.Files)
+	}
+	if data, _ := os.ReadFile(viper); string(data) != "viper-old" {
+		t.Fatalf("viper = %q, want the archived value", data)
+	}
+	if data, _ := os.ReadFile(hornet); string(data) != "new" {
+		t.Fatalf("hornet = %q, should not be restored", data)
+	}
+	if data, _ := os.ReadFile(root); string(data) != "new" {
+		t.Fatalf("disabled.lua = %q, root files must be excluded by a filtered restore", data)
+	}
+
+	if _, err := RestoreWithOptions(full.Path, sg, RestoreOptions{Aircraft: []string{"MiG-29"}}); err == nil {
+		t.Fatal("an aircraft absent from the archive should be reported")
 	}
 }
 

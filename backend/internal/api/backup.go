@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"dcsmanager/internal/backup"
+	"dcsmanager/internal/config"
 	"dcsmanager/internal/install"
 )
 
@@ -37,6 +39,102 @@ func (s *Server) handleBackupCategories(w http.ResponseWriter, r *http.Request) 
 		"default":    backup.DefaultCategories(),
 		"savedGames": s.cfg.SavedGames,
 		"directory":  s.backupDir(),
+	})
+}
+
+// handleBackupSettings reads or writes the scheduled-backup settings.
+//
+//	GET /api/backup/settings
+//	PUT /api/backup/settings   {auto, interval, hour, retention, categories, mappings}
+func (s *Server) handleBackupSettings(w http.ResponseWriter, r *http.Request) {
+	if s.Mode() == "server" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodPut && r.Method != http.MethodPost {
+		w.Header().Set("Allow", "GET, PUT")
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET or PUT"})
+		return
+	}
+
+	root, err := config.UserDataRoot()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	user, err := config.ReadUserSettings(root)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	if r.Method == http.MethodPut || r.Method == http.MethodPost {
+		var incoming config.BackupSettings
+		if err := decodeJSONBody(r, &incoming); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body: " + err.Error()})
+			return
+		}
+		if incoming.Interval == "" {
+			incoming.Interval = "daily"
+		}
+		if incoming.Interval != "daily" && incoming.Interval != "weekly" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "interval must be daily or weekly"})
+			return
+		}
+		if incoming.Hour < 0 || incoming.Hour > 23 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "hour must be between 0 and 23"})
+			return
+		}
+		if incoming.Retention == 0 {
+			incoming.Retention = 5
+		}
+		if incoming.Retention < 1 || incoming.Retention > 50 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "retention must be between 1 and 50"})
+			return
+		}
+		if len(incoming.Categories) == 0 {
+			incoming.Categories = backup.DefaultCategories()
+		}
+		if _, err := backup.Resolve(incoming.Categories); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		// The client cannot forge the status line: only the scheduler updates it.
+		incoming.LastRun = user.Backup.LastRun
+		incoming.LastResult = user.Backup.LastResult
+		user.Backup = incoming
+		if err := config.WriteUserSettings(root, user); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+	}
+
+	settings := user.Backup
+	if settings.Interval == "" {
+		settings.Interval = "daily"
+	}
+	if settings.Retention == 0 {
+		settings.Retention = 5
+	}
+	if settings.Hour == 0 && settings.LastRun == 0 && len(settings.Categories) == 0 &&
+		!settings.Auto && !settings.Mappings {
+		// A brand-new settings file: show 03:00 rather than midnight. Once the
+		// user saves a schedule (and therefore categories), their chosen hour is
+		// preserved even when it is 00:00.
+		settings.Hour = 3
+	}
+	if len(settings.Categories) == 0 {
+		settings.Categories = backup.DefaultCategories()
+	}
+	var nextRun int64
+	if settings.Auto {
+		nextRun = backup.NextRun(settings.Interval, settings.Hour, settings.LastRun, time.Now()).UnixMilli()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"settings":   settings,
+		"directory":  s.backupDir(),
+		"savedGames": s.cfg.SavedGames,
+		"nextRun":    nextRun,
 	})
 }
 
@@ -93,6 +191,9 @@ func (s *Server) createBackup(w http.ResponseWriter, r *http.Request) {
 type restoreBackupRequest struct {
 	Name   string `json:"name"`
 	DryRun bool   `json:"dryRun"`
+	// Aircraft narrows a mappings restore to the selected Config\Input folders.
+	// Empty restores every folder in the archive.
+	Aircraft []string `json:"aircraft,omitempty"`
 }
 
 // handleBackupRestore restores a stored archive back into Saved Games.
@@ -267,7 +368,10 @@ func (s *Server) handleBackupMappingsRestore(w http.ResponseWriter, r *http.Requ
 		})
 		return
 	}
-	res, err := backup.Restore(selected.Path, s.cfg.SavedGames, req.DryRun)
+	res, err := backup.RestoreWithOptions(selected.Path, s.cfg.SavedGames, backup.RestoreOptions{
+		DryRun:   req.DryRun,
+		Aircraft: req.Aircraft,
+	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return

@@ -82,6 +82,18 @@ type Store interface {
 	DeleteChecklist(uid string) error
 	DeleteChecklistFor(uid string, ownerID int64, admin bool) error
 
+	// Checklist preferences and execution history.
+	ChecklistPrefs(ownerID int64) ([]checklist.Pref, error)
+	SaveChecklistPrefs(ownerID int64, prefs []checklist.Pref) ([]checklist.Pref, error)
+	SaveChecklistRunFor(ownerID int64, admin bool, ownerName string, r checklist.Run) (checklist.Run, error)
+	ChecklistRunsFor(checklistUID string, limit int) ([]checklist.Run, error)
+	LatestChecklistRuns(ownerID int64, admin bool, limit int) ([]checklist.Run, error)
+	ExportChecklistRunsForSync(limit int) ([]checklist.Run, error)
+	MarkChecklistRunsSynced(runs []checklist.Run) error
+	ApplySyncedChecklistRun(r checklist.Run) (bool, error)
+	UpsertChecklistRunFromSync(ownerID int64, admin bool, ownerName string, r checklist.Run) (checklist.Run, bool, error)
+	SyncChecklistRuns(since int64, ownerID int64, admin bool, limit int) ([]checklist.Run, error)
+
 	// Querier lets the statistics package run its own read queries. It is on the
 	// interface (rather than exposing the raw *sql.DB) so a non-SQLite
 	// implementation can rebind placeholders to its own dialect.
