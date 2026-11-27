@@ -76,7 +76,7 @@ dcsmanager version
 | Package | Role |
 |---|---|
 | `internal/config` | Configuration via `DCSMANAGER_*` variables |
-| `internal/app` | Manager wiring (listeners, state, DB, tracking, HTTP), shared by both entry points |
+| `internal/app` | Manager wiring (listeners, state, DB, tracking, HTTP, scheduled backups), shared by both entry points |
 | `internal/desktop` | Native window (WebView2, pure Go); falls back to headless if unavailable |
 | `internal/udp` | Reception and decoding of telemetry datagrams |
 | `internal/state` | In-memory store of units, with expiry (TTL) |
@@ -87,10 +87,17 @@ dcsmanager version
 | `internal/db` | SQLite persistence (pure Go) |
 | `internal/tracker` | Position history and loss detection |
 | `internal/stats` | Statistical aggregations (Phase 4) |
-| `internal/checklist` | Checklist model and validation |
+| `internal/checklist` | Checklist, preference and run models with validation |
+| `internal/backup` | Profile/mapping archives, restore filters, schedule and retention |
 | `internal/idgen` | Short random identifiers for stored documents |
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
-| `internal/syncer` | Optional desktop → server mission and checklist sync |
+| `internal/syncer` | Optional desktop → server mission, checklist and run sync |
+
+Checklist favourites/order live in `checklist_prefs`; completed runs live in
+`checklist_runs` and are append-only (idempotent by `run_uid`). The backup
+schedule is stored in `settings.json` so the scheduler can read it before the
+database is opened. `track_positions` remains the source for Replay and is
+pruned after `DCSMANAGER_TRACK_RETENTION`.
 
 ## Frontend
 
@@ -100,16 +107,19 @@ executable** contains the backend and the interface. If the frontend has not bee
 built, a fallback page is served automatically.
 
 The UI is organised in addressable pages: **Overview**, **Flights** (missions
-and debriefs), **Career**, **Statistics**, **Checklists**, **Mods & skins**,
-**Airfields** (reference data, frequencies and charts) and **Settings**, which
-groups the installed modules, the DCS-side install (scripts and mods), the
-profile backup and the debug log as sub-tabs. A small history router uses
-`history.pushState`; the Go handler already falls back to `index.html`, so a
-reload on `/checklists` works. The server profile shows **Squadron**, **Flights**,
-**Statistics**, **Checklists**, **Airfields**, **My profile**
-and, for administrators, **Administration**.
+and debriefs), **Replay** (desktop only), **Career**, **Statistics**,
+**Checklists**, **Mods & skins**, **Airfields** (reference data, frequencies and
+charts) and **Settings**, which groups the installed modules, the DCS-side
+install (scripts and mods), the profile backup and the debug log as sub-tabs. A
+small history router uses `history.pushState`; the Go handler already falls back
+to `index.html`, so a reload on `/checklists` works. A `Ctrl`/`Cmd`+`K` command
+palette searches pages, missions and checklists; toasts can undo a quarantine or
+a checklist deletion; table filters persist in `localStorage`. The server
+profile shows **Squadron**, **Flights**, **Statistics**, **Checklists**,
+**Airfields**, **My profile** and, for administrators, **Administration**.
 There is no live map and no analysis view any more. Unit telemetry is still
-received and sampled, and current position feeds the airfields tab.
+received and sampled, current position feeds the airfields tab, and the stored
+samples feed **Replay**.
 
 ## Server mode
 

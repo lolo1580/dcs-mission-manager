@@ -16,7 +16,8 @@ Actions:
 
 - **Enable / disable** moves the folder between `Mods` and `Mods.disabled`.
 - **Move to trash** keeps the folder outside the game and adds a manifest so it
-  can be restored.
+  can be restored. The confirmation toast offers an **Undo** that restores it
+  immediately.
 - **Open folder** opens the mod directory in Explorer.
 
 DCS must be closed for every action. The manager never touches the DCS

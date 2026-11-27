@@ -41,27 +41,28 @@ Saved Games — au lieu de dépendre d'un jeu de données maintenu à la main.
 |---|---|---|
 | Débriefings | ✅ Phase 3 | Envoi réseau de `debrief.log`, parseur Lua, historique conservé, fusionné avec les missions dans la page **Vols** avec la chronologie complète |
 | Vue d'ensemble | ✅ Nouveau | Heures de vol, missions, victoires, ratio victoires/morts, dernier vol, état DCS, plans enregistrés et check-lists récentes |
-| Check-lists | ✅ Nouveau | 13 modèles génériques, création/modification/duplication/suppression, import/export JSON/CSV et exécution avec progression par appareil |
+| Replay | ✅ Nouveau | Une chronologie 2D en lecture seule des positions stockées : filtre par appareil, pertes, vitesse de lecture et chargement haute résolution d'un appareil. Desktop uniquement ; voir [docs/replay.fr.md](docs/replay.fr.md) |
+| Check-lists | ✅ Nouveau | 13 modèles génériques, création/modification/duplication/suppression, import/export JSON/CSV, exécution avec progression par appareil, favoris et ordre, et historique d'exécution partagé avec la dernière exécution sur chaque carte |
 | Stats avancées | ✅ Phase 4 | Pilotes, armes, engins, balance, réseau, choix d'une mission enregistrée et évolution par mission (score, kills, atterrissages), dans la page **Statistiques** |
 | Aérodromes | ✅ Phase 6 | Lus depuis les fichiers de terrain de DCS : **220 aérodromes listés, 146 plaçables** sur 6 cartes installées, avec Tower/TACAN/ILS/VOR/RSBN/NDB, et leurs cartes. Un jeu embarqué couvre le Caucase et l'Allemagne Guerre froide si DCS est introuvable |
 | Cartes aéronautiques | ✅ Phase 6 | Approches et plans de mouvement indexés depuis `maps_dcs/` et affichés comme documents |
 | Modules installés | ✅ Nouveau | Terrains, appareils, campagnes et packs techniques, lus depuis l'inventaire de DCS ; **possédé** (acheté) et **installé** (sur le disque) affichés séparément |
 | Carrière | ✅ Nouveau | Une page **Carrière** distincte avec le carnet du joueur, les cartes et pays favoris et une heatmap quotidienne sur 30 jours |
 | Paramètres | ✅ Nouveau | Un onglet regroupant les modules installés, l'installation DCS (mods, état des scripts, `Export.lua` partagé), la **sauvegarde du profil joueur** et le journal de debug en sous-onglets |
-| Sauvegarde du profil | ✅ Nouveau | Sauvegarder/restaurer le logbook, les commandes (bindings), les options et les scripts (et en option kneeboard, missions, mods) dans un zip portable, depuis la CLI, l'API ou les Paramètres |
+| Sauvegarde du profil | ✅ Nouveau | Sauvegarder/restaurer le logbook, les commandes (bindings), les options et les scripts (et en option kneeboard, missions, mods) dans un zip portable, depuis la CLI, l'API ou les Paramètres. Sauvegardes automatiques quotidiennes/hebdomadaires avec rétention, et restauration des mappings filtrée par appareil ; voir [docs/backup.fr.md](docs/backup.fr.md) |
 | Mods & skins | ✅ Nouveau | Une page **Bibliothèque** dédiée : activer/désactiver les mods, mettre en quarantaine et restaurer, importer des archives ZIP/7z/RAR, parcourir les livrées, détecter les structures à plat ou les packs mal placés et les classer. Voir [docs/mods-skins.fr.md](docs/mods-skins.fr.md) |
 | Local par conception | ✅ Nouveau | Le desktop est un `.exe` Windows autonome : persistance SQLite dans `data/`, et toutes les lectures (terrains, Saved Games) se font sur la même machine que DCS |
 | Serveur web (Docker) | ✅ Nouveau | Application web multi-utilisateurs optionnelle : comptes, rôles, journal d’audit, jetons desktop personnels et envoi des missions terminées. Le desktop fonctionne sans ; voir [docs/docker.fr.md](docs/docker.fr.md) |
-| Documents partagés | ✅ Nouveau | Les check-lists ont un propriétaire et une visibilité `privée`/`escadrille` ; la synchro desktop ↔ serveur est en dernière écriture gagnante, avec tombstones et copies de conflit |
+| Documents partagés | ✅ Nouveau | Les check-lists ont un propriétaire et une visibilité `privée`/`escadrille` ; la synchro desktop ↔ serveur est en dernière écriture gagnante, avec tombstones et copies de conflit. Les exécutions de check-lists sont append-only et synchronisées de la même manière |
 | Outils d’escadrille | ✅ Nouveau | Tableau de bord agrégé, filtres par envoyeur et par pilote, « mes vols », mise en évidence des noms DCS, association compte ↔ pilote, sauvegarde serveur et restauration des conflits |
 | Récupération du mot de passe | ✅ Nouveau | Liens de réinitialisation SMTP optionnels, à usage unique et avec expiration ; un administrateur peut toujours réinitialiser un mot de passe |
 
 > La carte temps réel (et son imagerie) a été **retirée**. La télémétrie des unités
 > est toujours reçue et échantillonnée : la position actuelle sert à l'onglet
-> Aérodromes (aérodrome le plus proche), et les échantillons restent stockés en
-> base pour une éventuelle analyse future. L'interface affiche la vue d'ensemble,
-> les vols et débriefs, la carrière, les statistiques, les check-lists, les
-> aérodromes, les mods & skins et les paramètres.
+> Aérodromes (aérodrome le plus proche), et les échantillons stockés alimentent
+> la page **Replay**. L'interface affiche la vue d'ensemble, les vols et débriefs,
+> le replay, la carrière, les statistiques, les check-lists, les aérodromes, les
+> mods & skins et les paramètres.
 ### Installation Lua
 
 Le gestionnaire lit les sessions DCS via un petit export Lua installé dans le
@@ -445,8 +446,9 @@ DCS Manager/
 - [x] **Refonte UI et check-lists** : pages adressables, vue d’ensemble, vols, check-lists avec modèles et import/export
 - [x] **Serveur multi-utilisateurs (Docker)** : comptes, rôles, jetons personnels, journal d’audit et envoi desktop
 - [x] **Documents partagés** : propriété, visibilité et synchronisation bidirectionnelle des check-lists
-- [x] **Outils d’escadrille** : filtres, noms de pilotes, sauvegarde serveur et restauration des conflits
-- [ ] **Phase 1 — Live map** : retirée ; la télémétrie est toujours collectée
+- [x] **Outils d'escadrille** : filtres, noms de pilotes, sauvegarde serveur et restauration des conflits
+- [x] **2.2 - Replay et opérations** : replay de mission depuis les échantillons stockés, favoris/historique des check-lists, sauvegardes automatiques du profil, palette de commandes, toasts d'annulation et filtres persistants
+- [ ] **Phase 1 - Live map** : retirée ; la télémétrie est toujours collectée et la page Replay l'utilise
 
 Le plan complet et détaillé est disponible dans le fichier de plan du projet.
 

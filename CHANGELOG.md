@@ -7,6 +7,41 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [semantic versioning](https://semver.org/).
 
+## [2.2.0] - 2026-11-27
+
+### Added
+
+- **Mission replay** (desktop): a read-only 2D view of the position samples the
+  tracker already stores, with unit filters, losses, playback speed and a
+  higher-resolution fetch for one selected unit.
+- **Checklist favourites, ordering and shared execution history**: star and
+  filter favourites, reorder cards by drag or keyboard, see the last run on each
+  card and open its history. Runs are recorded on the server and synchronised
+  from the desktop.
+- **Scheduled profile backups**: daily or weekly, at a chosen hour, with
+  retention. Scheduled archives are tagged and pruned; manual backups are never
+  touched. An optional separate mapping archive can be created and restored by
+  aircraft.
+- **Command palette** (`Ctrl`/`Cmd`+`K`) for pages, recent missions and
+  checklists.
+- **Undo toasts** for mod/livery quarantine and checklist deletion.
+- **Persistent filters** across flights, checklists, mods, liveries, statistics
+  and airfields.
+- Frontend helper tests (`npm test`) in CI.
+
+### Changed
+
+- Replay reads `track_positions` directly and decimates long tracks server-side;
+  the default retention stays 24 hours (`DCSMANAGER_TRACK_RETENTION`).
+- Backup archives now carry a manifest tag, and the API exposes
+  `/api/backup/settings` for the schedule.
+- Checklist runs are append-only and idempotent by run uid.
+
+### Fixed
+
+- Replay canvas sizing on first load, which clipped tracks until the window was
+  resized.
+
 ## [2.1.0] - 2026-11-22
 
 ### Added

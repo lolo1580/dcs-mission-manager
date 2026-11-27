@@ -78,8 +78,10 @@ func startAutoBackup(cfg config.Config, stop <-chan struct{}) {
 		log.Printf("backup: %s", detail)
 	}
 
-	run()
 	go func() {
+		// Run once at startup, but off the HTTP start path: a large category can
+		// take minutes and must not delay the window or the API.
+		run()
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
 		for {

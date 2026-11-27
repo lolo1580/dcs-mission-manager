@@ -7,6 +7,43 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère
 au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2.2.0] - 2026-11-27
+
+### Ajouté
+
+- **Replay de mission** (desktop) : une vue 2D en lecture seule des positions
+  déjà stockées par le tracker, avec filtre par appareil, pertes, vitesse de
+  lecture et chargement haute résolution d'un appareil sélectionné.
+- **Favoris, ordre et historique d'exécution des check-lists** : étoile et
+  filtre « Favoris », réordonnancement par glisser-déposer ou clavier, dernière
+  exécution sur la carte et historique détaillé. Les exécutions sont
+  enregistrées côté serveur et synchronisées depuis le desktop.
+- **Sauvegardes automatiques du profil** : quotidiennes ou hebdomadaires, à
+  l'heure choisie, avec rétention. Les archives planifiées sont marquées et
+  purgées ; les sauvegardes manuelles ne sont jamais touchées. Une archive de
+  mappings séparée peut être créée et restaurée par appareil.
+- **Palette de commandes** (`Ctrl`/`Cmd`+`K`) pour les pages, les missions
+  récentes et les check-lists.
+- **Toasts avec annulation** pour la quarantaine d'un mod/d'une livrée et la
+  suppression d'une check-list.
+- **Filtres persistants** sur les vols, check-lists, mods, livrées, statistiques
+  et aérodromes.
+- Tests des helpers frontend (`npm test`) dans la CI.
+
+### Modifié
+
+- Le Replay lit directement `track_positions` et décime les longues pistes côté
+  serveur ; la rétention par défaut reste de 24 heures
+  (`DCSMANAGER_TRACK_RETENTION`).
+- Les archives de sauvegarde portent un tag dans leur manifeste et l'API expose
+  `/api/backup/settings` pour la planification.
+- Les exécutions de check-lists sont append-only et idempotentes par `runUid`.
+
+### Corrigé
+
+- Le dimensionnement du canvas du Replay au premier chargement, qui coupait les
+  pistes jusqu'à un redimensionnement de la fenêtre.
+
 ## [2.1.0] - 2026-11-22
 
 ### Ajouté

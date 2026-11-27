@@ -34,26 +34,27 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 |---|---|---|
 | Debriefings | ✅ Phase 3 | Network transfer of `debrief.log`, Lua parser and retained history, merged with missions in the **Flights** page with the full event timeline |
 | Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status, saved plans and recent checklists |
-| Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export and an execution view with per-device progress |
+| Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
+| Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |
 | Aerodromes | ✅ Phase 6 | Read from DCS's own terrain files: **220 airfields listed, 146 mappable** across 6 installed maps, with Tower/TACAN/ILS/VOR/RSBN/NDB, and their charts. A bundled dataset covers Caucasus and Cold War Germany when DCS cannot be read |
 | Aeronautical charts | ✅ Phase 6 | Approach plates and ground plans indexed from `maps_dcs/` and shown as documents |
 | Installed modules | ✅ New | Terrains, aircraft, campaigns and tech packs, read from DCS's own inventory; **owned** (bought) and **installed** (on disk) shown apart |
 | Career | ✅ New | A separate **Career** page with the player's logbook, favourite maps and countries, and a 30-day daily activity heatmap |
 | Settings | ✅ New | One tab grouping the installed modules, the DCS-side install (mods, script state, shared `Export.lua`), the **player-profile backup** and the debug log as sub-tabs |
-| Profile backup | ✅ New | Save/restore the logbook, bindings, options and scripts (and optionally kneeboard, missions, mods) as a portable zip, from the CLI, the API or Settings |
+| Profile backup | ✅ New | Save/restore the logbook, bindings, options and scripts (and optionally kneeboard, missions, mods) as a portable zip, from the CLI, the API or Settings. Daily/weekly scheduled backups with retention, and a mapping restore filtered by aircraft; see [docs/backup.md](docs/backup.md) |
 | Mods & skins | ✅ New | A dedicated library page: enable/disable mods, quarantine and restore, import ZIP/7z/RAR archives, browse liveries, detect flat or misplaced packs, and classify them. See [docs/mods-skins.md](docs/mods-skins.md) |
 | Local by design | ✅ New | The desktop is one self-contained Windows `.exe`: SQLite persistence in `data/`, and every read (terrains, Saved Games) happens on the same machine as DCS |
 | Web server (Docker) | ✅ New | Optional multi-user web application: accounts, roles, audit log, personal desktop tokens and one-way upload of finished missions. The desktop works without it; see [docs/docker.md](docs/docker.md) |
-| Shared documents | ✅ New | Checklists have an owner and `private`/`squadron` visibility; desktop ↔ server sync is last-write-wins with tombstones and conflict copies |
+| Shared documents | ✅ New | Checklists have an owner and `private`/`squadron` visibility; desktop ↔ server sync is last-write-wins with tombstones and conflict copies. Checklist runs are append-only and synchronised the same way |
 | Squadron tools | ✅ New | Aggregated dashboard, uploader and pilot filters, “my flights”, DCS-name highlighting, account ↔ pilot names, server backup download and conflict restore |
 | Password recovery | ✅ New | Optional SMTP reset links with single-use, expiring tokens; an administrator can still reset a password |
 
 > The live map (and its imagery) has been **removed**. Unit telemetry is still
 > received and sampled: the current position supports the airfields tab (nearest
-> field), and samples remain in the database for possible future analysis. The
-> interface shows the overview, flights and debriefs, career, statistics, flight
-> planning, checklists, airfields and settings.
+> field), and the stored samples drive the **Replay** page. The interface shows
+> the overview, flights and debriefs, replay, career, statistics, checklists,
+> airfields and settings.
 
 ### Lua installation
 
@@ -430,7 +431,8 @@ DCS Manager/
 - [x] **Multi-user server (Docker)**: accounts, roles, personal tokens, audit log and desktop upload
 - [x] **Shared documents**: ownership, visibility and bidirectional sync for checklists
 - [x] **Squadron tools**: filters, account/pilot names, server backup and conflict restore
-- [ ] **Phase 1 - Live map**: removed; telemetry is still collected
+- [x] **2.2 — Replay and operations**: mission replay from stored samples, checklist favourites/history, scheduled profile backups, command palette, undo toasts and persistent filters
+- [ ] **Phase 1 - Live map**: removed; telemetry is still collected and the Replay page uses it
 
 The full, detailed plan is available in the project's plan file.
 

@@ -5,7 +5,8 @@
 DCS pushes unit telemetry (positions, the player's aircraft, the world objects) to
 the manager, which stores position samples and uses the current ownship position
 for the airfields tab's "nearest field" lookup. The live map and analytical map
-views have been removed; stored samples remain available for future analysis.
+views have been removed; the stored samples drive the **Replay** page instead
+(see below).
 
 `Export.lua` also sends a small `heartbeat` every export cycle. It contains no
 position and creates no map unit. This keeps the feed active when DCS is running
@@ -56,6 +57,24 @@ The unit feed is also available as a plain JSON snapshot at `GET /api/state`, wi
 the same criteria as query parameters: `?category=`, `?coalition=`, `?ownship=true`
 and `?q=` (a substring of the type or label). The airfields tab uses it to find the
 player's ownship and sort fields by distance.
+
+## Stored tracks and Replay
+
+The tracker samples every `DCSMANAGER_TRACK_INTERVAL` (3 seconds by default)
+into `track_positions`, and records vanished units in `losses`. Samples older
+than `DCSMANAGER_TRACK_RETENTION` (24 hours by default) are pruned hourly.
+
+The Replay page reads them through:
+
+```
+GET /api/missions/{id}/track?limit=4000&units=unit-1,unit-2
+```
+
+The server decimates long tracks to the global point budget, keeping the first
+and last sample of each unit. The response also carries the mission, the time
+range, the per-unit metadata and the recorded losses. Replay is desktop-only:
+the server sync imports mission events and debriefs, not raw positions. See
+[docs/replay.md](replay.md).
 
 ## Choice: SSE rather than WebSocket
 

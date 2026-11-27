@@ -17,7 +17,8 @@ Actions :
 
 - **Activer / désactiver** déplace le dossier entre `Mods` et `Mods.disabled`.
 - **Mettre à la corbeille** conserve le dossier hors du jeu et écrit un
-  manifeste pour pouvoir le restaurer.
+  manifeste pour pouvoir le restaurer. Le toast de confirmation propose
+  **Annuler**, qui le restaure immédiatement.
 - **Ouvrir le dossier** lance l’Explorateur sur le dossier du mod.
 
 DCS doit être fermé pour toute action. Le gestionnaire ne touche jamais à
