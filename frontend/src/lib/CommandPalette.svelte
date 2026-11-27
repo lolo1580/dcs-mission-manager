@@ -40,16 +40,19 @@
     run: () => navigate('checklists'),
   }));
 
-  $: missionCommands = missions.slice(0, 100).map((mission) => ({
-    kind: 'mission',
-    id: `m${mission.id}`,
-    label: mission.name,
-    subtitle: [mission.theatre, dateOf(mission.startedAt)].filter(Boolean).join(' · '),
-    run: () => {
-      replayMission.set(mission.id);
-      navigate('replay');
-    },
-  }));
+  // Replay is desktop-only: a server has missions but no telemetry to draw.
+  $: missionCommands = $isServer
+    ? []
+    : missions.slice(0, 100).map((mission) => ({
+        kind: 'mission',
+        id: `m${mission.id}`,
+        label: mission.name,
+        subtitle: [mission.theatre, dateOf(mission.startedAt)].filter(Boolean).join(' · '),
+        run: () => {
+          replayMission.set(mission.id);
+          navigate('replay');
+        },
+      }));
 
   $: all = [...pageCommands, ...missionCommands, ...checklistCommands];
   $: results = rank(all, query);
@@ -58,7 +61,7 @@
   async function prepare() {
     query = '';
     index = 0;
-    if (Date.now() - missionsAt > 60_000 && !loadingMissions) {
+    if (!$isServer && Date.now() - missionsAt > 60_000 && !loadingMissions) {
       loadingMissions = true;
       try {
         const response = await fetch('/api/history/missions?limit=200', { cache: 'no-store' });

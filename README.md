@@ -33,7 +33,7 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Feature | Status | Details |
 |---|---|---|
 | Debriefings | ✅ Phase 3 | Network transfer of `debrief.log`, Lua parser and retained history, merged with missions in the **Flights** page with the full event timeline |
-| Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status, saved plans and recent checklists |
+| Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status and recent checklists |
 | Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
 | Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |

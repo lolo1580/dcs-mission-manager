@@ -40,7 +40,7 @@ Saved Games — au lieu de dépendre d'un jeu de données maintenu à la main.
 | Fonction | État | Détail |
 |---|---|---|
 | Débriefings | ✅ Phase 3 | Envoi réseau de `debrief.log`, parseur Lua, historique conservé, fusionné avec les missions dans la page **Vols** avec la chronologie complète |
-| Vue d'ensemble | ✅ Nouveau | Heures de vol, missions, victoires, ratio victoires/morts, dernier vol, état DCS, plans enregistrés et check-lists récentes |
+| Vue d'ensemble | ✅ Nouveau | Heures de vol, missions, victoires, ratio victoires/morts, dernier vol, état DCS et check-lists récentes |
 | Replay | ✅ Nouveau | Une chronologie 2D en lecture seule des positions stockées : filtre par appareil, pertes, vitesse de lecture et chargement haute résolution d'un appareil. Desktop uniquement ; voir [docs/replay.fr.md](docs/replay.fr.md) |
 | Check-lists | ✅ Nouveau | 13 modèles génériques, création/modification/duplication/suppression, import/export JSON/CSV, exécution avec progression par appareil, favoris et ordre, et historique d'exécution partagé avec la dernière exécution sur chaque carte |
 | Stats avancées | ✅ Phase 4 | Pilotes, armes, engins, balance, réseau, choix d'une mission enregistrée et évolution par mission (score, kills, atterrissages), dans la page **Statistiques** |

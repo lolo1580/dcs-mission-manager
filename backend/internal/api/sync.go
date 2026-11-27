@@ -277,6 +277,7 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 	}
 
 	runs := make([]checklist.Run, 0, len(payload.Runs))
+	skippedRuns := 0
 	for i := range payload.Runs {
 		run := payload.Runs[i]
 		if err := checklist.NormalizeRun(&run); err != nil {
@@ -284,13 +285,13 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// The checklist itself was pushed earlier in this request (or exists
-		// already); refusing a run for an invisible checklist prevents a member
-		// from attaching history to somebody else's private procedure.
+		// already). A run whose checklist was deleted locally, or is private to
+		// another member, is skipped rather than blocking the whole push: the
+		// desktop has already cleared its progress and the run is not useful
+		// without a visible checklist.
 		if _, err := s.auth.ChecklistFor(run.ChecklistUID, user.ID, admin); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{
-				"error": fmt.Sprintf("run %d: checklist not found", i+1),
-			})
-			return
+			skippedRuns++
+			continue
 		}
 		saved, _, err := s.auth.UpsertChecklistRunFromSync(user.ID, admin, accountLabel(user), run)
 		if err != nil {
@@ -300,15 +301,16 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		runs = append(runs, saved)
 	}
 
-	_ = s.auth.Audit(user.ID, "sync_documents", fmt.Sprintf("%s: %d plan(s), %d checklist(s), %d run(s), %d conflict(s)",
-		payload.ClientID, len(plans), len(checklists), len(runs), conflicts))
+	_ = s.auth.Audit(user.ID, "sync_documents", fmt.Sprintf("%s: %d plan(s), %d checklist(s), %d run(s), %d skipped run(s), %d conflict(s)",
+		payload.ClientID, len(plans), len(checklists), len(runs), skippedRuns, conflicts))
 	cursor, _ := s.auth.SyncCursor()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"plans":      plans,
-		"checklists": checklists,
-		"runs":       runs,
-		"conflicts":  conflicts,
-		"cursor":     cursor,
+		"plans":       plans,
+		"checklists":  checklists,
+		"runs":        runs,
+		"skippedRuns": skippedRuns,
+		"conflicts":   conflicts,
+		"cursor":      cursor,
 	})
 }
 
