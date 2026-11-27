@@ -164,6 +164,7 @@
     const next = new Set(mappingRestoreAircraft);
     next.has(name) ? next.delete(name) : next.add(name);
     mappingRestoreAircraft = next;
+    mappingRestoreResult = null;
   }
 
   async function restoreMappingSelection(dryRun) {
@@ -544,10 +545,12 @@
       <p class="hint">{$t('backup.restoreAircraft.unknown')}</p>
     {/if}
     <div class="mapping-tools">
-      <button class="mini" type="button" on:click={() => (mappingRestoreAircraft = new Set(restoreAircraftNames))} disabled={restoreBusy}>
+      <button class="mini" type="button" disabled={restoreBusy}
+        on:click={() => { mappingRestoreAircraft = new Set(restoreAircraftNames); mappingRestoreResult = null; }}>
         {$t('backup.restoreAircraft.all')}
       </button>
-      <button class="mini" type="button" on:click={() => (mappingRestoreAircraft = new Set())} disabled={restoreBusy}>
+      <button class="mini" type="button" disabled={restoreBusy}
+        on:click={() => { mappingRestoreAircraft = new Set(); mappingRestoreResult = null; }}>
         {$t('backup.restoreAircraft.none')}
       </button>
       <span class="muted">

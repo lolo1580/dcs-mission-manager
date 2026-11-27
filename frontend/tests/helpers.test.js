@@ -3,6 +3,7 @@ import test from 'node:test';
 import { get } from 'svelte/store';
 
 import { scoreMatch } from '../src/lib/commandPalette.js';
+import { sortChecklists } from '../src/lib/checklists.js';
 import {
   computeBounds,
   projectPoint,
@@ -63,6 +64,26 @@ test('formatClock uses seconds then hours', () => {
   assert.equal(formatClock(0), '0:00');
   assert.equal(formatClock(65_000), '1:05');
   assert.equal(formatClock(3_665_000), '1:01:05');
+});
+
+test('sortChecklists uses explicit positions then recency', () => {
+  const list = [
+    { uid: 'a', updatedAt: 100 },
+    { uid: 'b', updatedAt: 300 },
+    { uid: 'c', updatedAt: 200 },
+  ];
+  assert.deepEqual(sortChecklists(list, []).map((item) => item.uid), ['b', 'c', 'a']);
+  const prefs = [
+    { uid: 'a', favorite: false, position: 2 },
+    { uid: 'b', favorite: true, position: 0 },
+    { uid: 'c', favorite: false, position: 1 },
+  ];
+  assert.deepEqual(sortChecklists(list, prefs).map((item) => item.uid), ['b', 'c', 'a']);
+  // A partial order keeps unpositioned cards after the explicit ones.
+  assert.deepEqual(
+    sortChecklists(list, [{ uid: 'a', favorite: false, position: 0 }]).map((item) => item.uid),
+    ['a', 'b', 'c']
+  );
 });
 
 test('persisted falls back to the initial value without localStorage', () => {

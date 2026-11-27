@@ -190,7 +190,8 @@ func (s *Server) handleSyncRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = syncer.SaveCursor(root, cursor)
-	detail := fmt.Sprintf("%d mission(s), %d checklist(s)", result.Imported, documents.Checklists)
+	detail := fmt.Sprintf("%d mission(s), %d checklist(s), %d pref(s), %d run(s)",
+		result.Imported, documents.Checklists, documents.Prefs, documents.Runs)
 	if documents.Conflicts > 0 {
 		detail += fmt.Sprintf(", %d conflict(s)", documents.Conflicts)
 	}
@@ -198,6 +199,8 @@ func (s *Server) handleSyncRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"imported":   result.Imported,
 		"checklists": documents.Checklists,
+		"prefs":      documents.Prefs,
+		"runs":       documents.Runs,
 		"conflicts":  documents.Conflicts,
 	})
 }
@@ -208,6 +211,7 @@ type documentPush struct {
 	ClientID   string                `json:"clientId"`
 	Plans      []flightplan.Plan     `json:"plans"`
 	Checklists []checklist.Checklist `json:"checklists"`
+	Prefs      []checklist.Pref      `json:"prefs"`
 	Runs       []checklist.Run       `json:"runs"`
 }
 
@@ -234,7 +238,8 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "malformed document push"})
 		return
 	}
-	if len(payload.Plans) > 500 || len(payload.Checklists) > 500 || len(payload.Runs) > 500 {
+	if len(payload.Plans) > 500 || len(payload.Checklists) > 500 ||
+		len(payload.Prefs) > 500 || len(payload.Runs) > 500 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "too many documents (500 maximum each)"})
 		return
 	}
@@ -276,6 +281,21 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		checklists = append(checklists, saved)
 	}
 
+	prefs := make([]checklist.Pref, 0, len(payload.Prefs))
+	for i := range payload.Prefs {
+		pref := payload.Prefs[i]
+		if err := checklist.NormalizePref(&pref); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("preference %d: %v", i+1, err)})
+			return
+		}
+		saved, _, err := s.auth.UpsertChecklistPrefFromSync(user.ID, pref)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("preference %d: %v", i+1, err)})
+			return
+		}
+		prefs = append(prefs, saved)
+	}
+
 	runs := make([]checklist.Run, 0, len(payload.Runs))
 	skippedRuns := 0
 	for i := range payload.Runs {
@@ -304,12 +324,13 @@ func (s *Server) handleSyncPush(w http.ResponseWriter, r *http.Request) {
 		runs = append(runs, saved)
 	}
 
-	_ = s.auth.Audit(user.ID, "sync_documents", fmt.Sprintf("%s: %d plan(s), %d checklist(s), %d run(s), %d skipped run(s), %d conflict(s)",
-		payload.ClientID, len(plans), len(checklists), len(runs), skippedRuns, conflicts))
+	_ = s.auth.Audit(user.ID, "sync_documents", fmt.Sprintf("%s: %d plan(s), %d checklist(s), %d pref(s), %d run(s), %d skipped run(s), %d conflict(s)",
+		payload.ClientID, len(plans), len(checklists), len(prefs), len(runs), skippedRuns, conflicts))
 	cursor, _ := s.auth.SyncCursor()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"plans":       plans,
 		"checklists":  checklists,
+		"prefs":       prefs,
 		"runs":        runs,
 		"skippedRuns": skippedRuns,
 		"conflicts":   conflicts,
@@ -352,6 +373,11 @@ func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	prefs, err := s.auth.SyncChecklistPrefs(since, user.ID, 500)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
 	runs, err := s.auth.SyncChecklistRuns(since, user.ID, admin, 500)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -368,12 +394,16 @@ func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
 	if checklists == nil {
 		checklists = []checklist.Checklist{}
 	}
+	if prefs == nil {
+		prefs = []checklist.Pref{}
+	}
 	if runs == nil {
 		runs = []checklist.Run{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"plans":      plans,
 		"checklists": checklists,
+		"prefs":      prefs,
 		"runs":       runs,
 		"cursor":     cursor,
 	})

@@ -3,6 +3,7 @@ package db
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"dcsmanager/internal/checklist"
 )
@@ -58,6 +59,61 @@ func TestChecklistPrefs(t *testing.T) {
 	}
 	if len(prefs) != 2 || prefs[0].UID != checklistA.UID || prefs[0].Favorite {
 		t.Fatalf("prefs after update = %+v", prefs)
+	}
+}
+
+func TestChecklistPrefSync(t *testing.T) {
+	database := runDB(t)
+	saved := savedChecklist(t, database, "Synced prefs")
+
+	prefs, err := database.SaveChecklistPrefs(0, []checklist.Pref{
+		{UID: saved.UID, Favorite: true, Position: 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prefs) != 1 || !prefs[0].Dirty || prefs[0].SyncRevision == 0 {
+		t.Fatalf("local prefs = %+v", prefs)
+	}
+	pending, err := database.ExportChecklistPrefsForSync(10)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending = %+v, %v", pending, err)
+	}
+	if err := database.MarkChecklistPrefsSynced(pending); err != nil {
+		t.Fatal(err)
+	}
+	pending, err = database.ExportChecklistPrefsForSync(10)
+	if err != nil || len(pending) != 0 {
+		t.Fatalf("after mark pending = %+v, %v", pending, err)
+	}
+
+	serverTime := time.Now().UnixMilli() + 1000
+	remote, created, err := database.UpsertChecklistPrefFromSync(7, checklist.Pref{
+		UID: saved.UID, Favorite: false, Position: 3, UpdatedAt: serverTime,
+	})
+	if err != nil || !created || remote.Favorite || remote.Position != 3 {
+		t.Fatalf("remote = %+v created=%v err=%v", remote, created, err)
+	}
+	pulled, err := database.SyncChecklistPrefs(0, 7, 10)
+	if err != nil || len(pulled) != 1 || pulled[0].Position != 3 {
+		t.Fatalf("pulled = %+v, %v", pulled, err)
+	}
+	if _, created, err := database.UpsertChecklistPrefFromSync(7, checklist.Pref{
+		UID: saved.UID, Favorite: true, Position: 1, UpdatedAt: serverTime - 1,
+	}); err != nil || created {
+		t.Fatalf("older upsert created=%v err=%v", created, err)
+	}
+
+	// A newer server pref overwrites the clean desktop value.
+	applied, err := database.ApplySyncedChecklistPref(checklist.Pref{
+		UID: saved.UID, Favorite: false, Position: 3, UpdatedAt: serverTime + 1000,
+	})
+	if err != nil || !applied {
+		t.Fatalf("apply = %v, %v", applied, err)
+	}
+	local, err := database.ChecklistPrefs(0)
+	if err != nil || len(local) != 1 || local[0].Favorite || local[0].Dirty {
+		t.Fatalf("local = %+v, %v", local, err)
 	}
 }
 

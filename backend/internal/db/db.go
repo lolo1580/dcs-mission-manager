@@ -218,6 +218,8 @@ CREATE TABLE IF NOT EXISTS checklist_prefs (
 	favorite   INTEGER NOT NULL DEFAULT 0,
 	position   INTEGER NOT NULL DEFAULT -1,
 	updated_at INTEGER NOT NULL,
+	dirty      INTEGER NOT NULL DEFAULT 1,
+	sync_revision INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY(owner_id, uid)
 );
 CREATE INDEX IF NOT EXISTS idx_checklist_prefs_owner ON checklist_prefs(owner_id);
@@ -476,6 +478,20 @@ func (d *DB) migrations() error {
 		return err
 	}
 	if err := d.ensureColumn("checklists", "dirty", "INTEGER NOT NULL DEFAULT 1"); err != nil {
+		return err
+	}
+	if err := d.ensureColumn("checklist_prefs", "dirty", "INTEGER NOT NULL DEFAULT 1"); err != nil {
+		return err
+	}
+	if err := d.ensureColumn("checklist_prefs", "sync_revision", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	// The index depends on sync_revision, which is added above for databases
+	// created by an intermediate 2.2 build. Creating it in the schema block
+	// would fail before this migration had a chance to add the column.
+	if _, err := d.sql.Exec(
+		`CREATE INDEX IF NOT EXISTS idx_checklist_prefs_sync ON checklist_prefs(owner_id, sync_revision)`,
+	); err != nil {
 		return err
 	}
 	return d.backfillFlightPlanUIDs()

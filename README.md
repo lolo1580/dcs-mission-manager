@@ -35,7 +35,7 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Debriefings | ✅ Phase 3 | Network transfer of `debrief.log`, Lua parser and retained history, merged with missions in the **Flights** page with the full event timeline |
 | Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status and recent checklists |
 | Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
-| Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, favourites and ordering, and a shared run history with the last run on each card |
+| Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, synchronised favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |
 | Aerodromes | ✅ Phase 6 | Read from DCS's own terrain files: **220 airfields listed, 146 mappable** across 6 installed maps, with Tower/TACAN/ILS/VOR/RSBN/NDB, and their charts. A bundled dataset covers Caucasus and Cold War Germany when DCS cannot be read |
 | Aeronautical charts | ✅ Phase 6 | Approach plates and ground plans indexed from `maps_dcs/` and shown as documents |
@@ -46,7 +46,7 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Mods & skins | ✅ New | A dedicated library page: enable/disable mods, quarantine and restore, import ZIP/7z/RAR archives, browse liveries, detect flat or misplaced packs, and classify them. See [docs/mods-skins.md](docs/mods-skins.md) |
 | Local by design | ✅ New | The desktop is one self-contained Windows `.exe`: SQLite persistence in `data/`, and every read (terrains, Saved Games) happens on the same machine as DCS |
 | Web server (Docker) | ✅ New | Optional multi-user web application: accounts, roles, audit log, personal desktop tokens and one-way upload of finished missions. The desktop works without it; see [docs/docker.md](docs/docker.md) |
-| Shared documents | ✅ New | Checklists have an owner and `private`/`squadron` visibility; desktop ↔ server sync is last-write-wins with tombstones and conflict copies. Checklist runs are append-only and synchronised the same way |
+| Shared documents | ✅ New | Checklists have an owner and `private`/`squadron` visibility; desktop ↔ server sync is last-write-wins with tombstones and conflict copies. Favourites/order and checklist runs are synchronised the same way |
 | Squadron tools | ✅ New | Aggregated dashboard, uploader and pilot filters, “my flights”, DCS-name highlighting, account ↔ pilot names, server backup download and conflict restore |
 | Password recovery | ✅ New | Optional SMTP reset links with single-use, expiring tokens; an administrator can still reset a password |
 

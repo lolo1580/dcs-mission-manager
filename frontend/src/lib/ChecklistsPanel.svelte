@@ -154,7 +154,10 @@
     const to = list.findIndex((item) => item.uid === checklist.uid);
     if (from < 0 || to < 0) return;
     const [moved] = list.splice(from, 1);
-    list.splice(to, 0, moved);
+    // Dropping means "insert before the target". Removing the source first
+    // shifts every later index by one, so compensate for a downward drag.
+    const insertAt = from < to ? to - 1 : to;
+    list.splice(insertAt, 0, moved);
     persistOrder(list);
   }
 
@@ -322,7 +325,9 @@
         onAction: async () => {
           // A save with the same uid clears the deletion tombstone server-side.
           await saveChecklist(snapshot);
-          if (savedProgress.checked.length > 0) saveProgress(snapshot.uid, savedProgress);
+          if (savedProgress.checked.length > 0 || savedProgress.current > 0) {
+            saveProgress(snapshot.uid, savedProgress);
+          }
           // The deletion also dropped the local prefs/run caches; reload them so
           // the card comes back in the right order and with its last run.
           await loadChecklists();

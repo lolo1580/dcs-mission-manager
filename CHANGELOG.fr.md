@@ -16,8 +16,8 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   lecture et chargement haute résolution d'un appareil sélectionné.
 - **Favoris, ordre et historique d'exécution des check-lists** : étoile et
   filtre « Favoris », réordonnancement par glisser-déposer ou clavier, dernière
-  exécution sur la carte et historique détaillé. Les exécutions sont
-  enregistrées côté serveur et synchronisées depuis le desktop.
+  exécution sur la carte et historique détaillé. Les favoris, l'ordre et les
+  exécutions sont synchronisés entre le desktop et le serveur.
 - **Sauvegardes automatiques du profil** : quotidiennes ou hebdomadaires, à
   l'heure choisie, avec rétention. Les archives planifiées sont marquées et
   purgées ; les sauvegardes manuelles ne sont jamais touchées. Une archive de

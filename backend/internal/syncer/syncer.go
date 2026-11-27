@@ -297,6 +297,7 @@ func (c *Client) Upload(ctx context.Context) (Result, error) {
 // DocumentResult reports the documents exchanged by SyncDocuments.
 type DocumentResult struct {
 	Checklists int `json:"checklists"`
+	Prefs      int `json:"prefs"`
 	Runs       int `json:"runs"`
 	Conflicts  int `json:"conflicts"`
 }
@@ -321,6 +322,10 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	if err != nil {
 		return DocumentResult{}, cursor, err
 	}
+	prefs, err := database.ExportChecklistPrefsForSync(500)
+	if err != nil {
+		return DocumentResult{}, cursor, err
+	}
 	runs, err := database.ExportChecklistRunsForSync(500)
 	if err != nil {
 		return DocumentResult{}, cursor, err
@@ -342,6 +347,7 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	var pulled struct {
 		Checklists []checklist.Checklist `json:"checklists"`
+		Prefs      []checklist.Pref      `json:"prefs"`
 		Runs       []checklist.Run       `json:"runs"`
 		Cursor     int64                 `json:"cursor"`
 	}
@@ -350,6 +356,11 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	for _, item := range pulled.Checklists {
 		if _, err := database.ApplySyncedChecklist(item); err != nil {
+			return DocumentResult{}, cursor, err
+		}
+	}
+	for _, item := range pulled.Prefs {
+		if _, err := database.ApplySyncedChecklistPref(item); err != nil {
 			return DocumentResult{}, cursor, err
 		}
 	}
@@ -363,8 +374,9 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	push := struct {
 		ClientID   string                `json:"clientId"`
 		Checklists []checklist.Checklist `json:"checklists"`
+		Prefs      []checklist.Pref      `json:"prefs"`
 		Runs       []checklist.Run       `json:"runs"`
-	}{ClientID: c.ClientID, Checklists: checklists, Runs: runs}
+	}{ClientID: c.ClientID, Checklists: checklists, Prefs: prefs, Runs: runs}
 	body, err := json.Marshal(push)
 	if err != nil {
 		return DocumentResult{}, cursor, err
@@ -385,6 +397,7 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	var pushed struct {
 		Checklists []checklist.Checklist `json:"checklists"`
+		Prefs      []checklist.Pref      `json:"prefs"`
 		Runs       []checklist.Run       `json:"runs"`
 		Conflicts  int                   `json:"conflicts"`
 		Cursor     int64                 `json:"cursor"`
@@ -397,12 +410,20 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 			return DocumentResult{}, cursor, err
 		}
 	}
+	for _, item := range pushed.Prefs {
+		if _, err := database.ApplySyncedChecklistPref(item); err != nil {
+			return DocumentResult{}, cursor, err
+		}
+	}
 	for _, item := range pushed.Runs {
 		if _, err := database.ApplySyncedChecklistRun(item); err != nil {
 			return DocumentResult{}, cursor, err
 		}
 	}
 	if err := database.MarkChecklistsSynced(checklists); err != nil {
+		return DocumentResult{}, cursor, err
+	}
+	if err := database.MarkChecklistPrefsSynced(prefs); err != nil {
 		return DocumentResult{}, cursor, err
 	}
 	if err := database.MarkChecklistRunsSynced(runs); err != nil {
@@ -413,6 +434,7 @@ func (c *Client) SyncDocuments(ctx context.Context, database *db.DB, cursor int6
 	}
 	return DocumentResult{
 		Checklists: len(pushed.Checklists),
+		Prefs:      len(pushed.Prefs),
 		Runs:       len(pushed.Runs),
 		Conflicts:  pushed.Conflicts,
 	}, nextCursor, nil

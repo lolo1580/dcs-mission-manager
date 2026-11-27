@@ -61,8 +61,8 @@ func trySync(database *db.DB) {
 	if documentErr != nil {
 		log.Printf("sync: documents: %v", documentErr)
 	}
-	detail := fmt.Sprintf("%d mission(s), %d checklist(s), %d run(s)",
-		result.Imported, documents.Checklists, documents.Runs)
+	detail := fmt.Sprintf("%d mission(s), %d checklist(s), %d pref(s), %d run(s)",
+		result.Imported, documents.Checklists, documents.Prefs, documents.Runs)
 	if uploadErr != nil {
 		detail = "missions error; " + detail
 	}
@@ -77,8 +77,8 @@ func trySync(database *db.DB) {
 	} else {
 		_ = syncer.RecordSync(root, result.Imported, detail, started)
 	}
-	if result.Imported > 0 || documents.Checklists > 0 || documents.Runs > 0 {
-		log.Printf("sync: uploaded %d mission(s), %d checklist(s), %d run(s) to %s",
-			result.Imported, documents.Checklists, documents.Runs, user.ServerURL)
+	if result.Imported > 0 || documents.Checklists > 0 || documents.Prefs > 0 || documents.Runs > 0 {
+		log.Printf("sync: uploaded %d mission(s), %d checklist(s), %d pref(s), %d run(s) to %s",
+			result.Imported, documents.Checklists, documents.Prefs, documents.Runs, user.ServerURL)
 	}
 }

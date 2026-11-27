@@ -91,9 +91,10 @@ dcsmanager version
 | `internal/backup` | Profile/mapping archives, restore filters, schedule and retention |
 | `internal/idgen` | Short random identifiers for stored documents |
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
-| `internal/syncer` | Optional desktop → server mission, checklist and run sync |
+| `internal/syncer` | Optional desktop → server mission, checklist, preference and run sync |
 
-Checklist favourites/order live in `checklist_prefs`; completed runs live in
+Checklist favourites/order live in `checklist_prefs` and follow the same
+last-write-wins document sync as checklists; completed runs live in
 `checklist_runs` and are append-only (idempotent by `run_uid`). The backup
 schedule is stored in `settings.json` so the scheduler can read it before the
 database is opened. `track_positions` remains the source for Replay and is

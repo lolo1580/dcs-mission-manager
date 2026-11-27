@@ -19,17 +19,38 @@ export const LANGUAGES = [
 const DEFAULT_LANG = 'en';
 const STORAGE_KEY = 'dcsmanager.lang';
 
+function storage() {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 function initialLang() {
-  if (typeof localStorage === 'undefined') return DEFAULT_LANG;
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved && LANGUAGES.some((l) => l.id === saved)) return saved;
+  const store = storage();
+  if (!store) return DEFAULT_LANG;
+  try {
+    const saved = store.getItem(STORAGE_KEY);
+    if (saved && LANGUAGES.some((l) => l.id === saved)) return saved;
+  } catch {
+    /* storage disabled */
+  }
   return DEFAULT_LANG;
 }
 
 export const lang = writable(initialLang());
 
 lang.subscribe((value) => {
-  if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, value);
+  const store = storage();
+  if (store) {
+    try {
+      store.setItem(STORAGE_KEY, value);
+    } catch {
+      /* storage full or disabled */
+    }
+  }
   if (typeof document !== 'undefined') document.documentElement.lang = value;
 });
 
@@ -640,6 +661,8 @@ const en = {
   'sync.run': 'Sync now',
   'sync.running': 'Syncing…',
   'sync.result': '{count} mission(s) uploaded',
+  'sync.prefs': 'preference(s)',
+  'sync.runs': 'run(s)',
   'sync.error': 'Sync failed: {detail}',
   'sync.notConfigured': 'Not configured',
   'sync.configured': 'Configured',
@@ -760,7 +783,7 @@ const en = {
   'checklist.moveUp': 'Move up',
   'checklist.moveDown': 'Move down',
   'checklist.remove': 'Remove',
-  'checklist.confirmDelete': 'Delete “{name}”? This cannot be undone.',
+  'checklist.confirmDelete': 'Delete “{name}”? You can undo immediately afterwards.',
   'checklist.runProgress': '{done} / {total}',
   'checklist.favorites': 'Favorites',
   'checklist.favorite': 'Add to favorites',
@@ -1458,6 +1481,8 @@ const fr = {
   'sync.run': 'Synchroniser',
   'sync.running': 'Synchronisation…',
   'sync.result': '{count} mission(s) envoyée(s)',
+  'sync.prefs': 'préférence(s)',
+  'sync.runs': 'exécution(s)',
   'sync.error': 'Synchronisation impossible : {detail}',
   'sync.notConfigured': 'Non configurée',
   'sync.configured': 'Configurée',
@@ -1578,7 +1603,7 @@ const fr = {
   'checklist.moveUp': 'Monter',
   'checklist.moveDown': 'Descendre',
   'checklist.remove': 'Retirer',
-  'checklist.confirmDelete': 'Supprimer « {name} » ? Cette action est définitive.',
+  'checklist.confirmDelete': 'Supprimer « {name} » ? Tu peux annuler juste après.',
   'checklist.runProgress': '{done} / {total}',
   'checklist.favorites': 'Favoris',
   'checklist.favorite': 'Ajouter aux favoris',

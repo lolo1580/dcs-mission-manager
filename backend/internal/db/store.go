@@ -85,6 +85,11 @@ type Store interface {
 	// Checklist preferences and execution history.
 	ChecklistPrefs(ownerID int64) ([]checklist.Pref, error)
 	SaveChecklistPrefs(ownerID int64, prefs []checklist.Pref) ([]checklist.Pref, error)
+	ExportChecklistPrefsForSync(limit int) ([]checklist.Pref, error)
+	MarkChecklistPrefsSynced(prefs []checklist.Pref) error
+	ApplySyncedChecklistPref(p checklist.Pref) (bool, error)
+	UpsertChecklistPrefFromSync(ownerID int64, p checklist.Pref) (checklist.Pref, bool, error)
+	SyncChecklistPrefs(since int64, ownerID int64, limit int) ([]checklist.Pref, error)
 	SaveChecklistRunFor(ownerID int64, admin bool, ownerName string, r checklist.Run) (checklist.Run, error)
 	ChecklistRunsFor(checklistUID string, limit int) ([]checklist.Run, error)
 	LatestChecklistRuns(ownerID int64, admin bool, limit int) ([]checklist.Run, error)

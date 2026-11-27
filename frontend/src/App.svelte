@@ -267,7 +267,9 @@
 
 <!-- Modal chart viewer: a scan is displayed whole, on top of everything. -->
 <ChartViewer />
-<CommandPalette />
+{#if !$isServer || $sessionUser}
+  <CommandPalette />
+{/if}
 <Toasts />
 
 <style>

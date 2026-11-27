@@ -86,6 +86,8 @@
       if (!response.ok) throw new Error(body?.error ?? `${response.status}`);
       info = $t('sync.result', { count: body.imported ?? 0 });
       info += ` · ${body.checklists ?? 0} ${$t('checklist.title')}`;
+      if (body.prefs) info += ` · ${body.prefs} ${$t('sync.prefs')}`;
+      if (body.runs) info += ` · ${body.runs} ${$t('sync.runs')}`;
       if (body.conflicts) info += ` · ${body.conflicts} ${$t('admin.conflicts')}`;
       await load();
     } catch (err) {

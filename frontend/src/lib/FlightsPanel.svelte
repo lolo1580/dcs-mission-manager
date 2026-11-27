@@ -90,6 +90,11 @@
 
   $: allFlights = buildFlights(missions, debriefs, !$pilotFilter);
   $: uploaders = [...new Set(missions.map((mission) => mission.uploader).filter(Boolean))].sort();
+  // A pilot persisted from a previous session may have left the server roster.
+  $: if ($pilotFilter && pilots.length > 0 && !pilots.includes($pilotFilter)) {
+    $pilotFilter = '';
+    load();
+  }
   $: flights = allFlights.filter((flight) => {
     const name = `${flight.mission?.name ?? ''} ${flight.debrief?.mission ?? ''} ${flight.mission?.theatre ?? flight.debrief?.theatre ?? ''}`.toLowerCase();
     if ($query && !name.includes($query.trim().toLowerCase())) return false;
@@ -244,7 +249,7 @@
                 {#if selected.mission?.uploader}· {$t('flights.uploader')}: {selected.mission.uploader}{/if}
               </p>
             </div>
-            {#if selected.mission}
+            {#if selected.mission && !$isServer}
               <button class="btn ghost replay-btn" on:click={() => openReplay(selected.mission.id)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
                 {$t('flights.replay')}

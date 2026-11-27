@@ -53,10 +53,12 @@
 
   onMount(async () => {
     try {
-      const body = await getJSON('/api/history/missions?limit=200');
+      const body = await getJSON('/api/history/missions?limit=500');
       missions = body.missions ?? [];
       const wanted = Number($replayMission) || 0;
-      missionId = missions.some((mission) => mission.id === wanted) ? wanted : missions[0]?.id ?? 0;
+      // Trust the Flights selection even when it is older than the first page of
+      // missions; loadTrack adds its metadata to the selector once loaded.
+      missionId = wanted || missions[0]?.id || 0;
       if (missionId) await loadTrack(missionId);
     } catch (err) {
       error = String(err.message ?? err);
@@ -107,6 +109,9 @@
       const body = await getJSON(`/api/missions/${id}/track?${query}`);
       track = body.enabled === false ? null : body;
       if (track) {
+        if (track.mission && !missions.some((mission) => mission.id === track.mission.id)) {
+          missions = [track.mission, ...missions];
+        }
         visibleIds = (track.units ?? []).map((unit) => unit.unitId);
         time = track.from ?? 0;
         await tick();

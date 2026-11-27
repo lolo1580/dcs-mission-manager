@@ -16,8 +16,8 @@ to [semantic versioning](https://semver.org/).
   higher-resolution fetch for one selected unit.
 - **Checklist favourites, ordering and shared execution history**: star and
   filter favourites, reorder cards by drag or keyboard, see the last run on each
-  card and open its history. Runs are recorded on the server and synchronised
-  from the desktop.
+  card and open its history. Favourites, order and runs are synchronised between
+  the desktop and the server.
 - **Scheduled profile backups**: daily or weekly, at a chosen hour, with
   retention. Scheduled archives are tagged and pruned; manual backups are never
   touched. An optional separate mapping archive can be created and restored by

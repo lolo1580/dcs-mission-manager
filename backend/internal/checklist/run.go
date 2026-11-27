@@ -17,6 +17,27 @@ type Pref struct {
 	Favorite  bool   `json:"favorite"`
 	Position  int    `json:"position"`
 	UpdatedAt int64  `json:"updatedAt,omitempty"`
+
+	// Dirty and SyncRevision are internal outbox metadata, not part of the
+	// document a desktop sends or receives.
+	Dirty        bool  `json:"-"`
+	SyncRevision int64 `json:"-"`
+}
+
+// NormalizePref trims and validates one favourite/order entry. UpdatedAt is
+// assigned by the caller when it needs last-write-wins semantics.
+func NormalizePref(p *Pref) error {
+	p.UID = strings.TrimSpace(p.UID)
+	if p.UID == "" {
+		return errors.New("a preference needs a checklist uid")
+	}
+	if len(p.UID) > 120 {
+		return errors.New("the checklist uid is too long")
+	}
+	if p.Position < -1 || p.Position > 100000 {
+		return errors.New("invalid checklist position")
+	}
+	return nil
 }
 
 // Run is one execution of a checklist. It is appended when the player finishes
