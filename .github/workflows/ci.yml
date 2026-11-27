@@ -79,6 +79,9 @@ jobs:
       - name: Install (npm ci)
         run: npm ci
 
+      - name: Test helpers
+        run: npm test
+
       - name: Build
         run: npm run build
 

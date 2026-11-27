@@ -10,18 +10,19 @@
   } from './content.js';
   import LiveryCard from './LiveryCard.svelte';
   import EmptyState from './ui/EmptyState.svelte';
+  import { persisted } from './prefs.js';
 
-  let query = '';
-  let aircraft = '';
-  let source = '';
+  const query = persisted('liveries.query', '');
+  const aircraftFilter = persisted('liveries.aircraft', '');
+  const sourceFilter = persisted('liveries.source', '');
 
   $: aircraftOptions = $contentLiveryScan?.aircraft ?? [];
   $: visible = $contentLiveries.filter((livery) => {
     const text = `${livery.name} ${livery.aircraft ?? ''} ${livery.countries?.join(' ') ?? ''}`.toLowerCase();
-    if (query && !text.includes(query.trim().toLowerCase())) return false;
-    if (aircraft === '__none__' && livery.aircraft) return false;
-    if (aircraft && aircraft !== '__none__' && livery.aircraft !== aircraft) return false;
-    if (source && livery.source !== source) return false;
+    if ($query && !text.includes($query.trim().toLowerCase())) return false;
+    if ($aircraftFilter === '__none__' && livery.aircraft) return false;
+    if ($aircraftFilter && $aircraftFilter !== '__none__' && livery.aircraft !== $aircraftFilter) return false;
+    if ($sourceFilter && livery.source !== $sourceFilter) return false;
     return true;
   });
 
@@ -44,8 +45,15 @@
       return;
     }
     try {
-      await liveryAction('quarantine', { id: livery.id, force });
-      showToast($t('content.livery.removed', { name: livery.name }));
+      const result = await liveryAction('quarantine', { id: livery.id, force });
+      showToast($t('content.livery.removed', { name: livery.name }), 'info', {
+        duration: 8000,
+        actionLabel: $t('common.undo'),
+        onAction: async () => {
+          await liveryAction('restore', { quarantineId: result.id });
+          showToast($t('content.trash.restored', { name: livery.name }), 'success');
+        },
+      });
     } catch (error) {
       showToast(error.message, 'error');
     }
@@ -80,8 +88,8 @@
 
 <div class="liveries">
   <div class="toolbar">
-    <input class="search" type="search" bind:value={query} placeholder={$t('content.livery.search')} aria-label={$t('content.livery.search')} />
-    <select bind:value={aircraft} aria-label={$t('content.livery.aircraft')}>
+    <input class="search" type="search" bind:value={$query} placeholder={$t('content.livery.search')} aria-label={$t('content.livery.search')} />
+    <select bind:value={$aircraftFilter} aria-label={$t('content.livery.aircraft')}>
       <option value="">{$t('content.livery.allAircraft')}</option>
       {#each aircraftOptions as option (option.aircraft || '__none__')}
         <option value={option.aircraft || '__none__'}>
@@ -89,7 +97,7 @@
         </option>
       {/each}
     </select>
-    <select bind:value={source} aria-label={$t('content.livery.source')}>
+    <select bind:value={$sourceFilter} aria-label={$t('content.livery.source')}>
       <option value="">{$t('content.livery.allSources')}</option>
       <option value="user">{$t('content.livery.userSource')}</option>
       <option value="mod">{$t('content.livery.modSource')}</option>

@@ -84,6 +84,18 @@
   $: redrawKey = `${time}|${visibleIds.join(',')}|${width}x${height}`;
   $: if (canvas && track && redrawKey) requestDraw();
 
+  // The map branch only renders once `loading` is false, so the canvas binding
+  // can appear after loadTrack has finished. This reactive block attaches the
+  // observer and sizes the bitmap when the element actually exists; without it
+  // the canvas keeps its default 300x150 bitmap and the tracks are clipped.
+  $: if (canvas && wrap) {
+    if (!resizeObserver) {
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(wrap);
+    }
+    resize();
+  }
+
   async function loadTrack(id, units = '', limit = 8000) {
     if (!id) return;
     stop();
@@ -98,10 +110,6 @@
         visibleIds = (track.units ?? []).map((unit) => unit.unitId);
         time = track.from ?? 0;
         await tick();
-        if (!resizeObserver && wrap) {
-          resizeObserver = new ResizeObserver(resize);
-          resizeObserver.observe(wrap);
-        }
         resize();
       }
     } catch (err) {

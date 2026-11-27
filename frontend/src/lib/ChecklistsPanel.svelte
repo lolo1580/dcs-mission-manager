@@ -28,16 +28,17 @@
     downloadText,
   } from './checklists.js';
   import { showToast } from './toast.js';
+  import { persisted } from './prefs.js';
   import Card from './ui/Card.svelte';
   import Badge from './ui/Badge.svelte';
   import EmptyState from './ui/EmptyState.svelte';
   import Modal from './ui/Modal.svelte';
   import Skeleton from './ui/Skeleton.svelte';
 
-  let query = '';
-  let phaseFilter = '';
-  let aircraftFilter = '';
-  let favoriteOnly = false;
+  const query = persisted('checklists.query', '');
+  const phaseFilter = persisted('checklists.phase', '');
+  const aircraftFilter = persisted('checklists.aircraft', '');
+  const favoriteOnly = persisted('checklists.favorites', false);
 
   let editorOpen = false;
   let draft = null;
@@ -66,10 +67,10 @@
   $: ordered = sortChecklists($checklists, $checklistPrefs);
   $: visible = ordered.filter((item) => {
     const text = `${item.name} ${item.aircraft ?? ''} ${item.description ?? ''}`.toLowerCase();
-    if (query && !text.includes(query.trim().toLowerCase())) return false;
-    if (phaseFilter && item.phase !== phaseFilter) return false;
-    if (aircraftFilter && item.aircraft !== aircraftFilter) return false;
-    if (favoriteOnly && !isFavorite(item)) return false;
+    if ($query && !text.includes($query.trim().toLowerCase())) return false;
+    if ($phaseFilter && item.phase !== $phaseFilter) return false;
+    if ($aircraftFilter && item.aircraft !== $aircraftFilter) return false;
+    if ($favoriteOnly && !isFavorite(item)) return false;
     return true;
   });
 
@@ -311,10 +312,24 @@
 
   async function remove(checklist) {
     if (!confirm($t('checklist.confirmDelete', { name: checklist.name }))) return;
+    const snapshot = { ...checklist, items: checklist.items.map((item) => ({ ...item })) };
+    const savedProgress = loadProgress(checklist.uid);
     try {
       await deleteChecklist(checklist.uid);
       if (running?.uid === checklist.uid) running = null;
-      showToast($t('checklist.deleted'), 'success');
+      showToast($t('checklist.deleted'), 'info', {
+        duration: 8000,
+        actionLabel: $t('common.undo'),
+        onAction: async () => {
+          // A save with the same uid clears the deletion tombstone server-side.
+          await saveChecklist(snapshot);
+          if (savedProgress.checked.length > 0) saveProgress(snapshot.uid, savedProgress);
+          // The deletion also dropped the local prefs/run caches; reload them so
+          // the card comes back in the right order and with its last run.
+          await loadChecklists();
+          showToast($t('checklist.restored'), 'success');
+        },
+      });
     } catch (error) {
       showToast($t('checklist.saveError', { detail: error.message }), 'error');
     }
@@ -477,16 +492,16 @@
     </div>
   {:else}
     <div class="toolbar">
-      <input class="search" type="search" bind:value={query} placeholder={$t('checklist.search')} aria-label={$t('checklist.search')} />
-      <button class="btn ghost favorites-filter" class:active={favoriteOnly} aria-pressed={favoriteOnly}
-        on:click={() => (favoriteOnly = !favoriteOnly)}>★ {$t('checklist.favorites')}</button>
-      <select bind:value={phaseFilter} aria-label={$t('checklist.phase')}>
+      <input class="search" type="search" bind:value={$query} placeholder={$t('checklist.search')} aria-label={$t('checklist.search')} />
+      <button class="btn ghost favorites-filter" class:active={$favoriteOnly} aria-pressed={$favoriteOnly}
+        on:click={() => ($favoriteOnly = !$favoriteOnly)}>★ {$t('checklist.favorites')}</button>
+      <select bind:value={$phaseFilter} aria-label={$t('checklist.phase')}>
         <option value="">{$t('checklist.allPhases')}</option>
         {#each PHASES as phase (phase)}
           <option value={phase}>{$t(`phase.${phase}`)}</option>
         {/each}
       </select>
-      <select bind:value={aircraftFilter} aria-label={$t('checklist.aircraft')}>
+      <select bind:value={$aircraftFilter} aria-label={$t('checklist.aircraft')}>
         <option value="">{$t('checklist.allAircraft')}</option>
         {#each aircrafts as aircraft (aircraft)}
           <option value={aircraft}>{aircraft}</option>

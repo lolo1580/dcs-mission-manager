@@ -9,17 +9,18 @@
   import { fmtTime } from './debriefs.js';
   import { replayMission } from './replay.js';
   import { navigate } from './router.js';
+  import { persisted } from './prefs.js';
 
   let missions = [];
   let debriefs = [];
   let loading = true;
   let error = '';
-  let query = '';
-  let debriefFilter = 'all';
-  let sourceFilter = 'all';
-  let uploaderFilter = '';
-  let pilotFilter = '';
-  let mineOnly = false;
+  const query = persisted('flights.query', '');
+  const debriefFilter = persisted('flights.debrief', 'all');
+  const sourceFilter = persisted('flights.source', 'all');
+  const uploaderFilter = persisted('flights.uploader', '');
+  const pilotFilter = persisted('flights.pilot', '');
+  const mineOnly = persisted('flights.mineOnly', false);
   let selectedKey = '';
   let pilots = [];
 
@@ -33,8 +34,8 @@
     loading = true;
     error = '';
     try {
-      const missionPath = pilotFilter
-        ? `/api/history/missions?limit=500&pilot=${encodeURIComponent(pilotFilter)}`
+      const missionPath = $pilotFilter
+        ? `/api/history/missions?limit=500&pilot=${encodeURIComponent($pilotFilter)}`
         : '/api/history/missions?limit=500';
       const [missionBody, debriefBody, pilotBody] = await Promise.all([
         getJSON(missionPath),
@@ -86,16 +87,16 @@
     return flights.sort((a, b) => b.at - a.at);
   }
 
-  $: allFlights = buildFlights(missions, debriefs, !pilotFilter);
+  $: allFlights = buildFlights(missions, debriefs, !$pilotFilter);
   $: uploaders = [...new Set(missions.map((mission) => mission.uploader).filter(Boolean))].sort();
   $: flights = allFlights.filter((flight) => {
     const name = `${flight.mission?.name ?? ''} ${flight.debrief?.mission ?? ''} ${flight.mission?.theatre ?? flight.debrief?.theatre ?? ''}`.toLowerCase();
-    if (query && !name.includes(query.trim().toLowerCase())) return false;
-    if (debriefFilter === 'with' && !flight.debrief) return false;
-    if (debriefFilter === 'without' && flight.debrief) return false;
-    if (sourceFilter !== 'all' && (flight.mission?.source ?? 'live') !== sourceFilter) return false;
-    if (uploaderFilter && flight.mission?.uploader !== uploaderFilter) return false;
-    if (mineOnly && $isServer && flight.mission?.ownerId !== $sessionUser?.id) return false;
+    if ($query && !name.includes($query.trim().toLowerCase())) return false;
+    if ($debriefFilter === 'with' && !flight.debrief) return false;
+    if ($debriefFilter === 'without' && flight.debrief) return false;
+    if ($sourceFilter !== 'all' && (flight.mission?.source ?? 'live') !== $sourceFilter) return false;
+    if ($uploaderFilter && flight.mission?.uploader !== $uploaderFilter) return false;
+    if ($mineOnly && $isServer && flight.mission?.ownerId !== $sessionUser?.id) return false;
     return true;
   });
 
@@ -143,20 +144,20 @@
 
 <section class="flights">
   <div class="toolbar">
-    <input class="search" type="search" bind:value={query} placeholder={$t('flights.search')} aria-label={$t('flights.search')} />
-    <select bind:value={debriefFilter} aria-label={$t('flights.debrief')}>
+    <input class="search" type="search" bind:value={$query} placeholder={$t('flights.search')} aria-label={$t('flights.search')} />
+    <select bind:value={$debriefFilter} aria-label={$t('flights.debrief')}>
       <option value="all">{$t('flights.all')}</option>
       <option value="with">{$t('flights.withDebrief')}</option>
       <option value="without">{$t('flights.withoutDebrief')}</option>
     </select>
-    <select bind:value={sourceFilter} aria-label={$t('flights.source')}>
+    <select bind:value={$sourceFilter} aria-label={$t('flights.source')}>
       <option value="all">{$t('flights.sourceAll')}</option>
       <option value="live">{$t('flights.sourceLive')}</option>
       <option value="test">{$t('flights.sourceTest')}</option>
     </select>
     {#if pilots.length > 0}
-      <select value={pilotFilter} aria-label={$t('flights.pilot')}
-        on:change={(event) => { pilotFilter = event.currentTarget.value; load(); }}>
+      <select value={$pilotFilter} aria-label={$t('flights.pilot')}
+        on:change={(event) => { $pilotFilter = event.currentTarget.value; load(); }}>
         <option value="">{$t('flights.allPilots')}</option>
         {#each pilots as pilot (pilot)}
           <option value={pilot}>{pilot}</option>
@@ -164,14 +165,14 @@
       </select>
     {/if}
     {#if $isServer}
-      <select bind:value={uploaderFilter} aria-label={$t('flights.uploader')}>
+      <select bind:value={$uploaderFilter} aria-label={$t('flights.uploader')}>
         <option value="">{$t('flights.allUploaders')}</option>
         {#each uploaders as uploader (uploader)}
           <option value={uploader}>{uploader}</option>
         {/each}
       </select>
       <label class="mine">
-        <input type="checkbox" bind:checked={mineOnly} />
+        <input type="checkbox" bind:checked={$mineOnly} />
         {$t('flights.mine')}
       </label>
     {/if}

@@ -16,6 +16,8 @@
   import LoginPage from './lib/LoginPage.svelte';
   import ResetPasswordPage from './lib/ResetPasswordPage.svelte';
   import Toasts from './lib/ui/Toasts.svelte';
+  import CommandPalette from './lib/CommandPalette.svelte';
+  import { paletteOpen, openPalette, closePalette } from './lib/commandPalette.js';
   import { connected, feedStatus, mission, fetchTheatres, connect } from './lib/units.js';
   import { t, lang, LANGUAGES, setLang } from './lib/i18n.js';
   import { onMount } from 'svelte';
@@ -35,6 +37,17 @@
   const SERVER_ROUTES = new Set(SERVER_NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id)));
   const DESKTOP_ROUTES = new Set(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id)));
   const resetPath = typeof window !== 'undefined' && (window.location.pathname.replace(/\/+$/, '') || '/') === '/reset';
+
+  function onGlobalKey(event) {
+    if (resetPath || ($isServer && !$sessionUser)) return;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      get(paletteOpen) ? closePalette() : openPalette();
+    } else if (event.key === 'Escape' && get(paletteOpen)) {
+      event.preventDefault();
+      closePalette();
+    }
+  }
 
   $: navGroups = ($isServer ? SERVER_NAV_GROUPS : NAV_GROUPS)
     .map((group) => ({
@@ -95,6 +108,8 @@
     navigate('squadron');
   }
 </script>
+
+<svelte:window on:keydown={onGlobalKey} />
 
 {#if resetPath}
   <ResetPasswordPage />
@@ -252,6 +267,7 @@
 
 <!-- Modal chart viewer: a scan is displayed whole, on top of everything. -->
 <ChartViewer />
+<CommandPalette />
 <Toasts />
 
 <style>

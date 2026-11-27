@@ -5,11 +5,12 @@
  */
 import { writable, derived, get } from 'svelte/store';
 import { tNow } from './i18n.js';
+import { persisted } from './prefs.js';
 
-export const scopeMode = writable('career');
-export const statsPeriod = writable('total');
-export const statsDateFrom = writable('');
-export const statsDateTo = writable('');
+export const scopeMode = persisted('stats.scope', 'career');
+export const statsPeriod = persisted('stats.period', 'total');
+export const statsDateFrom = persisted('stats.dateFrom', '');
+export const statsDateTo = persisted('stats.dateTo', '');
 export const selectedMissionID = writable(0);
 export const statsMissions = writable([]);
 export const statsMissionsError = writable('');
@@ -37,7 +38,7 @@ export const STAT_TABS = [
   { id: 'network', key: 'stats.network' },
 ];
 
-export const statTab = writable('pilots');
+export const statTab = persisted('stats.tab', 'pilots');
 
 // Monotonic counter identifying the newest loadStats call, so a slower response
 // for a scope the user already left cannot overwrite the current one.

@@ -3,11 +3,12 @@
  */
 import { writable, derived, get } from 'svelte/store';
 import { tNow } from './i18n.js';
+import { persisted } from './prefs.js';
 import { units, theatre } from './units.js';
 
 export const aerodromes = writable([]);
 export const aerodromeError = writable('');
-export const search = writable('');
+export const search = persisted('aerodromes.search', '');
 /** Where the airfield data comes from: "dcs" or "embedded". */
 export const aerodromeSource = writable('');
 /** Aeronautical charts of the selected airfield, and the one being viewed. */

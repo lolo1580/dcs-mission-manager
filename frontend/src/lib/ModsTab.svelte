@@ -8,20 +8,21 @@
     modAction,
   } from './content.js';
   import { fmtSize } from './install.js';
+  import { persisted } from './prefs.js';
   import Badge from './ui/Badge.svelte';
   import EmptyState from './ui/EmptyState.svelte';
 
-  let query = '';
-  let category = '';
-  let state = '';
+  const query = persisted('mods.query', '');
+  const categoryFilter = persisted('mods.category', '');
+  const stateFilter = persisted('mods.state', '');
 
   $: categories = [...new Set($contentMods.map((mod) => mod.category).filter(Boolean))].sort();
   $: visible = $contentMods.filter((mod) => {
     const text = `${mod.name} ${mod.category} ${mod.version ?? ''}`.toLowerCase();
-    if (query && !text.includes(query.trim().toLowerCase())) return false;
-    if (category && mod.category !== category) return false;
-    if (state === 'enabled' && !mod.enabled) return false;
-    if (state === 'disabled' && mod.enabled) return false;
+    if ($query && !text.includes($query.trim().toLowerCase())) return false;
+    if ($categoryFilter && mod.category !== $categoryFilter) return false;
+    if ($stateFilter === 'enabled' && !mod.enabled) return false;
+    if ($stateFilter === 'disabled' && mod.enabled) return false;
     return true;
   });
 
@@ -39,8 +40,15 @@
   async function quarantine(mod) {
     if (!confirm($t('content.mods.confirmRemove', { name: mod.name }))) return;
     try {
-      await modAction('quarantine', { category: mod.category, name: mod.name });
-      showToast($t('content.mods.removed', { name: mod.name }));
+      const result = await modAction('quarantine', { category: mod.category, name: mod.name });
+      showToast($t('content.mods.removed', { name: mod.name }), 'info', {
+        duration: 8000,
+        actionLabel: $t('common.undo'),
+        onAction: async () => {
+          await modAction('restore', { quarantineId: result.id });
+          showToast($t('content.trash.restored', { name: mod.name }), 'success');
+        },
+      });
     } catch (error) {
       showToast(error.message, 'error');
     }
@@ -61,14 +69,14 @@
 
 <div class="mods">
   <div class="toolbar">
-    <input class="search" type="search" bind:value={query} placeholder={$t('content.mods.search')} aria-label={$t('content.mods.search')} />
-    <select bind:value={category} aria-label={$t('content.mods.category')}>
+    <input class="search" type="search" bind:value={$query} placeholder={$t('content.mods.search')} aria-label={$t('content.mods.search')} />
+    <select bind:value={$categoryFilter} aria-label={$t('content.mods.category')}>
       <option value="">{$t('content.mods.allCategories')}</option>
       {#each categories as value (value)}
         <option value={value}>{value}</option>
       {/each}
     </select>
-    <select bind:value={state} aria-label={$t('content.mods.state')}>
+    <select bind:value={$stateFilter} aria-label={$t('content.mods.state')}>
       <option value="">{$t('content.mods.allStates')}</option>
       <option value="enabled">{$t('content.mods.enabled')}</option>
       <option value="disabled">{$t('content.mods.disabledState')}</option>
