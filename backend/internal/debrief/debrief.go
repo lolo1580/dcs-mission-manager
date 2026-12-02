@@ -10,9 +10,12 @@ import (
 	"strconv"
 	"strings"
 
+	"dcsmanager/internal/category"
 	"dcsmanager/internal/lua"
 	"dcsmanager/internal/model"
 )
+
+var aircraftClassifier = category.New("")
 
 // Debrief is the parsed summary of one mission's debrief file.
 type Debrief struct {
@@ -151,7 +154,11 @@ func (d *Debrief) Summarise() Summary {
 	pilots := map[string]bool{}
 
 	for _, e := range d.Events {
-		if e.InitiatorPilot != "" {
+		// DCS puts the unit type in initiatorPilotName for AI ground units and
+		// ships (for example the GAZ-66 trucks destroyed by the player). Those
+		// are not pilots: counting them as career pilots pollutes the pilot
+		// selector and the statistics.
+		if e.InitiatorPilot != "" && pilotEvent(e) {
 			pilots[e.InitiatorPilot] = true
 		}
 		s.ByType[e.Type]++
@@ -178,6 +185,25 @@ func (d *Debrief) Summarise() Summary {
 	}
 	sort.Strings(s.Pilots)
 	return s
+}
+
+// pilotEvent reports whether an event's initiator is a real aircrew member. AI
+// ground and ship units have no pilot, even though DCS fills initiatorPilotName
+// with their type. A human controlling a ground unit still sends "under
+// control"/"took control", so those events are kept regardless of the type.
+func pilotEvent(e Event) bool {
+	if e.InitiatorUnitType == "" {
+		return true
+	}
+	switch aircraftClassifier.Classify(e.InitiatorUnitType) {
+	case category.Plane, category.Heli:
+		return true
+	}
+	switch strings.ToLower(e.Type) {
+	case "under control", "took control", "take control":
+		return true
+	}
+	return false
 }
 
 // ToModel converts the parsed debrief into the transfer model used by the API

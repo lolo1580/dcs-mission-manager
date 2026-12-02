@@ -145,6 +145,24 @@ func TestSummarise(t *testing.T) {
 	}
 }
 
+func TestSummariseIgnoresGroundUnitPilots(t *testing.T) {
+	d, err := Parse([]byte(`
+callsign = "Cellar"
+mission_time = 30
+events = {
+	[1] = { type = "dead", initiatorPilotName = "GAZ-66", initiator_unit_type = "GAZ-66", t = 10, event_id = 1 },
+	[2] = { type = "under control", initiatorPilotName = "Cellar", initiator_unit_type = "FA-18C_hornet", t = 12, event_id = 2 },
+}
+`))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	pilots := d.Summarise().Pilots
+	if len(pilots) != 1 || pilots[0] != "Cellar" {
+		t.Fatalf("pilots = %v, want only Cellar", pilots)
+	}
+}
+
 func TestParseRealDebrief(t *testing.T) {
 	path := os.Getenv("DCSMANAGER_TEST_DEBRIEF")
 	if path == "" {

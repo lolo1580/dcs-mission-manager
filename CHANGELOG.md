@@ -52,6 +52,11 @@ to [semantic versioning](https://semver.org/).
   when it produced no data) instead of when the next mission begins. Existing
   databases are repaired at startup, and the squadron dashboard now computes
   flight time over the same missions as its mission counter.
+- A debrief written while the manager was closed is recovered from
+  `Saved Games\DCS\Logs\debrief.log` at the next startup instead of being lost
+  with the missed TCP transfer.
+- AI ground and ship units are no longer listed as career pilots, and the career
+  page automatically selects a recorded pilot for a dated period.
 - Replay canvas sizing on first load, which clipped tracks until the window was
   resized.
 

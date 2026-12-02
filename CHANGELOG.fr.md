@@ -55,6 +55,12 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   démarrage de la mission suivante. Les bases existantes sont réparées au
   démarrage, et le tableau de bord escadrille calcule les heures sur les mêmes
   missions que son compteur.
+- Un débrief écrit pendant que le manager était fermé est récupéré depuis
+  `Saved Games\DCS\Logs\debrief.log` au démarrage suivant, au lieu d'être perdu
+  avec le transfert TCP manqué.
+- Les unités IA au sol et les navires ne sont plus listés comme pilotes de
+  carrière, et la page Carrière sélectionne automatiquement un pilote enregistré
+  pour une période datée.
 - Le dimensionnement du canvas du Replay au premier chargement, qui coupait les
   pistes jusqu'à un redimensionnement de la fenêtre.
 
