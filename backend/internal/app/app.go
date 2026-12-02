@@ -125,6 +125,10 @@ func Run(onReady func(addr string)) error {
 		} else {
 			database = opened
 			defer database.Close()
+			// A flight that ended while the manager was closed left its debrief in
+			// Saved Games; recover it before the sync goroutine can upload a
+			// mission without statistics.
+			importLastDebrief(database, cfg)
 			// If the player configured a server, catch up in the background and
 			// retry periodically; each call is a no-op until sync is configured.
 			if concrete, ok := database.(*db.DB); ok {
