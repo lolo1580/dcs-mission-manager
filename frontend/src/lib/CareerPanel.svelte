@@ -3,7 +3,7 @@
   import {
     careerPlayers, careerPlayer, careerCurrent, careerError, careerLoading,
     careerIndex, careerTotalHours, careerPeriod, careerDateFrom, careerDateTo,
-    loadCareer, fmtHours, aircraftLabel,
+    loadCareer, fmtHours, aircraftLabel, pilotKey, pickPeriodPilot,
   } from './career.js';
   import { periodParams, fmtNum } from './stats.js';
   import { t } from './i18n.js';
@@ -19,10 +19,7 @@
   let insightsError = '';
   let insightsRequest = 0;
 
-  function pilotKey(pilot) { return JSON.stringify([pilot.ucid, pilot.name]); }
-  $: periodPilot = pilots.find((pilot) => pilotKey(pilot) === selectedPilot)
-    ?? pilots.find((pilot) => pilot.name === $careerPlayer?.name)
-    ?? null;
+  $: periodPilot = pickPeriodPilot(pilots, selectedPilot, $careerPlayer?.name);
   $: invalidDates = $careerPeriod === 'custom'
     && (!$careerDateFrom || !$careerDateTo || $careerDateFrom > $careerDateTo);
 
@@ -43,6 +40,11 @@
       if (request !== pilotRequest) return;
       pilotDisabled = body.enabled === false;
       pilots = pilotDisabled ? [] : (body.pilots ?? []);
+      // Keep the player's choice when it exists in the new period; otherwise
+      // fall back to the first recorded pilot so the period is not blank.
+      if (selectedPilot && !pilots.some((pilot) => pilotKey(pilot) === selectedPilot)) {
+        selectedPilot = '';
+      }
     } catch (error) {
       if (request === pilotRequest) pilotError = error.message;
     } finally {
@@ -92,7 +94,6 @@
       careerDateTo.set(todayLocal());
     }
     careerPeriod.set(period);
-    selectedPilot = '';
     loadPilots();
   }
 

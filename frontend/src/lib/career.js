@@ -53,3 +53,23 @@ export function fmtHours(h) {
 export function aircraftLabel(type) {
   return (type || '').replace(/_/g, ' ');
 }
+
+/** Stable key for a recorded pilot, including the optional DCS UCID. */
+export function pilotKey(pilot) {
+  return JSON.stringify([pilot.ucid, pilot.name]);
+}
+
+/**
+ * Pick the pilot used by a dated career period. The player's explicit choice
+ * wins, then the DCS logbook name, then the first recorded pilot. The last
+ * fallback is important: the logbook name ("Laurent Keller") is often not the
+ * multiplayer name stored in the mission stats ("Cellar"), and without it a
+ * period would look empty until the user manually picked a pilot.
+ */
+export function pickPeriodPilot(pilots, selectedKey, careerName) {
+  const list = pilots ?? [];
+  return list.find((pilot) => pilotKey(pilot) === selectedKey)
+    ?? list.find((pilot) => pilot.name === careerName)
+    ?? list[0]
+    ?? null;
+}

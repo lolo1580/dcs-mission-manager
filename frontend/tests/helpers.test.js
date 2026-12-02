@@ -4,6 +4,7 @@ import { get } from 'svelte/store';
 
 import { scoreMatch } from '../src/lib/commandPalette.js';
 import { sortChecklists } from '../src/lib/checklists.js';
+import { pickPeriodPilot, pilotKey } from '../src/lib/career.js';
 import {
   computeBounds,
   projectPoint,
@@ -84,6 +85,18 @@ test('sortChecklists uses explicit positions then recency', () => {
     sortChecklists(list, [{ uid: 'a', favorite: false, position: 0 }]).map((item) => item.uid),
     ['a', 'b', 'c']
   );
+});
+
+test('pickPeriodPilot selects an explicit or fallback pilot', () => {
+  const pilots = [
+    { ucid: '', name: 'Cellar' },
+    { ucid: 'u2', name: 'Viper' },
+  ];
+  assert.equal(pickPeriodPilot(pilots, pilotKey(pilots[1]), 'Laurent Keller').name, 'Viper');
+  assert.equal(pickPeriodPilot(pilots, '', 'Viper').name, 'Viper');
+  // The DCS logbook name often differs from the recorded pilot: show the first.
+  assert.equal(pickPeriodPilot(pilots, '', 'Laurent Keller').name, 'Cellar');
+  assert.equal(pickPeriodPilot([], '', 'Laurent Keller'), null);
 });
 
 test('persisted falls back to the initial value without localStorage', () => {
