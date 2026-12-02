@@ -44,6 +44,7 @@ func openSchoolServer(t *testing.T) (*Server, *db.DB, auth.User, auth.User, auth
 	}
 	s := &Server{}
 	s.SetAuth(database)
+	s.db = database
 	s.SetMode("server")
 	return s, database, admin, member, other
 }

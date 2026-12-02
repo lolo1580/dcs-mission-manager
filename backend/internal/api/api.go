@@ -121,6 +121,14 @@ type Server struct {
 	auth  *db.DB
 	mode  string
 	login *loginLimiter
+
+	// Homepage integration: one short-lived summary shared by every dashboard,
+	// and a per-token rate window.
+	startedAt    time.Time
+	homepageMu   sync.Mutex
+	homepageAt   time.Time
+	homepageBody []byte
+	homepageRate map[int64]*homepageWindow
 }
 
 // SetDebug installs the debug logger. It is optional: the endpoints then just
@@ -165,6 +173,7 @@ func New(cfg config.Config, store *state.Store, liveStore *live.Store, database 
 		chartsDir:  cfg.ChartsDir,
 		localOnly:  isLoopbackAddr(cfg.HTTPAddr),
 		updates:    updatecheck.New(),
+		startedAt:  time.Now(),
 	}
 }
 
@@ -351,6 +360,7 @@ func IsLoopbackAddr(addr string) bool {
 func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
+	mux.HandleFunc("/api/homepage", s.handleHomepage)
 	mux.HandleFunc("/api/update", s.handleUpdate)
 	mux.HandleFunc("/api/state", s.handleState)
 	mux.HandleFunc("/api/events", s.handleEvents)

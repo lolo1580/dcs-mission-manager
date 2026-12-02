@@ -3,6 +3,8 @@ package db
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"strings"
 	"time"
 
 	"dcsmanager/internal/auth"
@@ -190,11 +192,21 @@ func (d *DB) PruneSessions(now int64) error {
 // ---- API tokens -----------------------------------------------------------
 
 // CreateAPIToken stores a hashed personal token and returns its metadata.
-func (d *DB) CreateAPIToken(userID int64, name, tokenHash string) (auth.APIToken, error) {
+func (d *DB) CreateAPIToken(userID int64, name, tokenHash, kind string, scopes []string, expiresAt int64) (auth.APIToken, error) {
+	if kind == "" {
+		kind = auth.TokenKindDesktop
+	}
+	if !auth.ValidTokenKind(kind) {
+		return auth.APIToken{}, errors.New("invalid token kind")
+	}
+	if len(scopes) == 0 {
+		scopes = auth.AllowedScopes(kind)[:1]
+	}
 	now := time.Now().UnixMilli()
 	result, err := d.sql.Exec(
-		`INSERT INTO api_tokens(user_id, name, token_hash, created_at) VALUES(?, ?, ?, ?)`,
-		userID, name, tokenHash, now,
+		`INSERT INTO api_tokens(user_id, name, token_hash, kind, scopes, expires_at, created_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?)`,
+		userID, name, tokenHash, kind, strings.Join(scopes, " "), nullInt(expiresAt), now,
 	)
 	if err != nil {
 		return auth.APIToken{}, err
@@ -203,16 +215,62 @@ func (d *DB) CreateAPIToken(userID int64, name, tokenHash string) (auth.APIToken
 	if err != nil {
 		return auth.APIToken{}, err
 	}
-	return auth.APIToken{ID: id, Name: name, CreatedAt: now}, nil
+	return auth.APIToken{
+		ID: id, Name: name, Kind: kind, Scopes: scopes,
+		ExpiresAt: expiresAt, CreatedAt: now,
+	}, nil
 }
 
-// APITokenUser resolves a personal token to an active account.
+// APITokenPrincipal resolves a personal token, its kind and its scopes. Expired
+// tokens and inactive accounts are rejected exactly like unknown tokens.
+func (d *DB) APITokenPrincipal(tokenHash string, now int64) (auth.TokenPrincipal, error) {
+	var (
+		userID    int64
+		tokenID   int64
+		kind      string
+		scopes    string
+		expiresAt int64
+	)
+	err := d.sql.QueryRow(
+		`SELECT id, user_id, kind, scopes, COALESCE(expires_at,0)
+		 FROM api_tokens
+		 WHERE token_hash = ?
+		   AND (expires_at IS NULL OR expires_at = 0 OR expires_at > ?)`,
+		tokenHash, now,
+	).Scan(&tokenID, &userID, &kind, &scopes, &expiresAt)
+	if err != nil {
+		return auth.TokenPrincipal{}, err
+	}
+	user, err := d.UserByID(userID)
+	if err != nil || !user.Active {
+		return auth.TokenPrincipal{}, sql.ErrNoRows
+	}
+	return auth.TokenPrincipal{
+		User: user, TokenID: tokenID, Kind: kind,
+		Scopes: splitTokenScopes(scopes), ExpiresAt: expiresAt,
+	}, nil
+}
+
+// APITokenUser keeps the original helper for callers that only need the owner.
 func (d *DB) APITokenUser(tokenHash string, now int64) (auth.User, error) {
-	return scanUser(d.sql.QueryRow(
-		`SELECT u.id, u.username, COALESCE(u.display_name,''), COALESCE(u.email,''), u.password_hash, u.role,
-		        u.active, u.dcs_names, u.created_at, COALESCE(u.last_login_at,0)
-		 FROM api_tokens t JOIN users u ON u.id = t.user_id
-		 WHERE t.token_hash = ? AND u.active = 1`, tokenHash))
+	principal, err := d.APITokenPrincipal(tokenHash, now)
+	return principal.User, err
+}
+
+func splitTokenScopes(csv string) []string {
+	if strings.TrimSpace(csv) == "" {
+		return nil
+	}
+	parts := strings.Fields(csv)
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]bool, len(parts))
+	for _, part := range parts {
+		if !seen[part] {
+			seen[part] = true
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // TouchAPIToken records the last use of a personal token.
@@ -224,7 +282,7 @@ func (d *DB) TouchAPIToken(tokenHash string) error {
 // APITokens lists the tokens of one account. The hash is never returned.
 func (d *DB) APITokens(userID int64) ([]auth.APIToken, error) {
 	rows, err := d.sql.Query(
-		`SELECT id, name, created_at, COALESCE(last_used_at,0)
+		`SELECT id, name, kind, scopes, COALESCE(expires_at,0), created_at, COALESCE(last_used_at,0)
 		 FROM api_tokens WHERE user_id = ? ORDER BY id DESC`, userID)
 	if err != nil {
 		return nil, err
@@ -234,9 +292,11 @@ func (d *DB) APITokens(userID int64) ([]auth.APIToken, error) {
 	var out []auth.APIToken
 	for rows.Next() {
 		var t auth.APIToken
-		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt); err != nil {
+		var scopes string
+		if err := rows.Scan(&t.ID, &t.Name, &t.Kind, &scopes, &t.ExpiresAt, &t.CreatedAt, &t.LastUsedAt); err != nil {
 			return nil, err
 		}
+		t.Scopes = splitTokenScopes(scopes)
 		out = append(out, t)
 	}
 	return out, rows.Err()

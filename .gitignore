@@ -51,6 +51,7 @@
 .idea/
 .DS_Store
 Thumbs.db
+.playwright-mcp/
 
 # Python bytecode (tools/)
 __pycache__/

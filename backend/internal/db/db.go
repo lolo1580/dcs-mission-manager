@@ -424,6 +424,9 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 	user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	name         TEXT NOT NULL,
 	token_hash   TEXT NOT NULL UNIQUE,
+	kind         TEXT NOT NULL DEFAULT 'desktop',
+	scopes       TEXT NOT NULL DEFAULT 'sync',
+	expires_at   INTEGER,
 	created_at   INTEGER NOT NULL,
 	last_used_at INTEGER
 );
@@ -569,6 +572,17 @@ func (d *DB) migrations() error {
 	}
 	// Document ownership and synchronisation.
 	if err := d.ensureColumn("users", "email", "TEXT"); err != nil {
+		return err
+	}
+	// Scoped personal tokens: existing rows become desktop/sync so the desktop
+	// synchronisation keeps working without a migration step for the user.
+	if err := d.ensureColumn("api_tokens", "kind", "TEXT NOT NULL DEFAULT 'desktop'"); err != nil {
+		return err
+	}
+	if err := d.ensureColumn("api_tokens", "scopes", "TEXT NOT NULL DEFAULT 'sync'"); err != nil {
+		return err
+	}
+	if err := d.ensureColumn("api_tokens", "expires_at", "INTEGER"); err != nil {
 		return err
 	}
 	if err := d.ensureColumn("flight_plans", "owner_id", "INTEGER"); err != nil {

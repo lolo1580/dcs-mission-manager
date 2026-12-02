@@ -21,9 +21,20 @@
 
   let tokens = [];
   let tokenName = '';
+  let tokenKind = 'desktop';
+  let tokenExpiry = 0;
   let createdToken = '';
   let tokensLoading = true;
   let tokenError = '';
+
+  $: if (tokenKind === 'homepage' && tokenExpiry === 0) tokenExpiry = 365;
+  $: if (tokenKind === 'desktop' && tokenExpiry === 365) tokenExpiry = 0;
+  $: tokenScopes =
+    tokenKind === 'homepage'
+      ? ['homepage:read']
+      : tokenKind === 'mcp'
+        ? ['school:read', 'school:write']
+        : ['sync'];
 
   $: if ($sessionUser) {
     if (!displayName) displayName = $sessionUser.displayName ?? '';
@@ -108,7 +119,12 @@
       const response = await fetch('/api/auth/tokens', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: tokenName.trim() }),
+        body: JSON.stringify({
+          name: tokenName.trim(),
+          kind: tokenKind,
+          scopes: tokenScopes,
+          expiresInDays: Number(tokenExpiry) || 0,
+        }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body?.error ?? `${response.status}`);
@@ -194,8 +210,18 @@
   <Card title={$t('profile.tokens')} subtitle={$t('profile.tokensHint')}>
     <form class="token-form" on:submit={createToken}>
       <input bind:value={tokenName} placeholder={$t('profile.tokenName')} maxlength="80" required />
+      <select bind:value={tokenKind} aria-label={$t('profile.tokenKind')}>
+        <option value="desktop">{$t('profile.tokenDesktop')}</option>
+        <option value="homepage">{$t('profile.tokenHomepage')}</option>
+        <option value="mcp">{$t('profile.tokenMCP')}</option>
+      </select>
+      <label class="expiry">
+        <span>{$t('profile.tokenExpiry')}</span>
+        <input bind:value={tokenExpiry} type="number" min="0" max="365" />
+      </label>
       <button class="btn primary" type="submit">{$t('profile.createToken')}</button>
     </form>
+    <p class="hint">{$t('profile.tokenScopes')}: {tokenScopes.join(', ')}</p>
 
     {#if createdToken}
       <div class="token-once">
@@ -215,7 +241,8 @@
           <li>
             <div>
               <strong>{token.name}</strong>
-              <span>{dateOf(token.createdAt)} · {dateOf(token.lastUsedAt)}</span>
+              <span>{token.kind ?? 'desktop'} · {(token.scopes ?? ['sync']).join(', ')}</span>
+              <span>{dateOf(token.createdAt)} · {dateOf(token.lastUsedAt)} · {token.expiresAt ? `${$t('profile.tokenExpires')} ${dateOf(token.expiresAt)}` : $t('profile.tokenNever')}</span>
             </div>
             <button class="btn danger" on:click={() => revokeToken(token)}>{$t('profile.deleteToken')}</button>
           </li>
@@ -299,7 +326,8 @@
     margin-bottom: 0.6rem;
   }
 
-  .token-form input {
+  .token-form input,
+  .token-form select {
     flex: 1;
     min-width: 0;
     padding: 0.4rem 0.55rem;
@@ -308,6 +336,19 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
     font-size: 0.8rem;
+  }
+
+  .token-form .expiry {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
+  .token-form .expiry input {
+    flex: none;
+    width: 76px;
   }
 
   .token-once {
