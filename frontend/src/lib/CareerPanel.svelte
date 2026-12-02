@@ -109,17 +109,6 @@
   $: maxHours = ($careerPlayer?.aircraft ?? []).reduce((max, aircraft) => Math.max(max, aircraft.flightHours ?? 0), 0) || 1;
   $: mapMax = Math.max(1, ...(insights?.maps ?? []).map((place) => place.missions));
   $: countryMax = Math.max(1, ...(insights?.countries ?? []).map((place) => place.missions));
-  $: playMinutes = (insights?.days ?? []).reduce((total, day) => total + day.minutes, 0);
-
-  function heatLevel(minutes) {
-    if (!minutes) return 0;
-    if (minutes < 60) return 1;
-    if (minutes < 120) return 2;
-    if (minutes < 240) return 3;
-    return 4;
-  }
-
-  function formatMinutes(minutes) { return minutes === 0 ? '0 h' : minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`; }
 </script>
 
 <section class="career">
@@ -276,18 +265,6 @@
             <div class="place-track"><span style={`width:${Math.max(3, place.missions / countryMax * 100)}%`}></span></div>
           {/each}
         </div>
-      </div>
-      <div class="heatmap">
-        <div class="heat-head"><h4>{$t('career.heatmap')}</h4><strong>{formatMinutes(playMinutes)}</strong></div>
-        <p class="muted note">{$t('career.heatmapHint')}</p>
-        <div class="heat-grid" role="img" aria-label={$t('career.heatmap')}>
-          {#each insights.days as day (day.date)}
-            <div class={`heat-cell level-${heatLevel(day.minutes)}`} title={`${day.date} · ${formatMinutes(day.minutes)}`}>
-              <span>{day.date.slice(5)}</span><strong>{formatMinutes(day.minutes)}</strong>
-            </div>
-          {/each}
-        </div>
-        <div class="heat-legend"><span>0</span><i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><span>4 h+</span></div>
       </div>
     {/if}
   </div>
@@ -499,26 +476,13 @@
   .advanced h3 { font-size: .9rem; margin: 0 0 .4rem; }
   .note { font-size: .78rem; line-height: 1.45; margin: 0 0 .9rem; }
   .breakdowns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-  .breakdown, .heatmap { padding: .8rem; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; }
-  .breakdown h4, .heatmap h4 { margin: 0 0 .7rem; font-size: .82rem; }
+  .breakdown { padding: .8rem; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; }
+  .breakdown h4 { margin: 0 0 .7rem; font-size: .82rem; }
   .place { display: flex; justify-content: space-between; gap: .7rem; font-size: .78rem; margin-top: .5rem; }
   .place b { font-variant-numeric: tabular-nums; }
   .place-track { height: 5px; border-radius: 5px; background: var(--panel); margin-top: .2rem; overflow: hidden; }
   .place-track span { display: block; height: 100%; background: var(--blue); border-radius: inherit; }
-  .heatmap { margin-top: 1rem; }
-  .heat-head { display: flex; justify-content: space-between; gap: .7rem; align-items: baseline; }
-  .heat-head strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
-  .heat-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .35rem; }
-  .heat-cell { min-height: 3.2rem; padding: .25rem; border-radius: 5px; display: flex; flex-direction: column; justify-content: space-between; font-size: .68rem; font-variant-numeric: tabular-nums; }
-  .heat-cell strong { font-size: .72rem; align-self: flex-end; }
-  .level-0 { background: #263342; color: #a9b8c8; }
-  .level-1 { background: #287c78; color: #f0fafa; }
-  .level-2 { background: #4ab080; color: #071b16; }
-  .level-3 { background: #d6bf64; color: #272009; }
-  .level-4 { background: #e7824c; color: #2b1006; }
-  .heat-legend { display: flex; justify-content: flex-end; align-items: center; gap: .2rem; margin-top: .6rem; font-size: .69rem; color: var(--muted); }
-  .heat-legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; }
   .empty { color: var(--muted); font-size: .8rem; line-height: 1.5; }
   .error { color: #f0b429; font-size: .78rem; }
-  @media (max-width: 720px) { .breakdowns { grid-template-columns: 1fr; } .heat-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .breakdowns { grid-template-columns: 1fr; } }
 </style>
