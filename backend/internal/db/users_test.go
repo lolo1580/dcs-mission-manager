@@ -110,16 +110,20 @@ func TestAPITokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	hash := auth.HashToken("api-token")
-	token, err := d.CreateAPIToken(u.ID, "Desktop", hash)
+	token, err := d.CreateAPIToken(u.ID, "Desktop", hash, auth.TokenKindDesktop, []string{auth.ScopeSync}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if token.ID == 0 {
+	if token.ID == 0 || token.Kind != auth.TokenKindDesktop || len(token.Scopes) != 1 || token.Scopes[0] != auth.ScopeSync {
 		t.Fatalf("token = %+v", token)
 	}
-	got, err := d.APITokenUser(hash, time.Now().UnixMilli())
-	if err != nil || got.ID != u.ID {
-		t.Fatalf("token user = %+v, %v", got, err)
+	got, err := d.APITokenPrincipal(hash, time.Now().UnixMilli())
+	if err != nil || got.User.ID != u.ID || got.Kind != auth.TokenKindDesktop || !got.HasScope(auth.ScopeSync) {
+		t.Fatalf("token principal = %+v, %v", got, err)
+	}
+	user, err := d.APITokenUser(hash, time.Now().UnixMilli())
+	if err != nil || user.ID != u.ID {
+		t.Fatalf("token user = %+v, %v", user, err)
 	}
 	list, err := d.APITokens(u.ID)
 	if err != nil || len(list) != 1 || list[0].Name != "Desktop" {

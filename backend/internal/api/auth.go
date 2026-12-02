@@ -46,7 +46,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		switch path {
-		case "/api/health", "/api/auth/login", "/api/auth/logout", "/api/auth/session",
+		case "/api/health", "/api/homepage", "/api/auth/login", "/api/auth/logout", "/api/auth/session",
 			"/api/auth/forgot", "/api/auth/reset":
 			next.ServeHTTP(w, r)
 			return
@@ -139,26 +139,41 @@ func (s *Server) sessionUser(r *http.Request) (auth.User, bool) {
 	return user, true
 }
 
-func (s *Server) tokenUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
+// bearerPrincipal resolves an Authorization: Bearer token without checking its
+// kind or scopes. It is shared by the sync and Homepage endpoints, which then
+// enforce their own audience.
+func (s *Server) bearerPrincipal(w http.ResponseWriter, r *http.Request) (auth.TokenPrincipal, bool) {
 	header := strings.TrimSpace(r.Header.Get("Authorization"))
 	const prefix = "Bearer "
 	if !strings.HasPrefix(header, prefix) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "a personal API token is required"})
-		return auth.User{}, false
+		return auth.TokenPrincipal{}, false
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(header, prefix))
 	if token == "" {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "empty API token"})
-		return auth.User{}, false
+		return auth.TokenPrincipal{}, false
 	}
 	hash := auth.HashToken(token)
-	user, err := s.auth.APITokenUser(hash, time.Now().UnixMilli())
+	principal, err := s.auth.APITokenPrincipal(hash, time.Now().UnixMilli())
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid API token"})
-		return auth.User{}, false
+		return auth.TokenPrincipal{}, false
 	}
 	_ = s.auth.TouchAPIToken(hash)
-	return user, true
+	return principal, true
+}
+
+func (s *Server) tokenUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
+	principal, ok := s.bearerPrincipal(w, r)
+	if !ok {
+		return auth.User{}, false
+	}
+	if principal.Kind != auth.TokenKindDesktop || !principal.HasScope(auth.ScopeSync) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "this token cannot synchronise a desktop"})
+		return auth.User{}, false
+	}
+	return principal.User, true
 }
 
 func currentUser(r *http.Request) (auth.User, bool) {
@@ -581,7 +596,10 @@ func (s *Server) handleTokens(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"tokens": list})
 	case http.MethodPost:
 		var req struct {
-			Name string `json:"name"`
+			Name          string   `json:"name"`
+			Kind          string   `json:"kind"`
+			Scopes        []string `json:"scopes"`
+			ExpiresInDays int      `json:"expiresInDays"`
 		}
 		if err := decodeJSON(w, r, &req); err != nil {
 			return
@@ -591,17 +609,46 @@ func (s *Server) handleTokens(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "give the token a name (80 characters maximum)"})
 			return
 		}
-		token, err := auth.NewToken()
+		kind := strings.TrimSpace(req.Kind)
+		if kind == "" {
+			kind = auth.TokenKindDesktop
+		}
+		scopes, ok := auth.NormalizeScopes(kind, req.Scopes)
+		if !ok {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown token kind or scope"})
+			return
+		}
+		if req.ExpiresInDays < 0 || req.ExpiresInDays > 365 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "expiry must be between 0 and 365 days"})
+			return
+		}
+		var expiresAt int64
+		if req.ExpiresInDays > 0 {
+			expiresAt = time.Now().Add(time.Duration(req.ExpiresInDays) * 24 * time.Hour).UnixMilli()
+		}
+
+		var (
+			token string
+			err   error
+		)
+		switch kind {
+		case auth.TokenKindHomepage:
+			token, err = auth.NewPrefixedToken("hp_")
+		case auth.TokenKindMCP:
+			token, err = auth.NewPrefixedToken("mcp_")
+		default:
+			token, err = auth.NewToken()
+		}
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		saved, err := s.auth.CreateAPIToken(user.ID, name, auth.HashToken(token))
+		saved, err := s.auth.CreateAPIToken(user.ID, name, auth.HashToken(token), kind, scopes, expiresAt)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		_ = s.auth.Audit(user.ID, "token_created", name)
+		_ = s.auth.Audit(user.ID, "token_created", kind+":"+name)
 		writeJSON(w, http.StatusOK, map[string]any{"token": token, "apiToken": saved})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET or POST"})

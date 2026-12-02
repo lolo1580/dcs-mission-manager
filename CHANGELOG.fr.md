@@ -34,6 +34,9 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   côté serveur, classement d'escadrille et modération administrateur avec une
   taxonomie de domaines et d'époques configurable.
 - Tests des helpers frontend (`npm test`) dans la CI.
+- Une API **Homepage** en lecture seule (`/api/homepage`) avec jetons dédiés
+  `homepage:read`, expiration, limitation par jeton et cache de 30 secondes.
+  Les jetons à portées séparent désormais sync desktop, Homepage et MCP.
 
 ### Modifié
 

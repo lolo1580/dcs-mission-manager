@@ -46,13 +46,103 @@ type User struct {
 	PasswordHash string `json:"-"`
 }
 
-// APIToken is a personal token used by a desktop to upload data. Only its hash
-// is stored; the clear value is shown once at creation.
+// Token kinds and scopes. A token is valid only for its kind and for the
+// endpoints that accept its scopes: a desktop sync token cannot read the
+// Homepage summary, and a Homepage token cannot upload missions.
+const (
+	TokenKindDesktop  = "desktop"
+	TokenKindHomepage = "homepage"
+	TokenKindMCP      = "mcp"
+
+	ScopeSync         = "sync"
+	ScopeHomepageRead = "homepage:read"
+	ScopeSchoolRead   = "school:read"
+	ScopeSchoolWrite  = "school:write"
+)
+
+// APIToken is a personal token. Only its hash is stored; the clear value is
+// shown once at creation. Kind and Scopes decide which API accepts it.
 type APIToken struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	CreatedAt  int64  `json:"createdAt"`
-	LastUsedAt int64  `json:"lastUsedAt,omitempty"`
+	ID         int64    `json:"id"`
+	Name       string   `json:"name"`
+	Kind       string   `json:"kind"`
+	Scopes     []string `json:"scopes"`
+	ExpiresAt  int64    `json:"expiresAt,omitempty"`
+	CreatedAt  int64    `json:"createdAt"`
+	LastUsedAt int64    `json:"lastUsedAt,omitempty"`
+}
+
+// TokenPrincipal is the authenticated identity behind a personal token.
+type TokenPrincipal struct {
+	User      User
+	TokenID   int64
+	Kind      string
+	Scopes    []string
+	ExpiresAt int64
+}
+
+// HasScope reports whether the token carries the requested scope.
+func (p TokenPrincipal) HasScope(scope string) bool {
+	for _, candidate := range p.Scopes {
+		if candidate == scope {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidTokenKind reports whether kind is known.
+func ValidTokenKind(kind string) bool {
+	return kind == TokenKindDesktop || kind == TokenKindHomepage || kind == TokenKindMCP
+}
+
+// ValidScope reports whether scope is known.
+func ValidScope(scope string) bool {
+	switch scope {
+	case ScopeSync, ScopeHomepageRead, ScopeSchoolRead, ScopeSchoolWrite:
+		return true
+	}
+	return false
+}
+
+// AllowedScopes returns the scopes a kind may carry.
+func AllowedScopes(kind string) []string {
+	switch kind {
+	case TokenKindDesktop:
+		return []string{ScopeSync}
+	case TokenKindHomepage:
+		return []string{ScopeHomepageRead}
+	case TokenKindMCP:
+		return []string{ScopeSchoolRead, ScopeSchoolWrite}
+	}
+	return nil
+}
+
+// NormalizeScopes validates the requested scopes for a kind and removes
+// duplicates. An empty list falls back to the kind's default scope.
+func NormalizeScopes(kind string, scopes []string) ([]string, bool) {
+	allowed := make(map[string]bool)
+	for _, scope := range AllowedScopes(kind) {
+		allowed[scope] = true
+	}
+	if !ValidTokenKind(kind) {
+		return nil, false
+	}
+	if len(scopes) == 0 {
+		return AllowedScopes(kind)[:1], true
+	}
+	seen := make(map[string]bool, len(scopes))
+	out := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		if !allowed[scope] {
+			return nil, false
+		}
+		if !seen[scope] {
+			seen[scope] = true
+			out = append(out, scope)
+		}
+	}
+	return out, true
 }
 
 // ValidRole reports whether role is known.
@@ -140,6 +230,16 @@ func NewToken() (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// NewPrefixedToken returns a token with a visible prefix (hp_, mcp_…) so a
+// leaked secret is easy to identify and rotate.
+func NewPrefixedToken(prefix string) (string, error) {
+	token, err := NewToken()
+	if err != nil {
+		return "", err
+	}
+	return prefix + token, nil
 }
 
 // HashToken is what the database stores for a session or API token.

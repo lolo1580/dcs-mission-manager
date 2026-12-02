@@ -33,6 +33,9 @@ to [semantic versioning](https://semver.org/).
   squadron leaderboard, and administrator moderation with a configurable
   domain/era taxonomy.
 - Frontend helper tests (`npm test`) in CI.
+- A read-only **Homepage** summary API (`/api/homepage`) with dedicated
+  `homepage:read` tokens, expiry, per-token rate limiting and a 30-second cache.
+  Scoped API tokens separate desktop sync, Homepage and MCP audiences.
 
 ### Changed
 
