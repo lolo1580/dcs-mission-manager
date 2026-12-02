@@ -7,7 +7,7 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [semantic versioning](https://semver.org/).
 
-## [2.2.0] - 2026-11-27
+## [2.2.0] - 2026-12-02
 
 ### Added
 
@@ -27,6 +27,11 @@ to [semantic versioning](https://semver.org/).
 - **Undo toasts** for mod/livery quarantine and checklist deletion.
 - **Persistent filters and sort order** across flights, checklists, mods,
   liveries, statistics and airfields.
+- **School & Culture G** (server): lessons with per-member progress, an
+  encyclopedic fact-sheet library (aircraft, armament, radars, eras, ships,
+  vehicles, electronic warfare, engines), quizzes scored on the server, a
+  squadron leaderboard, and administrator moderation with a configurable
+  domain/era taxonomy.
 - Frontend helper tests (`npm test`) in CI.
 
 ### Changed
@@ -39,6 +44,11 @@ to [semantic versioning](https://semver.org/).
 
 ### Fixed
 
+- Interrupted DCS sessions no longer inflate flight hours: a mission left open
+  by a crash or a stopped manager is closed at its last activity (or at its start
+  when it produced no data) instead of when the next mission begins. Existing
+  databases are repaired at startup, and the squadron dashboard now computes
+  flight time over the same missions as its mission counter.
 - Replay canvas sizing on first load, which clipped tracks until the window was
   resized.
 

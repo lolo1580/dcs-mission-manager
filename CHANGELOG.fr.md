@@ -7,7 +7,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère
 au [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [2.2.0] - 2026-11-27
+## [2.2.0] - 2026-12-02
 
 ### Ajouté
 
@@ -28,6 +28,11 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   suppression d'une check-list.
 - **Filtres et tri persistants** sur les vols, check-lists, mods, livrées,
   statistiques et aérodromes.
+- Une section **École & Culture G** réservée au serveur : leçons avec
+  progression par membre, bibliothèque de fiches (avions, armement, radars,
+  époques, navires, véhicules, guerre électronique, moteurs), quiz corrigés
+  côté serveur, classement d'escadrille et modération administrateur avec une
+  taxonomie de domaines et d'époques configurable.
 - Tests des helpers frontend (`npm test`) dans la CI.
 
 ### Modifié
@@ -41,6 +46,12 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- Les sessions DCS interrompues ne gonflent plus les heures de vol : une mission
+  laissée ouverte par un crash ou un manager arrêté est fermée à sa dernière
+  activité (ou à son début si elle n'a produit aucune donnée) au lieu du
+  démarrage de la mission suivante. Les bases existantes sont réparées au
+  démarrage, et le tableau de bord escadrille calcule les heures sur les mêmes
+  missions que son compteur.
 - Le dimensionnement du canvas du Replay au premier chargement, qui coupait les
   pistes jusqu'à un redimensionnement de la fenêtre.
 

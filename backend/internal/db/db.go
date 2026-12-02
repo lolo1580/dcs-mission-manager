@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"dcsmanager/internal/idgen"
 
@@ -80,6 +81,11 @@ CREATE TABLE IF NOT EXISTS missions (
 	started_at INTEGER NOT NULL,
 	ended_at   INTEGER,
 	winner     TEXT,
+	-- Newest activity recorded for the mission. A stale open mission (DCS
+	-- crashed or the manager was stopped) is closed at this time rather than
+	-- when the next mission starts, which used to create multi-day durations.
+	last_activity_at INTEGER NOT NULL DEFAULT 0,
+	abandoned        INTEGER NOT NULL DEFAULT 0,
 	-- Import metadata: a mission uploaded by a desktop is identified by its
 	-- owner, the desktop that produced it and the desktop-side mission id.
 	owner_id    INTEGER,
@@ -247,6 +253,115 @@ CREATE TABLE IF NOT EXISTS checklist_runs (
 CREATE INDEX IF NOT EXISTS idx_checklist_runs_checklist ON checklist_runs(checklist_uid, finished_at DESC);
 CREATE INDEX IF NOT EXISTS idx_checklist_runs_owner ON checklist_runs(owner_id, finished_at DESC);
 CREATE INDEX IF NOT EXISTS idx_checklist_runs_sync ON checklist_runs(sync_revision);
+-- École & Culture G. These tables are created in both profiles for a uniform
+-- schema, but only the server profile exposes their API and page.
+CREATE TABLE IF NOT EXISTS school_items (
+	id             INTEGER PRIMARY KEY AUTOINCREMENT,
+	uid            TEXT NOT NULL UNIQUE,
+	kind           TEXT NOT NULL,
+	title          TEXT NOT NULL,
+	designation    TEXT NOT NULL DEFAULT '',
+	summary        TEXT NOT NULL DEFAULT '',
+	body_md        TEXT NOT NULL DEFAULT '',
+	domain         TEXT NOT NULL DEFAULT '',
+	era            TEXT NOT NULL DEFAULT '',
+	country        TEXT NOT NULL DEFAULT '',
+	manufacturer   TEXT NOT NULL DEFAULT '',
+	service_start  INTEGER,
+	service_end    INTEGER,
+	specs_json     TEXT NOT NULL DEFAULT '[]',
+	sources_json   TEXT NOT NULL DEFAULT '[]',
+	image_url      TEXT NOT NULL DEFAULT '',
+	tags           TEXT NOT NULL DEFAULT '',
+	author_id      INTEGER NOT NULL DEFAULT 0,
+	status         TEXT NOT NULL DEFAULT 'pending',
+	review_note    TEXT NOT NULL DEFAULT '',
+	reviewed_by    INTEGER,
+	reviewed_at    INTEGER,
+	created_at     INTEGER NOT NULL,
+	updated_at     INTEGER NOT NULL,
+	published_at   INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_school_items_kind_status ON school_items(kind, status);
+CREATE INDEX IF NOT EXISTS idx_school_items_filters ON school_items(kind, domain, era, status);
+CREATE INDEX IF NOT EXISTS idx_school_items_author ON school_items(author_id);
+
+CREATE TABLE IF NOT EXISTS school_questions (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	quiz_uid      TEXT NOT NULL,
+	prompt        TEXT NOT NULL,
+	choices_json  TEXT NOT NULL DEFAULT '[]',
+	correct_index INTEGER NOT NULL DEFAULT 0,
+	explanation   TEXT NOT NULL DEFAULT '',
+	position      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_school_questions_quiz ON school_questions(quiz_uid, position);
+
+CREATE TABLE IF NOT EXISTS school_progress (
+	user_id    INTEGER NOT NULL,
+	item_uid   TEXT NOT NULL,
+	status     TEXT NOT NULL DEFAULT 'in_progress',
+	percent    INTEGER NOT NULL DEFAULT 0,
+	updated_at INTEGER NOT NULL,
+	PRIMARY KEY (user_id, item_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_school_progress_user ON school_progress(user_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS school_attempts (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	quiz_uid   TEXT NOT NULL,
+	user_id    INTEGER NOT NULL,
+	score      INTEGER NOT NULL,
+	max_score  INTEGER NOT NULL,
+	answers    TEXT NOT NULL DEFAULT '[]',
+	created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_school_attempts_user ON school_attempts(user_id, quiz_uid, score);
+
+CREATE TABLE IF NOT EXISTS school_links (
+	from_uid TEXT NOT NULL,
+	to_uid   TEXT NOT NULL,
+	relation TEXT NOT NULL DEFAULT 'see_also',
+	PRIMARY KEY (from_uid, to_uid, relation)
+);
+CREATE INDEX IF NOT EXISTS idx_school_links_to ON school_links(to_uid);
+
+CREATE TABLE IF NOT EXISTS school_taxonomy (
+	id       INTEGER PRIMARY KEY AUTOINCREMENT,
+	kind     TEXT NOT NULL,
+	slug     TEXT NOT NULL,
+	label_fr TEXT NOT NULL,
+	label_en TEXT NOT NULL,
+	position INTEGER NOT NULL DEFAULT 0,
+	UNIQUE (kind, slug)
+);
+
+CREATE TABLE IF NOT EXISTS school_revisions (
+	id             INTEGER PRIMARY KEY AUTOINCREMENT,
+	item_uid       TEXT NOT NULL,
+	title          TEXT NOT NULL,
+	designation    TEXT NOT NULL DEFAULT '',
+	summary        TEXT NOT NULL DEFAULT '',
+	body_md        TEXT NOT NULL DEFAULT '',
+	domain         TEXT NOT NULL DEFAULT '',
+	era            TEXT NOT NULL DEFAULT '',
+	country        TEXT NOT NULL DEFAULT '',
+	manufacturer   TEXT NOT NULL DEFAULT '',
+	service_start  INTEGER,
+	service_end    INTEGER,
+	specs_json     TEXT NOT NULL DEFAULT '[]',
+	sources_json   TEXT NOT NULL DEFAULT '[]',
+	image_url      TEXT NOT NULL DEFAULT '',
+	tags           TEXT NOT NULL DEFAULT '',
+	links_json     TEXT NOT NULL DEFAULT '[]',
+	questions_json TEXT NOT NULL DEFAULT '[]',
+	author_id      INTEGER NOT NULL,
+	status         TEXT NOT NULL DEFAULT 'pending',
+	review_note    TEXT NOT NULL DEFAULT '',
+	created_at     INTEGER NOT NULL,
+	reviewed_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_school_revisions_item ON school_revisions(item_uid, status);
 
 -- Server-wide revision counter for document synchronisation.
 CREATE TABLE IF NOT EXISTS server_meta (
@@ -383,6 +498,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)
 	if _, err := d.sql.Exec(schema); err != nil {
 		return err
 	}
+	if err := d.seedSchoolTaxonomy(); err != nil {
+		return err
+	}
 	if err := d.migrations(); err != nil {
 		return err
 	}
@@ -404,9 +522,9 @@ func (d *DB) ensureSingleOpenMissionIndex() error {
 	}
 
 	// Reconcile a database that predates the constraint: close every open mission
-	// but the most recent one.
+	// but the most recent one, and mark the duplicates as abandoned.
 	if _, err := d.sql.Exec(`
-		UPDATE missions SET ended_at = started_at
+		UPDATE missions SET ended_at = started_at, abandoned = 1
 		WHERE ended_at IS NULL
 		  AND id <> (SELECT id FROM missions WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1)`,
 	); err != nil {
@@ -494,7 +612,74 @@ func (d *DB) migrations() error {
 	); err != nil {
 		return err
 	}
+	// Mission duration repair: the columns then the one-off backfill that fixes
+	// databases written before stale sessions were closed at their last activity.
+	if err := d.ensureColumn("missions", "last_activity_at", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := d.ensureColumn("missions", "abandoned", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := d.repairMissionDurations(); err != nil {
+		return err
+	}
 	return d.backfillFlightPlanUIDs()
+}
+
+// staleMissionAfter is the longest silence accepted inside a running mission.
+// DCS sends player snapshots periodically, so a mission with no activity for
+// longer than this was interrupted (crash, manager stopped) rather than flown.
+const staleMissionAfter = 6 * time.Hour
+
+// repairMissionDurations backfills the last activity of existing missions and
+// clamps durations that were inflated by a late close. It is idempotent: after
+// the first run there is nothing left to repair, and a mission with continuous
+// activity is never shortened.
+func (d *DB) repairMissionDurations() error {
+	// Backfill from every child table. Missions that were only imported may
+	// still have their activity in events, chat, snapshots or tracks.
+	if _, err := d.sql.Exec(`
+		UPDATE missions SET last_activity_at = COALESCE((
+			SELECT MAX(ts) FROM (
+				SELECT MAX(real_ts) AS ts FROM events WHERE mission_id = missions.id
+				UNION ALL SELECT MAX(real_ts) FROM chat WHERE mission_id = missions.id
+				UNION ALL SELECT MAX(real_ts) FROM player_stats WHERE mission_id = missions.id
+				UNION ALL SELECT MAX(real_ts) FROM track_positions WHERE mission_id = missions.id
+				UNION ALL SELECT MAX(real_ts) FROM losses WHERE mission_id = missions.id
+			)
+		), 0)
+		WHERE last_activity_at = 0`); err != nil {
+		return err
+	}
+
+	now := time.Now().UnixMilli()
+	stale := staleMissionAfter.Milliseconds()
+
+	// Close an open mission left behind by a previous run once it has been
+	// silent for longer than the stale threshold.
+	if _, err := d.sql.Exec(`
+		UPDATE missions SET
+			ended_at = CASE WHEN COALESCE(last_activity_at,0) = 0 THEN started_at ELSE last_activity_at END,
+			abandoned = 1
+		WHERE ended_at IS NULL
+		  AND ((COALESCE(last_activity_at,0) = 0 AND ? - started_at > ?)
+		    OR (COALESCE(last_activity_at,0) > 0 AND ? - last_activity_at > ?))`,
+		now, stale, now, stale); err != nil {
+		return err
+	}
+
+	// Repair sessions that were closed days after their last activity.
+	if _, err := d.sql.Exec(`
+		UPDATE missions SET
+			ended_at = CASE WHEN COALESCE(last_activity_at,0) = 0 THEN started_at ELSE last_activity_at END,
+			abandoned = 1
+		WHERE ended_at IS NOT NULL
+		  AND ended_at - started_at > ?
+		  AND (COALESCE(last_activity_at,0) = 0 OR ended_at - last_activity_at > ?)`,
+		stale, stale); err != nil {
+		return err
+	}
+	return nil
 }
 
 // backfillFlightPlanUIDs gives an identifier to plans written by a version that
