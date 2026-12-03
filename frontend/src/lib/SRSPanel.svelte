@@ -13,6 +13,7 @@
   let simulateError = '';
   let bypassSrs = true;
   let audioUrl = '';
+  let activeKind = 'bomb';
 
   function initForm(settings) {
     if (!settings) return;
@@ -56,6 +57,7 @@
   }
 
   async function simulate(kind) {
+    activeKind = kind;
     simulating = true;
     simulateError = '';
     simulation = null;
@@ -197,13 +199,28 @@
       {$t('sim.bypass')}
     </label>
     <div class="actions">
-      <button class="primary" on:click={() => simulate('bomb')} disabled={simulating}>
+      <button
+        class:primary={activeKind === 'bomb'}
+        aria-pressed={activeKind === 'bomb'}
+        on:click={() => simulate('bomb')}
+        disabled={simulating}
+      >
         {$t('sim.bomb')}
       </button>
-      <button on:click={() => simulate('rocket')} disabled={simulating}>
+      <button
+        class:primary={activeKind === 'rocket'}
+        aria-pressed={activeKind === 'rocket'}
+        on:click={() => simulate('rocket')}
+        disabled={simulating}
+      >
         {$t('sim.rocket')}
       </button>
-      <button on:click={() => simulate('gun')} disabled={simulating}>
+      <button
+        class:primary={activeKind === 'gun'}
+        aria-pressed={activeKind === 'gun'}
+        on:click={() => simulate('gun')}
+        disabled={simulating}
+      >
         {$t('sim.gun')}
       </button>
     </div>
