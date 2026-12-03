@@ -92,6 +92,8 @@
   $: maxAircraftHours = Math.max(1, ...topAircraft.map((a) => a.flightHours));
   $: recentMissions = missions.slice(0, 5);
   $: trendMax = Math.max(1, ...trend.map((p) => (p.kills ?? 0) + (p.landings ?? 0)));
+  $: activityTotal = trend.reduce((sum, p) => sum + (p.kills ?? 0) + (p.landings ?? 0), 0);
+  $: activityBest = trend.reduce((best, p) => Math.max(best, (p.kills ?? 0) + (p.landings ?? 0)), 0);
 
   function durationText(seconds) {
     if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return '—';
@@ -209,13 +211,25 @@
       <div class="span-2">
         <Card title={$t('overview.activity')} subtitle={$t('overview.activityHint')}>
           {#if trend.length}
-            <div class="activity">
-              {#each trend as point}
-                <div class="activity-col" title={`${point.name} — ${point.kills} ${$t('debriefs.kills')}, ${point.landings} ${$t('debriefs.landings')}`}>
-                  <div class="activity-bar" style={`height:${Math.max(4, ((point.kills + point.landings) / trendMax) * 100)}%`}></div>
-                  <small>{shortDate(point.startedAt)}</small>
-                </div>
-              {/each}
+            <div class="activity-summary">
+              <div><b>{activityTotal}</b><small>{$t('overview.activityActions')}</small></div>
+              <div><b>{activityBest}</b><small>{$t('overview.activityBest')}</small></div>
+              <div><b>{trend.length}</b><small>{$t('overview.activityMissions')}</small></div>
+            </div>
+            <div class="activity-chart">
+              <div class="activity-bars">
+                {#each trend as point}
+                  <div class="activity-col" title={`${point.name} — ${point.kills} ${$t('debriefs.kills')}, ${point.landings} ${$t('debriefs.landings')}`}>
+                    <span class="activity-value">{point.kills + point.landings}</span>
+                    <div class="activity-bar" style={`height:${Math.max(4, ((point.kills + point.landings) / trendMax) * 100)}%`}></div>
+                  </div>
+                {/each}
+              </div>
+              <div class="activity-labels">
+                {#each trend as point}
+                  <span>{shortDate(point.startedAt)}</span>
+                {/each}
+              </div>
             </div>
           {:else}
             <p class="meta">{$t('overview.noActivity')}</p>
@@ -369,35 +383,92 @@
     font-size: 0.66rem;
   }
 
-  .activity {
+  .activity-summary {
+    display: flex;
+    gap: 1.4rem;
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.55rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .activity-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+  }
+
+  .activity-summary b {
+    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  .activity-summary small {
+    font-size: 0.66rem;
+    color: var(--muted);
+  }
+
+  .activity-chart {
+    position: relative;
+  }
+
+  .activity-bars {
     display: flex;
     align-items: flex-end;
-    gap: 0.35rem;
-    height: 170px;
-    padding-top: 0.4rem;
+    justify-content: space-between;
+    gap: clamp(6px, 0.8vw, 16px);
+    height: 150px;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid var(--border);
+    background-image: linear-gradient(to top, var(--border) 1px, transparent 1px);
+    background-size: 100% 25%;
   }
 
   .activity-col {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: 18px;
+    max-width: 86px;
     height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.15rem;
+  }
+
+  .activity-value {
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
   }
 
   .activity-bar {
-    width: 100%;
-    max-width: 30px;
-    min-height: 4px;
+    width: 70%;
+    max-width: 48px;
+    min-height: 3px;
     border-radius: 4px 4px 0 0;
     background: linear-gradient(180deg, var(--blue), var(--blue-soft));
-    transition: height 0.25s ease;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--blue) 20%, transparent);
+    transition: height 0.25s ease, filter 0.15s ease;
   }
 
-  .activity-col small {
+  .activity-col:hover .activity-bar {
+    filter: brightness(1.18);
+  }
+
+  .activity-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: clamp(6px, 0.8vw, 16px);
+    padding: 0.3rem 0.5rem 0;
+  }
+
+  .activity-labels span {
+    flex: 1 1 0;
+    max-width: 86px;
+    min-width: 18px;
+    text-align: center;
     font-size: 0.58rem;
     color: var(--muted);
     white-space: nowrap;

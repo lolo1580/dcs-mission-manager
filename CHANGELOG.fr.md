@@ -64,7 +64,9 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   `Session without mission`) sont masquées de la liste et du compteur. La durée
   du dernier vol est explicite (`17 min 52 s`, plus `17:52`). La vue d'ensemble
   utilise toute la largeur de la page au lieu d'une colonne étroite centrée. Le
-  menu desktop et la Vue d'ensemble n'exposent plus Check-lists ni Aérodromes ;
+  panneau d'activité récente a maintenant des chiffres de synthèse, une grille
+  et des barres étiquetées. Le menu desktop et la Vue d'ensemble n'exposent plus
+  Check-lists ni Aérodromes ;
   la carte Camp de tir vide explique que les Auto-tests sont purgés.
 - **Robustesse SRS** : les chemins d'exécutable sont nettoyés des guillemets,
   un modèle LiteLLM vide retombe sur `nemotron-mini:4b`, le timeout LLM passe à
