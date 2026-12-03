@@ -237,6 +237,54 @@ func (d *DB) rangePassBySeq(sessionID int64, seq int) (model.RangePass, error) {
 		 FROM range_passes p WHERE p.session_id = ? AND p.seq = ?`, sessionID, seq))
 }
 
+// PurgeSimulatedRangeSessions removes every Auto-test session and its
+// dependent rows. Simulated sessions are useful only to the /simulate response;
+// they must not accumulate in the real training history.
+func (d *DB) PurgeSimulatedRangeSessions() (PurgeRangeResult, error) {
+	tx, err := d.sql.Begin()
+	if err != nil {
+		return PurgeRangeResult{}, err
+	}
+	defer tx.Rollback()
+
+	var result PurgeRangeResult
+	deleteCalls, err := tx.Exec(
+		`DELETE FROM range_ai_calls WHERE pass_id IN (
+		   SELECT p.id FROM range_passes p
+		   JOIN range_sessions s ON s.id = p.session_id
+		   WHERE s.uid LIKE 'sim-%')`)
+	if err != nil {
+		return result, err
+	}
+	result.AICalls, _ = deleteCalls.RowsAffected()
+
+	deletePasses, err := tx.Exec(
+		`DELETE FROM range_passes WHERE session_id IN (
+		   SELECT id FROM range_sessions WHERE uid LIKE 'sim-%')`)
+	if err != nil {
+		return result, err
+	}
+	result.Passes, _ = deletePasses.RowsAffected()
+
+	deleteSessions, err := tx.Exec(`DELETE FROM range_sessions WHERE uid LIKE 'sim-%'`)
+	if err != nil {
+		return result, err
+	}
+	result.Sessions, _ = deleteSessions.RowsAffected()
+
+	if err := tx.Commit(); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+// PurgeRangeResult reports how many rows an Auto-test purge removed.
+type PurgeRangeResult struct {
+	Sessions int64 `json:"sessions"`
+	Passes   int64 `json:"passes"`
+	AICalls  int64 `json:"aiCalls"`
+}
+
 // LatestRangeSession returns the most recently started session.
 func (d *DB) LatestRangeSession() (model.RangeSession, error) {
 	return scanRangeSession(d.sql.QueryRow(

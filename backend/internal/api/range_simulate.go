@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net"
 	"net/http"
@@ -79,6 +80,18 @@ func (s *Server) handleRangeSimulate(w http.ResponseWriter, r *http.Request) {
 	kind := strings.ToLower(strings.TrimSpace(req.Kind))
 	if kind != "gun" && kind != "rocket" {
 		kind = "bomb"
+	}
+
+	// Auto-test sessions are diagnostic only; remove the row and its AI audit
+	// entry as soon as the response has been built.
+	if s.db != nil {
+		defer func() {
+			if _, err := s.db.PurgeSimulatedRangeSessions(); err != nil {
+				// The test itself succeeded; a cleanup failure only leaves rows
+				// that the startup purge will remove next time.
+				log.Printf("range: purge simulated session: %v", err)
+			}
+		}()
 	}
 
 	uid := fmt.Sprintf("sim-%d", time.Now().UnixNano())

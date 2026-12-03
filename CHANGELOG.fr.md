@@ -52,8 +52,9 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   puis exécute LiteLLM, Kokoro/TTS natif et SRS. L'onglet Paramètres affiche
   chaque étape avec sa latence et ses erreurs, et joue le WAV localement avec
   `bypassSrs=true`. Les sessions simulées `sim-*` sont exclues de l'historique,
-  du CEP et des requêtes MCP, et le tableau sépare la position horaire de la
-  précision canon.
+  du CEP et des requêtes MCP, purgées après chaque test (avec leurs lignes
+  d'audit IA) et nettoyées au démarrage. Le tableau sépare la position horaire
+  de la précision canon.
 - **Voix Kokoro anglaises uniquement** : le sélecteur propose des voix US/UK
   femmes et hommes avec une description du timbre (et un ID personnalisé) ;
   choisir une voix conserve le message en anglais.

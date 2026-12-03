@@ -143,9 +143,10 @@ response contains one stage per brick with its latency (`udp`, `db`, `llm`,
 `tts`, `srs`), the AI text, token usage, and the generated WAV as base64. With
 `bypassSrs=true` the executable is skipped and the UI plays the WAV locally;
 without it, the SRS executable is also exercised. The UI shows the stages and
-an audio player. Simulated sessions use a `sim-` UID and are deliberately hidden
-from the Camp de tir history, CEP and MCP queries; they remain available in the
-Auto-test response only.
+an audio player. Simulated sessions use a `sim-` UID, are deliberately hidden from the Camp de
+tir history, CEP and MCP queries, and are **purged** (passes and AI audit rows
+included) immediately after the response. A startup purge cleans any leftovers
+from a crash or an older build.
 
 ## Settings tab (recommended)
 

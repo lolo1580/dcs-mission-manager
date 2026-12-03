@@ -179,6 +179,50 @@ func TestSimulatedSessionsAreHidden(t *testing.T) {
 	}
 }
 
+func TestPurgeSimulatedRangeSessions(t *testing.T) {
+	d := openTemp(t)
+	real, err := d.SaveRangeSession(model.RangeSession{UID: "real-purge", StartedAt: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sim, err := d.SaveRangeSession(model.RangeSession{UID: "sim-purge", StartedAt: 2000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	realPass, err := d.SaveRangePass(real.ID, model.RangePass{Seq: 1, WeaponKind: "bomb", RealTS: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	simPass, err := d.SaveRangePass(sim.ID, model.RangePass{Seq: 1, WeaponKind: "bomb", RealTS: 2000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveRangeAICall(realPass.ID, "m", 1, 1, 1, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveRangeAICall(simPass.ID, "m", 1, 1, 1, true, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	purged, err := d.PurgeSimulatedRangeSessions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if purged.Sessions != 1 || purged.Passes != 1 || purged.AICalls != 1 {
+		t.Fatalf("purged = %+v", purged)
+	}
+	if _, err := d.RangeSessionByUID("sim-purge"); err == nil {
+		t.Fatal("simulated session still exists")
+	}
+	if _, err := d.RangeSessionByUID("real-purge"); err != nil {
+		t.Fatalf("real session was removed: %v", err)
+	}
+	usage, err := d.RangeAIUsage(0)
+	if err != nil || usage.Calls != 1 {
+		t.Fatalf("real AI call was removed: %+v, %v", usage, err)
+	}
+}
+
 func TestRangeSessionUpsertKeepsEarliestStart(t *testing.T) {
 	d := openTemp(t)
 	first, err := d.SaveRangeSession(model.RangeSession{UID: "s", StartedAt: 2000, Name: "old"})

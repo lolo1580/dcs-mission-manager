@@ -132,6 +132,14 @@ func Run(onReady func(addr string)) error {
 			// Saved Games; recover it before the sync goroutine can upload a
 			// mission without statistics.
 			importLastDebrief(database, cfg)
+			// Auto-test sessions are diagnostic only. Remove leftovers from a
+			// previous crash or from the old behaviour where they were kept.
+			if purged, err := database.PurgeSimulatedRangeSessions(); err != nil {
+				log.Printf("range: purge simulated sessions: %v", err)
+			} else if purged.Sessions > 0 {
+				log.Printf("range: purged %d simulated session(s), %d pass(es), %d AI call(s)",
+					purged.Sessions, purged.Passes, purged.AICalls)
+			}
 			// If the player configured a server, catch up in the background and
 			// retry periodically; each call is a no-op until sync is configured.
 			if concrete, ok := database.(*db.DB); ok {

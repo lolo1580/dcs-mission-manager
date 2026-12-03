@@ -50,7 +50,8 @@ to [semantic versioning](https://semver.org/).
   runs LiteLLM, Kokoro/native TTS and SRS. The Settings tab shows each stage
   with latency and errors, and plays the generated WAV locally with
   `bypassSrs=true`. Simulated `sim-*` sessions are excluded from the normal
-  history, CEP and MCP queries, and the pass table now separates clock position
+  history, CEP and MCP queries, purged after each test (with their AI audit
+  rows) and cleaned at startup. The pass table now separates clock position
   from gun precision.
 - **English-only Kokoro voices**: the Settings selector lists US/UK female and
   male voices with tone descriptions (plus a custom ID); selecting one keeps
