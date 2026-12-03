@@ -281,8 +281,8 @@
     flex-direction: column;
     gap: 0.8rem;
     width: 100%;
-    max-width: var(--content-max);
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
     padding: 1rem;
   }
 

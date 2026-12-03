@@ -60,9 +60,10 @@ to [semantic versioning](https://semver.org/).
   training-range summary and quick actions fill the page. Placeholder sessions
   (`tempMission`, `Unknown mission`, `Session without mission`) are hidden from
   the recent list and the mission count. The last-flight duration is now
-  explicit (`17 min 52 s`, not `17:52`). The desktop navigation and Overview no
-  longer expose Checklists or Airfields; the empty training-range card explains
-  that Auto-tests are purged.
+  explicit (`17 min 52 s`, not `17:52`). The dashboard now uses the full page
+  width instead of a centred narrow column. The desktop navigation and Overview
+  no longer expose Checklists or Airfields; the empty training-range card
+  explains that Auto-tests are purged.
 - **SRS robustness**: executable paths are trimmed of surrounding quotes,
   empty LiteLLM model falls back to `nemotron-mini:4b`, the LLM timeout is 25 s
   for cold 4B loads, and provider error bodies are surfaced in logs and in the
