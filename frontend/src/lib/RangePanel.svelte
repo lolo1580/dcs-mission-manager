@@ -279,6 +279,7 @@
                   <th>{$t('range.target')}</th>
                   <th class="right">{$t('range.distance')}</th>
                   <th class="right">{$t('range.clock')}</th>
+                  <th class="right">{$t('range.precision')}</th>
                   <th>{$t('range.quality')}</th>
                   <th>{$t('range.ai')}</th>
                 </tr>
@@ -291,11 +292,14 @@
                     <td>{pass.weaponName || '—'}</td>
                     <td>{pass.targetName || '—'}</td>
                     <td class="right">
-                      {pass.weaponKind === 'gun'
-                        ? `${num(pass.roundsHit)}/${num(pass.roundsFired)}`
-                        : `${num(pass.distanceM, 0)} m`}
+                      {pass.weaponKind === 'gun' ? '—' : `${num(pass.distanceM, 0)} m`}
                     </td>
-                    <td class="right">{pass.weaponKind === 'gun' ? `${num(pass.hitPct, 0)} %` : `${clock(pass)} h`}</td>
+                    <td class="right">{pass.weaponKind === 'gun' ? '—' : `${clock(pass)} h`}</td>
+                    <td class="right">
+                      {pass.weaponKind === 'gun'
+                        ? `${num(pass.roundsHit)}/${num(pass.roundsFired)} · ${num(pass.hitPct, 0)} %`
+                        : '—'}
+                    </td>
                     <td><span class={`grade ${pass.quality}`}>{$t(QUALITY_KEY[pass.quality] ?? 'range.q.none')}</span></td>
                     <td class="ai" title={pass.aiComment || ''}>
                       {pass.aiComment || '—'}

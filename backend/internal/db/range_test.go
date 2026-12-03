@@ -149,6 +149,36 @@ func TestRangePassAIAndUsage(t *testing.T) {
 	}
 }
 
+func TestSimulatedSessionsAreHidden(t *testing.T) {
+	d := openTemp(t)
+	real, err := d.SaveRangeSession(model.RangeSession{UID: "real-1", StartedAt: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sim, err := d.SaveRangeSession(model.RangeSession{UID: "sim-123", StartedAt: 2000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SaveRangePass(real.ID, model.RangePass{Seq: 1, WeaponKind: "bomb", RealTS: 1000}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SaveRangePass(sim.ID, model.RangePass{Seq: 1, WeaponKind: "bomb", RealTS: 2000}); err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := d.RangeSessions(10, 0)
+	if err != nil || len(sessions) != 1 || sessions[0].UID != "real-1" {
+		t.Fatalf("sessions = %+v, %v", sessions, err)
+	}
+	passes, err := d.RangePasses(RangeFilter{})
+	if err != nil || len(passes) != 1 || passes[0].SessionID != real.ID {
+		t.Fatalf("passes = %+v, %v", passes, err)
+	}
+	latest, err := d.LatestRangeSession()
+	if err != nil || latest.UID != "real-1" {
+		t.Fatalf("latest = %+v, %v", latest, err)
+	}
+}
+
 func TestRangeSessionUpsertKeepsEarliestStart(t *testing.T) {
 	d := openTemp(t)
 	first, err := d.SaveRangeSession(model.RangeSession{UID: "s", StartedAt: 2000, Name: "old"})

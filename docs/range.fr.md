@@ -140,7 +140,10 @@ LiteLLM et Kokoro, puis envoie le résultat à SRS. La réponse contient une ét
 par brique avec sa latence (`udp`, `db`, `llm`, `tts`, `srs`), le texte IA, les
 tokens et le WAV généré en base64. Avec `bypassSrs=true`, l'exécutable est
 ignoré et l'interface joue le WAV localement ; sinon SRS est aussi testé.
-L'interface affiche les étapes et un lecteur audio.
+L'interface affiche les étapes et un lecteur audio. Les sessions simulées
+utilisent un UID `sim-` et sont volontairement masquées de l'historique Camp de
+tir, du CEP et des requêtes MCP ; elles restent disponibles dans la réponse
+Auto-test.
 
 ## Onglet Paramètres (recommandé)
 

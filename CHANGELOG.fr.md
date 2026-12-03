@@ -51,7 +51,9 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   bombe, roquette ou canon via le vrai listener UDP, attend la ligne en base,
   puis exécute LiteLLM, Kokoro/TTS natif et SRS. L'onglet Paramètres affiche
   chaque étape avec sa latence et ses erreurs, et joue le WAV localement avec
-  `bypassSrs=true`.
+  `bypassSrs=true`. Les sessions simulées `sim-*` sont exclues de l'historique,
+  du CEP et des requêtes MCP, et le tableau sépare la position horaire de la
+  précision canon.
 - **Robustesse SRS** : les chemins d'exécutable sont nettoyés des guillemets,
   un modèle LiteLLM vide retombe sur `nemotron-mini:4b`, le timeout LLM passe à
   25 s pour le chargement à froid d'un 4B, et le corps des erreurs des

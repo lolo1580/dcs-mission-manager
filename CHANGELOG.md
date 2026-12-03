@@ -49,7 +49,9 @@ to [semantic versioning](https://semver.org/).
   or gun pass through the real UDP listener, waits for the database row, then
   runs LiteLLM, Kokoro/native TTS and SRS. The Settings tab shows each stage
   with latency and errors, and plays the generated WAV locally with
-  `bypassSrs=true`.
+  `bypassSrs=true`. Simulated `sim-*` sessions are excluded from the normal
+  history, CEP and MCP queries, and the pass table now separates clock position
+  from gun precision.
 - **SRS robustness**: executable paths are trimmed of surrounding quotes,
   empty LiteLLM model falls back to `nemotron-mini:4b`, the LLM timeout is 25 s
   for cold 4B loads, and provider error bodies are surfaced in logs and in the

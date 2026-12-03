@@ -88,7 +88,7 @@ func (d *DB) RangeSessions(limit, offset int) ([]model.RangeSession, error) {
 		        s.created_at, s.updated_at, COUNT(p.id)
 		 FROM range_sessions s
 		 LEFT JOIN range_passes p ON p.session_id = s.id
-		 WHERE s.deleted_at IS NULL
+		 WHERE s.deleted_at IS NULL AND s.uid NOT LIKE 'sim-%'
 		 GROUP BY s.id
 		 ORDER BY s.started_at DESC, s.id DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
@@ -167,7 +167,7 @@ func (d *DB) RangePasses(filter RangeFilter) ([]model.RangePass, error) {
 	                 p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
 	                 p.mission_time_s, p.real_ts, p.created_at
 	          FROM range_passes p JOIN range_sessions s ON s.id = p.session_id
-	          WHERE s.deleted_at IS NULL`
+	          WHERE s.deleted_at IS NULL AND s.uid NOT LIKE 'sim-%'`
 	args := []any{}
 	if filter.SessionID > 0 {
 		query += ` AND p.session_id = ?`
@@ -245,7 +245,7 @@ func (d *DB) LatestRangeSession() (model.RangeSession, error) {
 		        started_at, COALESCE(ended_at,0),
 		        COALESCE(notes,''), COALESCE(owner_id,0), COALESCE(client_id,''),
 		        created_at, updated_at
-		 FROM range_sessions WHERE deleted_at IS NULL
+		 FROM range_sessions WHERE deleted_at IS NULL AND uid NOT LIKE 'sim-%'
 		 ORDER BY started_at DESC, id DESC LIMIT 1`))
 }
 
@@ -286,11 +286,14 @@ type AIUsage struct {
 func (d *DB) RangeAIUsage(since int64) (AIUsage, error) {
 	var u AIUsage
 	err := d.sql.QueryRow(
-		`SELECT COUNT(*), COALESCE(SUM(prompt_tokens),0), COALESCE(SUM(completion_tokens),0),
-		        COALESCE(SUM(total_tokens),0),
-		        COALESCE(SUM(CASE WHEN ok = 0 THEN 1 ELSE 0 END),0),
-		        COALESCE(AVG(latency_ms),0)
-		 FROM range_ai_calls WHERE created_at >= ?`, since,
+		`SELECT COUNT(*), COALESCE(SUM(c.prompt_tokens),0), COALESCE(SUM(c.completion_tokens),0),
+		        COALESCE(SUM(c.total_tokens),0),
+		        COALESCE(SUM(CASE WHEN c.ok = 0 THEN 1 ELSE 0 END),0),
+		        COALESCE(AVG(c.latency_ms),0)
+		 FROM range_ai_calls c
+		 JOIN range_passes p ON p.id = c.pass_id
+		 JOIN range_sessions s ON s.id = p.session_id
+		 WHERE c.created_at >= ? AND s.uid NOT LIKE 'sim-%'`, since,
 	).Scan(&u.Calls, &u.PromptTokens, &u.CompletionTokens, &u.TotalTokens, &u.Failures, &u.AvgLatencyMs)
 	return u, err
 }
