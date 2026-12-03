@@ -126,6 +126,22 @@ payload invalide est compté et journalisé, sans jamais faire tomber le listene
 La session est upsertée par `uid` ; la passe est unique sur `(session_id, seq)`,
 donc les retransmissions sont idempotentes.
 
+## Auto-test sans DCS
+
+**Paramètres → Radio SRS & IA → Auto-test** injecte une passe bombe, roquette ou
+canon. L'endpoint est `POST /api/range/simulate` :
+
+```json
+{ "kind": "bomb", "bypassSrs": true }
+```
+
+Il envoie un vrai datagramme UDP au listener, attend la ligne en SQLite, exécute
+LiteLLM et Kokoro, puis envoie le résultat à SRS. La réponse contient une étape
+par brique avec sa latence (`udp`, `db`, `llm`, `tts`, `srs`), le texte IA, les
+tokens et le WAV généré en base64. Avec `bypassSrs=true`, l'exécutable est
+ignoré et l'interface joue le WAV localement ; sinon SRS est aussi testé.
+L'interface affiche les étapes et un lecteur audio.
+
 ## Onglet Paramètres (recommandé)
 
 Ouvrir **Paramètres → Radio SRS & IA**. Tout est enregistré dans
@@ -174,8 +190,8 @@ enregistrée.
 | `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | Timeout TTS (secondes) |
 | `DCSMANAGER_SRS_LLM_URL` | *(vide)* | Endpoint LiteLLM `/v1` pour les commentaires IA |
 | `DCSMANAGER_SRS_LLM_TOKEN` | *(vide)* | Jeton Bearer (`LITELLM_MASTER_KEY`) |
-| `DCSMANAGER_SRS_LLM_MODEL` | *(vide)* | Modèle, ex. `nemotron-mini:4b` |
-| `DCSMANAGER_SRS_LLM_TIMEOUT` | `3` | Timeout LLM (secondes) |
+| `DCSMANAGER_SRS_LLM_MODEL` | `nemotron-mini:4b` | Modèle |
+| `DCSMANAGER_SRS_LLM_TIMEOUT` | `25` | Timeout LLM (secondes ; le chargement à froid d'un 4B prend ~12 s) |
 | `DCSMANAGER_SRS_LLM_MAX_TOKENS` | `60` | Tokens de complétion maximum |
 | `DCSMANAGER_SRS_AGENT_URL` | *(vide)* | URL de l'agent SRS Windows (backend Linux) |
 | `DCSMANAGER_SRS_AGENT_TOKEN` | *(vide)* | Jeton Bearer de l'agent |
@@ -256,6 +272,7 @@ et du jeton. Garder l'agent sur le LAN, sans exposition publique.
 | GET | `/api/range/ai/usage?days=30` | Appels LLM, tokens, latence et échecs |
 | GET | `/api/range/status` | Compteurs d'ingestion et IA |
 | POST | `/api/range/ingest` | Ingestion de test/fallback (desktop seulement) |
+| POST | `/api/range/simulate` | Auto-test : étapes UDP + DB + LLM + TTS + SRS (desktop seulement) |
 | GET | `/api/srs/status` | Configuration et compteurs de l'annonceur |
 | POST | `/api/srs/test` | Émet une phrase de test (desktop seulement) |
 

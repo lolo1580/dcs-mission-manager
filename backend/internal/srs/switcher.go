@@ -55,6 +55,19 @@ func (s *Switcher) Announce(session model.RangeSession, pass model.RangePass) {
 	}
 }
 
+// SpeakSync runs one announcement synchronously through the current worker,
+// for the Auto-test endpoint. It bypasses the queue so the caller can show each
+// stage and return the generated audio.
+func (s *Switcher) SpeakSync(ctx context.Context, session model.RangeSession, pass model.RangePass, bypassSrs bool) Trace {
+	s.mu.RLock()
+	current := s.current
+	s.mu.RUnlock()
+	if current == nil {
+		return Trace{Error: "SRS announcer is not configured"}
+	}
+	return current.SpeakSync(ctx, session, pass, bypassSrs)
+}
+
 // Say forwards a free-form announcement.
 func (s *Switcher) Say(text string) {
 	s.mu.RLock()

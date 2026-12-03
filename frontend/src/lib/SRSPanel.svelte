@@ -4,10 +4,15 @@
   import { t } from './i18n.js';
   import {
     srsSettings, srsStatus, srsSaving, srsError, srsSaved,
-    loadSRSSettings, saveSRSSettings, testSRSAnnouncement,
+    loadSRSSettings, saveSRSSettings, testSRSAnnouncement, simulateRange,
   } from './srs.js';
 
   let form = null;
+  let simulation = null;
+  let simulating = false;
+  let simulateError = '';
+  let bypassSrs = true;
+  let audioUrl = '';
 
   function initForm(settings) {
     if (!settings) return;
@@ -48,6 +53,24 @@
     if (!form) return;
     await saveSRSSettings({ ...form, enabled: !!form.enabled, aiComment: !!form.aiComment });
     initForm(get(srsSettings));
+  }
+
+  async function simulate(kind) {
+    simulating = true;
+    simulateError = '';
+    simulation = null;
+    audioUrl = '';
+    try {
+      const result = await simulateRange(kind, bypassSrs);
+      simulation = result;
+      if (result.audioBase64) {
+        audioUrl = `data:${result.audioMime || 'audio/wav'};base64,${result.audioBase64}`;
+      }
+    } catch (error) {
+      simulateError = error.message;
+    } finally {
+      simulating = false;
+    }
   }
 
   function num(value) {
@@ -166,6 +189,48 @@
     </div>
   {/if}
 
+  <section class="card simulate">
+    <h3>{$t('sim.title')}</h3>
+    <p class="hint">{$t('sim.hint')}</p>
+    <label class="checks">
+      <input type="checkbox" bind:checked={bypassSrs} />
+      {$t('sim.bypass')}
+    </label>
+    <div class="actions">
+      <button class="primary" on:click={() => simulate('bomb')} disabled={simulating}>
+        {$t('sim.bomb')}
+      </button>
+      <button on:click={() => simulate('rocket')} disabled={simulating}>
+        {$t('sim.rocket')}
+      </button>
+      <button on:click={() => simulate('gun')} disabled={simulating}>
+        {$t('sim.gun')}
+      </button>
+    </div>
+    {#if simulating}<p class="hint">{$t('sim.running')}</p>{/if}
+    {#if simulateError}<p class="error">{$t('sim.error')} {simulateError}</p>{/if}
+    {#if simulation}
+      <ol class="stages">
+        {#each simulation.stages as stage}
+          <li class:failed={!stage.ok && !stage.skipped}>
+            <span class="stage-name">{stage.name}</span>
+            <span class={`badge ${stage.skipped ? 'skip' : stage.ok ? 'ok' : 'ko'}`}>
+              {stage.skipped ? $t('sim.skipped') : stage.ok ? 'OK' : 'KO'}
+            </span>
+            <span class="latency">{stage.latencyMs} ms</span>
+            <span class="detail">{stage.detail}</span>
+            {#if stage.tokensIn || stage.tokensOut}
+              <span class="tokens">{stage.tokensIn}+{stage.tokensOut}</span>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+      {#if audioUrl}
+        <audio controls src={audioUrl}></audio>
+      {/if}
+    {/if}
+  </section>
+
   {#if $srsStatus}
     <section class="card status">
       <h3>{$t('srs.status')}</h3>
@@ -205,4 +270,16 @@
   .status dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem; margin: 0; }
   .status dt { font-size: 0.7rem; color: var(--muted); }
   .status dd { margin: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+  .simulate audio { width: 100%; margin-top: 0.55rem; }
+  .stages { list-style: none; margin: 0.55rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+  .stages li { display: grid; grid-template-columns: 70px 45px 70px 1fr auto; gap: 0.35rem; align-items: baseline; font-size: 0.75rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }
+  .stages li.failed { color: var(--red, #e06c75); }
+  .stage-name { font-weight: 600; text-transform: uppercase; font-size: 0.68rem; }
+  .badge { font-size: 0.65rem; padding: 0.05rem 0.3rem; border-radius: 999px; text-align: center; color: #0b0f14; }
+  .badge.ok { background: #3fb950; }
+  .badge.ko { background: #f85149; }
+  .badge.skip { background: #8b949e; }
+  .latency { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .detail { overflow-wrap: anywhere; color: var(--muted); }
+  .tokens { color: var(--blue); font-size: 0.68rem; }
 </style>

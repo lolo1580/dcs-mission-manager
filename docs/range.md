@@ -128,6 +128,23 @@ never crash the listener.
 The session is upserted by `uid`; the pass is unique on `(session_id, seq)`, so
 retransmissions are idempotent.
 
+## Auto-test without DCS
+
+**Settings → SRS radio & AI → Auto-test** injects a bomb, rocket or gun pass.
+The endpoint is `POST /api/range/simulate`:
+
+```json
+{ "kind": "bomb", "bypassSrs": true }
+```
+
+It sends a real UDP datagram to the configured range listener, waits for the
+row in SQLite, runs LiteLLM and Kokoro, then sends the result to SRS. The
+response contains one stage per brick with its latency (`udp`, `db`, `llm`,
+`tts`, `srs`), the AI text, token usage, and the generated WAV as base64. With
+`bypassSrs=true` the executable is skipped and the UI plays the WAV locally;
+without it, the SRS executable is also exercised. The UI shows the stages and
+an audio player.
+
 ## Settings tab (recommended)
 
 Open **Settings → SRS radio & AI**. Everything is saved in `settings.json` and
@@ -174,8 +191,8 @@ explicitly it overrides the stored value.
 | `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | TTS request timeout (seconds) |
 | `DCSMANAGER_SRS_LLM_URL` | *(empty)* | LiteLLM `/v1` endpoint for AI comments |
 | `DCSMANAGER_SRS_LLM_TOKEN` | *(empty)* | Bearer token (`LITELLM_MASTER_KEY`) |
-| `DCSMANAGER_SRS_LLM_MODEL` | *(empty)* | Model name, e.g. `nemotron-mini:4b` |
-| `DCSMANAGER_SRS_LLM_TIMEOUT` | `3` | LLM timeout (seconds) |
+| `DCSMANAGER_SRS_LLM_MODEL` | `nemotron-mini:4b` | Model name |
+| `DCSMANAGER_SRS_LLM_TIMEOUT` | `25` | LLM timeout (seconds; cold 4B load can take ~12 s) |
 | `DCSMANAGER_SRS_LLM_MAX_TOKENS` | `60` | Maximum completion tokens |
 | `DCSMANAGER_SRS_AGENT_URL` | *(empty)* | Windows SRS agent URL (Linux backend) |
 | `DCSMANAGER_SRS_AGENT_TOKEN` | *(empty)* | Agent bearer token |
@@ -256,6 +273,7 @@ agent on the LAN and do not expose it publicly.
 | GET | `/api/range/ai/usage?days=30` | LLM calls, tokens, latency and failures |
 | GET | `/api/range/status` | Listener and AI counters |
 | POST | `/api/range/ingest` | Test/fallback ingestion (desktop only) |
+| POST | `/api/range/simulate` | Auto-test: UDP + DB + LLM + TTS + SRS stages (desktop only) |
 | GET | `/api/srs/status` | Announcer configuration and counters |
 | POST | `/api/srs/test` | Speak a test sentence (desktop only) |
 

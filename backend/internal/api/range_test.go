@@ -113,6 +113,33 @@ func TestRangeIngestAndReadEndpoints(t *testing.T) {
 	}
 }
 
+func TestRangeSimulateDirectFallback(t *testing.T) {
+	s, _ := rangeTestServer(t)
+	// No UDP address: the endpoint reports the transport error and uses the
+	// direct ingestion path, which still tests validation and persistence.
+	rec := httptest.NewRecorder()
+	s.handleRangeSimulate(rec, httptest.NewRequest(http.MethodPost, "/api/range/simulate",
+		strings.NewReader(`{"kind":"gun","bypassSrs":true}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("simulate status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var body simulateResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.OK || body.Pass.ID == 0 || body.Pass.WeaponKind != "gun" {
+		t.Fatalf("response = %+v", body)
+	}
+	if len(body.Stages) < 2 {
+		t.Fatalf("stages = %+v", body.Stages)
+	}
+	for _, stage := range body.Stages {
+		if stage.Name == "db" && !stage.OK {
+			t.Fatalf("db stage = %+v", stage)
+		}
+	}
+}
+
 func TestRangeLastSessionAndAIUsage(t *testing.T) {
 	s, database := rangeTestServer(t)
 	rec := httptest.NewRecorder()

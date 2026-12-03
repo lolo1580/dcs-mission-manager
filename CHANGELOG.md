@@ -45,6 +45,15 @@ to [semantic versioning](https://semver.org/).
   `get_recent_range_passes`, `analyze_weapon_accuracy`, `debrief_last_session`
   and `range_ai_usage`, over stdio (`dcsmanager mcp`) and HTTP (`POST /api/mcp`).
 - CEP exposed as both the median (`cep50M`) and the 90% radius (`cep90M`).
+- **Auto-test / DCS bypass**: `POST /api/range/simulate` injects a bomb, rocket
+  or gun pass through the real UDP listener, waits for the database row, then
+  runs LiteLLM, Kokoro/native TTS and SRS. The Settings tab shows each stage
+  with latency and errors, and plays the generated WAV locally with
+  `bypassSrs=true`.
+- **SRS robustness**: executable paths are trimmed of surrounding quotes,
+  empty LiteLLM model falls back to `nemotron-mini:4b`, the LLM timeout is 25 s
+  for cold 4B loads, and provider error bodies are surfaced in logs and in the
+  Auto-test stage details.
 - `docs/range.md` and `docs/range.fr.md`.
 
 ### Changed

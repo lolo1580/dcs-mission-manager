@@ -1122,6 +1122,16 @@ const en = {
   'srs.spoken': 'Spoken',
   'srs.failed': 'Failed',
   'srs.local': 'Local executable',
+
+  'sim.title': 'Auto-test / simulation without DCS',
+  'sim.hint': 'Injects a realistic pass, stores it, runs LiteLLM and Kokoro, then sends it to SRS. Bypass keeps the generated audio for local playback.',
+  'sim.bypass': 'Bypass SRS (listen locally)',
+  'sim.bomb': 'Simulate a bomb pass',
+  'sim.rocket': 'Simulate a rocket pass',
+  'sim.gun': 'Simulate a gun pass',
+  'sim.running': 'Running the pipeline…',
+  'sim.error': 'Simulation failed:',
+  'sim.skipped': 'skipped',
 };
 
 const fr = {
@@ -2189,6 +2199,16 @@ const fr = {
   'srs.spoken': 'Émises',
   'srs.failed': 'Échecs',
   'srs.local': 'Exécutable local',
+
+  'sim.title': 'Auto-test / simulation sans DCS',
+  'sim.hint': 'Injecte une passe réaliste, l’enregistre, exécute LiteLLM et Kokoro, puis l’envoie à SRS. Le bypass conserve l’audio généré pour une écoute locale.',
+  'sim.bypass': 'Bypass SRS (écoute locale)',
+  'sim.bomb': 'Simuler une passe Bombe',
+  'sim.rocket': 'Simuler une passe Roquette',
+  'sim.gun': 'Simuler une passe Canon',
+  'sim.running': 'Exécution du pipeline…',
+  'sim.error': 'Échec de la simulation :',
+  'sim.skipped': 'ignoré',
 };
 
 const DICTS = { en, fr };

@@ -46,6 +46,23 @@ export async function saveSRSSettings(settings) {
   }
 }
 
+export async function simulateRange(kind, bypassSrs) {
+  const response = await fetch('/api/range/simulate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ kind, bypassSrs }),
+  });
+  const text = await response.text();
+  let body;
+  try {
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    body = { error: text };
+  }
+  if (!response.ok) throw new Error(body.error || `${response.status} ${response.statusText}`);
+  return body;
+}
+
 export async function testSRSAnnouncement() {
   srsError.set('');
   try {

@@ -30,7 +30,7 @@ func TestSRSSettingsPersistAndApply(t *testing.T) {
 		t.Fatalf("GET status = %d: %s", rec.Code, rec.Body.String())
 	}
 
-	body := `{"enabled":true,"aiComment":true,"exe":"C:\\SRS\\DCS-SR-ExternalAudio.exe","freq":"251.0","modulation":"AM","coalition":"red","port":5002,"name":"Range","volume":1,"tts":"http","ttsUrl":"http://kellerflix:8880/v1/audio/speech","ttsModel":"kokoro","ttsVoice":"ff_siwis","ttsFormat":"wav","llmUrl":"http://kellerflix:4000/v1","llmModel":"nemotron-mini:4b","llmToken":"secret","coalesce":"aggregate","announce":"all"}`
+	body := `{"enabled":true,"aiComment":true,"exe":"\"C:\\SRS\\DCS-SR-ExternalAudio.exe\"","freq":"251.0","modulation":"AM","coalition":"red","port":5002,"name":"Range","volume":1,"tts":"http","ttsUrl":"http://kellerflix:8880/v1/audio/speech","ttsModel":"kokoro","ttsVoice":"ff_siwis","ttsFormat":"wav","llmUrl":"http://kellerflix:4000/v1","llmModel":"","llmToken":"secret","coalesce":"aggregate","announce":"all"}`
 	rec = httptest.NewRecorder()
 	s.handleSRSSettings(rec, httptest.NewRequest(http.MethodPut, "/api/srs/settings", strings.NewReader(body)))
 	if rec.Code != http.StatusOK {
@@ -55,6 +55,12 @@ func TestSRSSettingsPersistAndApply(t *testing.T) {
 	}
 	if !store.Radio.Configured || !store.Radio.Enabled || store.Radio.Coalition != "red" || store.Radio.TTSVoice != "ff_siwis" {
 		t.Fatalf("stored settings = %+v", store.Radio)
+	}
+	if store.Radio.Exe != `C:\SRS\DCS-SR-ExternalAudio.exe` {
+		t.Fatalf("exe was not cleaned: %q", store.Radio.Exe)
+	}
+	if store.Radio.LLMModel != "nemotron-mini:4b" {
+		t.Fatalf("default model = %q", store.Radio.LLMModel)
 	}
 	if switcher.Status().Coalition != 1 {
 		t.Fatalf("runtime coalition = %d", switcher.Status().Coalition)

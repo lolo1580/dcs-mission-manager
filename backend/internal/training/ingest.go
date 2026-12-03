@@ -14,6 +14,7 @@ import (
 	"errors"
 	"log"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -128,6 +129,9 @@ func (l *Listener) getCommenter() Commenter {
 	defer l.commenterMu.RUnlock()
 	return l.commenter
 }
+
+// AIEnabled reports whether the simulation endpoint should run the LLM stage.
+func (l *Listener) AIEnabled() bool { return l.getCommenter() != nil }
 
 // SetAIWorkers changes the number of concurrent comment generators.
 func (l *Listener) SetAIWorkers(n int) {
@@ -259,7 +263,12 @@ func (l *Listener) Ingest(payload []byte) (model.RangeSession, model.RangePass, 
 	l.accepted.Add(1)
 	l.lastPassAt.Store(time.Now().UnixMilli())
 	l.clearLastError()
-	if l.getCommenter() != nil && l.store != nil && pass.ID > 0 {
+	// Simulated passes (session UID "sim-") are persisted and traced by the
+	// /api/range/simulate endpoint, which runs the LLM/TTS/SRS stages itself.
+	// Skipping the normal pipeline here avoids a duplicate radio call.
+	if strings.HasPrefix(session.UID, "sim-") {
+		// no automatic AI or radio
+	} else if l.getCommenter() != nil && l.store != nil && pass.ID > 0 {
 		l.enqueueAI(aiJob{session: session, pass: pass})
 	} else {
 		l.announce(session, pass)
@@ -292,39 +301,57 @@ func (l *Listener) aiWorker(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case job := <-l.aiQueue:
-			commenter := l.getCommenter()
-			if commenter == nil {
-				l.announce(job.session, job.pass)
-				continue
-			}
-			comment, err := commenter.Comment(ctx, job.session, job.pass)
+			pass, _, err := l.Enrich(ctx, job.session, job.pass)
 			if err != nil {
 				l.aiFailed.Add(1)
-				l.setLastError(err)
-				_ = l.store.UpdateRangePassAI(job.pass.ID, "", "", 0, 0, 0, err.Error())
-				_ = l.store.SaveRangeAICall(job.pass.ID, "", 0, 0, 0, false, err.Error())
+				if !errors.Is(err, errCommenterDisabled) {
+					log.Printf("range: AI comment failed: %v", err)
+				}
 				// Deterministic phrase: the radio never goes silent because the
 				// LLM is down.
 				l.announce(job.session, job.pass)
 				continue
 			}
 			l.aiCompleted.Add(1)
-			job.pass.AIComment = comment.Text
-			job.pass.AIModel = comment.Model
-			job.pass.AITokensIn = comment.TokensIn
-			job.pass.AITokensOut = comment.TokensOut
-			job.pass.AILatencyMs = int(comment.Latency / time.Millisecond)
-			job.pass.AIError = ""
-			_ = l.store.UpdateRangePassAI(job.pass.ID, comment.Text, comment.Model,
-				comment.TokensIn, comment.TokensOut, job.pass.AILatencyMs, "")
-			_ = l.store.SaveRangeAICall(job.pass.ID, comment.Model,
-				comment.TokensIn, comment.TokensOut, job.pass.AILatencyMs, true, "")
 			if l.onAIPass != nil {
-				l.onAIPass(job.pass)
+				l.onAIPass(pass)
 			}
-			l.announce(job.session, job.pass)
+			l.announce(job.session, pass)
 		}
 	}
+}
+
+var errCommenterDisabled = errors.New("AI commenter is disabled")
+
+// Enrich runs one AI comment synchronously and persists it. It is shared by the
+// background worker and the simulation endpoint.
+func (l *Listener) Enrich(ctx context.Context, session model.RangeSession, pass model.RangePass) (model.RangePass, Comment, error) {
+	commenter := l.getCommenter()
+	if commenter == nil {
+		return pass, Comment{}, errCommenterDisabled
+	}
+	comment, err := commenter.Comment(ctx, session, pass)
+	if err != nil {
+		l.setLastError(err)
+		if l.store != nil && pass.ID > 0 {
+			_ = l.store.UpdateRangePassAI(pass.ID, "", "", 0, 0, 0, err.Error())
+			_ = l.store.SaveRangeAICall(pass.ID, "", 0, 0, 0, false, err.Error())
+		}
+		return pass, comment, err
+	}
+	pass.AIComment = comment.Text
+	pass.AIModel = comment.Model
+	pass.AITokensIn = comment.TokensIn
+	pass.AITokensOut = comment.TokensOut
+	pass.AILatencyMs = int(comment.Latency / time.Millisecond)
+	pass.AIError = ""
+	if l.store != nil && pass.ID > 0 {
+		_ = l.store.UpdateRangePassAI(pass.ID, comment.Text, comment.Model,
+			comment.TokensIn, comment.TokensOut, pass.AILatencyMs, "")
+		_ = l.store.SaveRangeAICall(pass.ID, comment.Model,
+			comment.TokensIn, comment.TokensOut, pass.AILatencyMs, true, "")
+	}
+	return pass, comment, nil
 }
 
 // Stats returns a consistent snapshot of the counters.

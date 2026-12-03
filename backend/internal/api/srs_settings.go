@@ -138,6 +138,35 @@ func (s *Server) handleSRSSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "port must be between 1 and 65535"})
 		return
 	}
+	// Paths pasted from Explorer are often surrounded by quotes; leaving them in
+	// produced "CreateFile ... syntax is incorrect" in the SRS executable.
+	incoming.Exe = strings.Trim(strings.TrimSpace(incoming.Exe), `"`)
+	incoming.AgentURL = strings.TrimRight(strings.TrimSpace(incoming.AgentURL), "/")
+	incoming.TTSURL = strings.TrimSpace(incoming.TTSURL)
+	incoming.LLMURL = strings.TrimSpace(incoming.LLMURL)
+	incoming.Freq = strings.TrimSpace(incoming.Freq)
+	if incoming.Freq == "" {
+		incoming.Freq = "251.0"
+	}
+	incoming.Lang = strings.TrimSpace(incoming.Lang)
+	if incoming.Lang == "" {
+		incoming.Lang = "fr-FR"
+	}
+	if strings.TrimSpace(incoming.LLMModel) == "" {
+		incoming.LLMModel = "nemotron-mini:4b"
+	}
+	if strings.TrimSpace(incoming.TTSModel) == "" {
+		incoming.TTSModel = "kokoro"
+	}
+	if strings.TrimSpace(incoming.TTSFormat) == "" {
+		incoming.TTSFormat = "wav"
+	}
+	if strings.TrimSpace(incoming.TTSVoice) == "" {
+		incoming.TTSVoice = "ff_siwis"
+		if !strings.HasPrefix(strings.ToLower(incoming.Lang), "fr") {
+			incoming.TTSVoice = "am_adam"
+		}
+	}
 	incoming.Modulation = strings.ToUpper(strings.TrimSpace(incoming.Modulation))
 	if incoming.Modulation != "FM" {
 		incoming.Modulation = "AM"

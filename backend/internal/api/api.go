@@ -434,6 +434,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/range/last-session", s.handleRangeLastSession)
 	mux.HandleFunc("/api/range/status", s.handleRangeStatus)
 	mux.HandleFunc("/api/range/ingest", s.handleRangeIngest)
+	mux.HandleFunc("/api/range/simulate", s.handleRangeSimulate)
 	mux.HandleFunc("/api/srs/status", s.handleSRSStatus)
 	mux.HandleFunc("/api/srs/settings", s.handleSRSSettings)
 	mux.HandleFunc("/api/srs/test", s.handleSRSTest)

@@ -111,6 +111,10 @@ func (c Config) withDefaults() Config {
 	if c.ExePath == "" {
 		c.ExePath = DetectExe()
 	}
+	c.ExePath = strings.Trim(strings.TrimSpace(c.ExePath), `"`)
+	c.AgentURL = strings.TrimRight(strings.TrimSpace(c.AgentURL), "/")
+	c.TTSURL = strings.TrimSpace(c.TTSURL)
+	c.LLMURL = strings.TrimSpace(c.LLMURL)
 	return c
 }
 
@@ -373,15 +377,16 @@ func (a *Announcer) play(ctx context.Context, ann *Announcement, text, audio str
 }
 
 func (a *Announcer) runExe(ctx context.Context, args []string) error {
-	if a.cfg.ExePath == "" {
+	exe := strings.Trim(strings.TrimSpace(a.cfg.ExePath), `"`)
+	if exe == "" {
 		return errors.New("DCS-SR-ExternalAudio.exe not found")
 	}
-	if _, err := os.Stat(a.cfg.ExePath); err != nil {
+	if _, err := os.Stat(exe); err != nil {
 		return fmt.Errorf("DCS-SR-ExternalAudio.exe: %w", err)
 	}
 	runCtx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
 	defer cancel()
-	return runCommand(runCtx, a.cfg.ExePath, args)
+	return runCommand(runCtx, exe, args)
 }
 
 func (a *Announcer) renderExternal(ctx context.Context, text string) (string, error) {

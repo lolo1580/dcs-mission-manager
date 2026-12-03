@@ -44,14 +44,16 @@ type Client struct {
 
 // New creates a client. An empty BaseURL makes Comment return an error.
 func New(cfg Config) *Client {
-	if cfg.Timeout <= 0 {
-		cfg.Timeout = 3 * time.Second
+	// A cold 4B model can take ~12 seconds to load into VRAM on a small GPU;
+	// 25 seconds leaves headroom without hanging the UI indefinitely.
+	if cfg.Timeout < 25*time.Second {
+		cfg.Timeout = 25 * time.Second
 	}
 	if cfg.MaxTokens <= 0 {
 		cfg.MaxTokens = 60
 	}
 	if cfg.Model == "" {
-		cfg.Model = "gpt-4o-mini"
+		cfg.Model = "nemotron-mini:4b"
 	}
 	return &Client{
 		cfg:  cfg,
