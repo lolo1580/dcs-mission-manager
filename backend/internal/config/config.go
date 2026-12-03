@@ -276,7 +276,7 @@ func Load() Config {
 		SRSName:             env("DCSMANAGER_SRS_NAME", "DCS Manager Range"),
 		SRSVolume:           envFloat("DCSMANAGER_SRS_VOLUME", 1.0),
 		SRSSpeed:            envFloat("DCSMANAGER_SRS_SPEED", 1.0),
-		SRSLang:             env("DCSMANAGER_SRS_LANG", "fr-FR"),
+		SRSLang:             env("DCSMANAGER_SRS_LANG", "en-US"),
 		SRSGender:           env("DCSMANAGER_SRS_GENDER", ""),
 		SRSVoice:            env("DCSMANAGER_SRS_VOICE", ""),
 		SRSTTS:              strings.ToLower(env("DCSMANAGER_SRS_TTS", "native")),

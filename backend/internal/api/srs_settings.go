@@ -151,7 +151,7 @@ func (s *Server) handleSRSSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	incoming.Lang = strings.TrimSpace(incoming.Lang)
 	if incoming.Lang == "" {
-		incoming.Lang = "fr-FR"
+		incoming.Lang = "en-US"
 	}
 	if strings.TrimSpace(incoming.LLMModel) == "" {
 		incoming.LLMModel = "nemotron-mini:4b"
@@ -164,6 +164,16 @@ func (s *Server) handleSRSSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(incoming.TTSVoice) == "" {
 		incoming.TTSVoice = tts.VoiceForLang(incoming.Lang)
+	}
+	// The radio is English-only: keep the text language aligned with the
+	// selected English voice so a US/UK voice never reads French text.
+	switch {
+	case strings.HasPrefix(strings.ToLower(incoming.TTSVoice), "bf_"),
+		strings.HasPrefix(strings.ToLower(incoming.TTSVoice), "bm_"):
+		incoming.Lang = "en-GB"
+	case strings.HasPrefix(strings.ToLower(incoming.TTSVoice), "af_"),
+		strings.HasPrefix(strings.ToLower(incoming.TTSVoice), "am_"):
+		incoming.Lang = "en-US"
 	}
 	incoming.Modulation = strings.ToUpper(strings.TrimSpace(incoming.Modulation))
 	if incoming.Modulation != "FM" {

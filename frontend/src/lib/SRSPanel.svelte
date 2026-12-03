@@ -18,6 +18,8 @@
 
   function initForm(settings) {
     if (!settings) return;
+    const savedVoice = settings.ttsVoice || '';
+    const englishVoice = /^(af_|am_|bf_|bm_)/i.test(savedVoice);
     form = {
       enabled: !!settings.enabled,
       aiComment: settings.aiComment ?? true,
@@ -29,12 +31,12 @@
       name: settings.name ?? 'DCS Manager Range',
       volume: settings.volume ?? 1,
       speed: settings.speed ?? 1,
-      lang: settings.lang ?? 'fr-FR',
+      lang: englishVoice ? (settings.lang || 'en-US') : 'en-US',
       tts: settings.tts ?? 'native',
       ttsUrl: settings.ttsUrl ?? '',
       ttsToken: settings.ttsToken ?? '',
       ttsModel: settings.ttsModel ?? 'kokoro',
-      ttsVoice: settings.ttsVoice || 'ff_siwis',
+      ttsVoice: englishVoice ? savedVoice : 'am_adam',
       ttsVoiceCustom: '',
       ttsFormat: settings.ttsFormat ?? 'wav',
       llmUrl: settings.llmUrl ?? '',
@@ -63,6 +65,16 @@
       ttsVoice: voice,
     });
     initForm(get(srsSettings));
+  }
+
+  function onVoiceChange() {
+    form.ttsVoiceCustom = '';
+    const voice = (form.ttsVoice || '').toLowerCase();
+    if (voice.startsWith('bf_') || voice.startsWith('bm_')) {
+      form.lang = 'en-GB';
+    } else if (voice.startsWith('af_') || voice.startsWith('am_')) {
+      form.lang = 'en-US';
+    }
   }
 
   async function simulate(kind) {
@@ -168,7 +180,7 @@
         <label><span>{$t('srs.ttsModel')}</span><input bind:value={form.ttsModel} /></label>
         <label>
           <span>{$t('srs.ttsVoice')}</span>
-          <select bind:value={form.ttsVoice} on:change={() => (form.ttsVoiceCustom = '')}>
+          <select bind:value={form.ttsVoice} on:change={onVoiceChange}>
             {#each KOKORO_VOICE_GROUPS as group}
               <optgroup label={group.label}>
                 {#each group.voices as voice}

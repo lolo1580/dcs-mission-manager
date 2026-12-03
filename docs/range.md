@@ -180,7 +180,7 @@ explicitly it overrides the stored value.
 | `DCSMANAGER_SRS_NAME` | `DCS Manager Range` | Transmitter name |
 | `DCSMANAGER_SRS_VOLUME` | `1.0` | Volume, `0` to `1` (not percent) |
 | `DCSMANAGER_SRS_SPEED` | `1.0` | Speech speed |
-| `DCSMANAGER_SRS_LANG` | `fr-FR` | Windows TTS culture |
+| `DCSMANAGER_SRS_LANG` | `en-US` | Text/TTS language (English-only radio by default) |
 | `DCSMANAGER_SRS_GENDER` | *(empty)* | Optional `male`/`female` |
 | `DCSMANAGER_SRS_VOICE` | *(empty)* | Optional exact Windows voice (wins over language/gender) |
 | `DCSMANAGER_SRS_TTS` | `native` | `native`, `external`, `http` or `off` |
@@ -188,7 +188,7 @@ explicitly it overrides the stored value.
 | `DCSMANAGER_SRS_TTS_URL` | *(empty)* | Kokoro `/v1/audio/speech` URL (mode `http`) |
 | `DCSMANAGER_SRS_TTS_TOKEN` | *(empty)* | Bearer token for the TTS endpoint |
 | `DCSMANAGER_SRS_TTS_MODEL` | `kokoro` | TTS model name |
-| `DCSMANAGER_SRS_TTS_VOICE` | by language | Kokoro voice; see the language list below |
+| `DCSMANAGER_SRS_TTS_VOICE` | `am_adam` | Kokoro English voice; see the voice list below |
 | `DCSMANAGER_SRS_TTS_FORMAT` | `wav` | Audio format requested from Kokoro |
 | `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | TTS request timeout (seconds) |
 | `DCSMANAGER_SRS_LLM_URL` | *(empty)* | LiteLLM `/v1` endpoint for AI comments |
@@ -211,20 +211,16 @@ Auto-detection looks in `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
 
 ### Kokoro voices
 
-The Settings tab lists the common Kokoro voices and also accepts a custom ID.
-The voice determines the spoken language:
+The radio is **English-only**: the Settings selector lists US and UK voices,
+female and male, with short tone descriptions, and still accepts a custom ID.
+Picking a US/UK voice also sets the message language to `en-US` / `en-GB`.
 
-| Language | Default voice | Other examples |
+| Accent / type | Default | Examples |
 |---|---|---|
-| French | `ff_siwis` | — |
-| English (US) | `am_adam` | `af_heart`, `af_bella`, `am_michael` |
-| English (UK) | `bm_george` | `bf_emma`, `bf_isabella`, `bm_lewis` |
-| Spanish | `ef_dora` | `em_alex` |
-| Italian | `if_sara` | `im_nicola` |
-| Portuguese | `pf_dora` | `pm_alex` |
-| Japanese | `jf_alpha` | `jm_kumo` |
-| Chinese | `zf_xiaoxiao` | `zm_yunxi` |
-| Hindi | `hf_alpha` | `hm_omega` |
+| English US, female | — | `af_heart`, `af_bella`, `af_nicole`, `af_sarah`, `af_sky`, `af_nova`, `af_jessica` |
+| English US, male | `am_adam` | `am_michael`, `am_onyx`, `am_liam`, `am_eric`, `am_echo`, `am_fenrir` |
+| English UK, female | — | `bf_emma`, `bf_isabella`, `bf_lily`, `bf_alice` |
+| English UK, male | `bm_george` | `bm_lewis`, `bm_daniel`, `bm_fable` |
 
 ### Announcement pipeline
 
@@ -238,8 +234,8 @@ each pass.
 The deterministic phrase is used by default:
 
 ```
-Cellar, impact à 96 mètres, 2 heures, passe excellente.
-Cellar, rafale, 12 coups sur 30, précision 40 pour cent, passe moyenne.
+Colt 1-1, impact 96 metres, 2 o'clock, excellent pass.
+Colt 1-1, strafe, 12 hits out of 30, 40 percent accuracy, fair pass.
 ```
 
 If `DCSMANAGER_SRS_LLM_URL` is set, a short completion (3-second timeout,

@@ -79,7 +79,7 @@ func (c Config) withDefaults() Config {
 		c.Speed = 1
 	}
 	if c.Lang == "" {
-		c.Lang = "fr-FR"
+		c.Lang = "en-US"
 	}
 	if c.TTS == "" {
 		c.TTS = "native"

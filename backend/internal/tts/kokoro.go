@@ -56,33 +56,16 @@ func New(cfg Config) *Client {
 // Enabled reports whether a speech URL is configured.
 func (c *Client) Enabled() bool { return c != nil && strings.TrimSpace(c.cfg.URL) != "" }
 
-// VoiceForLang returns a sensible Kokoro default for the configured language.
-// The voice identifier itself carries the language in Kokoro, so this mapping
-// is only a starting point; users can pick another voice in Settings.
+// VoiceForLang returns the English Kokoro default used by DCS Manager. The
+// announcements are English-only: US English uses am_adam, British English
+// uses bm_george. Other language codes fall back to the US voice so a stale
+// setting can never select an unavailable non-English voice.
 func VoiceForLang(lang string) string {
 	lang = strings.ToLower(strings.TrimSpace(lang))
-	switch {
-	case strings.HasPrefix(lang, "fr"):
-		return "ff_siwis"
-	case strings.HasPrefix(lang, "en-gb") || strings.HasPrefix(lang, "en_gb"):
+	if strings.HasPrefix(lang, "en-gb") || strings.HasPrefix(lang, "en_gb") {
 		return "bm_george"
-	case strings.HasPrefix(lang, "en"):
-		return "am_adam"
-	case strings.HasPrefix(lang, "es"):
-		return "ef_dora"
-	case strings.HasPrefix(lang, "it"):
-		return "if_sara"
-	case strings.HasPrefix(lang, "pt"):
-		return "pf_dora"
-	case strings.HasPrefix(lang, "ja"):
-		return "jf_alpha"
-	case strings.HasPrefix(lang, "zh"):
-		return "zf_xiaoxiao"
-	case strings.HasPrefix(lang, "hi"):
-		return "hf_alpha"
-	default:
-		return "am_adam"
 	}
+	return "am_adam"
 }
 
 // Synthesize renders text to a temporary audio file and returns its path.

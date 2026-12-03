@@ -52,6 +52,9 @@ to [semantic versioning](https://semver.org/).
   `bypassSrs=true`. Simulated `sim-*` sessions are excluded from the normal
   history, CEP and MCP queries, and the pass table now separates clock position
   from gun precision.
+- **English-only Kokoro voices**: the Settings selector lists US/UK female and
+  male voices with tone descriptions (plus a custom ID); selecting one keeps
+  the spoken message in English.
 - **SRS robustness**: executable paths are trimmed of surrounding quotes,
   empty LiteLLM model falls back to `nemotron-mini:4b`, the LLM timeout is 25 s
   for cold 4B loads, and provider error bodies are surfaced in logs and in the

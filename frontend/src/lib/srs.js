@@ -3,31 +3,54 @@ import { writable } from 'svelte/store';
 // Kokoro-FastAPI voice identifiers, grouped by language for the Settings
 // selector. A custom identifier can still be entered in the companion field.
 export const KOKORO_VOICE_GROUPS = [
-  { label: 'Français', voices: [{ id: 'ff_siwis', label: 'ff_siwis' }] },
   {
-    label: 'English (US)',
+    label: 'Anglais US — Femmes',
     voices: [
-      { id: 'af_heart', label: 'af_heart' },
-      { id: 'af_bella', label: 'af_bella' },
-      { id: 'am_adam', label: 'am_adam' },
-      { id: 'am_michael', label: 'am_michael' },
+      { id: 'af_heart', label: 'af_heart — chaleureuse' },
+      { id: 'af_bella', label: 'af_bella — claire' },
+      { id: 'af_nicole', label: 'af_nicole — douce' },
+      { id: 'af_sarah', label: 'af_sarah — posée' },
+      { id: 'af_sky', label: 'af_sky — jeune' },
+      { id: 'af_nova', label: 'af_nova — dynamique' },
+      { id: 'af_jessica', label: 'af_jessica — expressive' },
+      { id: 'af_kore', label: 'af_kore — neutre' },
+      { id: 'af_alloy', label: 'af_alloy — douce' },
+      { id: 'af_aoede', label: 'af_aoede — chantante' },
+      { id: 'af_river', label: 'af_river — calme' },
     ],
   },
   {
-    label: 'English (UK)',
+    label: 'Anglais US — Hommes',
     voices: [
-      { id: 'bf_emma', label: 'bf_emma' },
-      { id: 'bf_isabella', label: 'bf_isabella' },
-      { id: 'bm_george', label: 'bm_george' },
-      { id: 'bm_lewis', label: 'bm_lewis' },
+      { id: 'am_adam', label: 'am_adam — grave' },
+      { id: 'am_michael', label: 'am_michael — posée' },
+      { id: 'am_onyx', label: 'am_onyx — profonde' },
+      { id: 'am_liam', label: 'am_liam — claire' },
+      { id: 'am_eric', label: 'am_eric — neutre' },
+      { id: 'am_echo', label: 'am_echo — résonnante' },
+      { id: 'am_fenrir', label: 'am_fenrir — énergique' },
+      { id: 'am_puck', label: 'am_puck — légère' },
+      { id: 'am_santa', label: 'am_santa — chaleureuse' },
     ],
   },
-  { label: 'Español', voices: [{ id: 'ef_dora', label: 'ef_dora' }, { id: 'em_alex', label: 'em_alex' }] },
-  { label: 'Italiano', voices: [{ id: 'if_sara', label: 'if_sara' }, { id: 'im_nicola', label: 'im_nicola' }] },
-  { label: 'Português', voices: [{ id: 'pf_dora', label: 'pf_dora' }, { id: 'pm_alex', label: 'pm_alex' }] },
-  { label: '日本語', voices: [{ id: 'jf_alpha', label: 'jf_alpha' }, { id: 'jm_kumo', label: 'jm_kumo' }] },
-  { label: '中文', voices: [{ id: 'zf_xiaoxiao', label: 'zf_xiaoxiao' }, { id: 'zm_yunxi', label: 'zm_yunxi' }] },
-  { label: 'हिन्दी', voices: [{ id: 'hf_alpha', label: 'hf_alpha' }, { id: 'hm_omega', label: 'hm_omega' }] },
+  {
+    label: 'Anglais UK — Femmes',
+    voices: [
+      { id: 'bf_emma', label: 'bf_emma — posée' },
+      { id: 'bf_isabella', label: 'bf_isabella — claire' },
+      { id: 'bf_lily', label: 'bf_lily — douce' },
+      { id: 'bf_alice', label: 'bf_alice — légère' },
+    ],
+  },
+  {
+    label: 'Anglais UK — Hommes',
+    voices: [
+      { id: 'bm_george', label: 'bm_george — grave' },
+      { id: 'bm_lewis', label: 'bm_lewis — posée' },
+      { id: 'bm_daniel', label: 'bm_daniel — claire' },
+      { id: 'bm_fable', label: 'bm_fable — narrative' },
+    ],
+  },
 ];
 
 export const KOKORO_VOICE_IDS = new Set(
