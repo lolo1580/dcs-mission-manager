@@ -32,8 +32,17 @@ func TestInitializeAndToolsList(t *testing.T) {
 		Method:  "tools/list",
 	})
 	tools := list.Result.(map[string]any)["tools"].([]Tool)
-	if len(tools) != 5 {
-		t.Fatalf("tools = %d, want 5", len(tools))
+	if len(tools) != 9 {
+		t.Fatalf("tools = %d, want 9", len(tools))
+	}
+	names := map[string]bool{}
+	for _, tool := range tools {
+		names[tool.Name] = true
+	}
+	for _, want := range []string{"get_recent_range_passes", "analyze_weapon_accuracy", "debrief_last_session", "range_ai_usage"} {
+		if !names[want] {
+			t.Fatalf("missing tool %q", want)
+		}
 	}
 }
 

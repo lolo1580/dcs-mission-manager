@@ -10,6 +10,7 @@ type RangeSession struct {
 	Theatre   string `json:"theatre,omitempty"`
 	Aircraft  string `json:"aircraft,omitempty"`
 	PilotName string `json:"pilot,omitempty"`
+	Callsign  string `json:"callsign,omitempty"`
 	StartedAt int64  `json:"startedAt"`
 	EndedAt   int64  `json:"endedAt,omitempty"`
 	Notes     string `json:"notes,omitempty"`
@@ -53,6 +54,17 @@ type RangePass struct {
 	RoundsFired int     `json:"roundsFired,omitempty"`
 	RoundsHit   int     `json:"roundsHit,omitempty"`
 	HitPct      float64 `json:"hitPct,omitempty"`
+	// Valid is false for a strafing pass that crossed the foul line. Bomb and
+	// rocket passes are always valid once scored.
+	Valid bool `json:"valid"`
+
+	// AI comment generated for this pass, with its token accounting.
+	AIComment   string `json:"aiComment,omitempty"`
+	AIModel     string `json:"aiModel,omitempty"`
+	AITokensIn  int    `json:"aiTokensIn,omitempty"`
+	AITokensOut int    `json:"aiTokensOut,omitempty"`
+	AILatencyMs int    `json:"aiLatencyMs,omitempty"`
+	AIError     string `json:"aiError,omitempty"`
 
 	MissionTimeS float64 `json:"missionTimeS,omitempty"`
 	RealTS       int64   `json:"realTs"`

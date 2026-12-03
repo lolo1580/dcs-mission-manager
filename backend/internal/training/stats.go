@@ -15,10 +15,13 @@ type Overview struct {
 	Passes         int            `json:"passes"`
 	ScoredPasses   int            `json:"scoredPasses"` // bomb/rocket
 	GunPasses      int            `json:"gunPasses"`
+	InvalidPasses  int            `json:"invalidPasses"`
 	GunRounds      int            `json:"gunRounds"`
 	GunHits        int            `json:"gunHits"`
 	GunPct         float64        `json:"gunPct"`
-	CEPM           float64        `json:"cepM"`
+	CEPM           float64        `json:"cepM"` // alias of CEP50M
+	CEP50M         float64        `json:"cep50M"`
+	CEP90M         float64        `json:"cep90M"`
 	MeanDistanceM  float64        `json:"meanDistanceM"`
 	BestDistanceM  float64        `json:"bestDistanceM"`
 	WorstDistanceM float64        `json:"worstDistanceM"`
@@ -45,6 +48,10 @@ func Summarize(passes []model.RangePass) Overview {
 		}
 		if p.WeaponKind == "gun" {
 			out.GunPasses++
+			if !p.Valid {
+				out.InvalidPasses++
+				continue
+			}
 			out.GunRounds += p.RoundsFired
 			out.GunHits += p.RoundsHit
 			continue
@@ -60,7 +67,9 @@ func Summarize(passes []model.RangePass) Overview {
 		out.HitPct = round1(float64(good) / float64(out.Passes) * 100)
 	}
 	if len(distances) > 0 {
-		out.CEPM = round1(Percentile(distances, 0.5))
+		out.CEP50M = round1(Percentile(distances, 0.5))
+		out.CEPM = out.CEP50M
+		out.CEP90M = round1(Percentile(distances, 0.9))
 		out.MeanDistanceM = round1(mean(distances))
 		sort.Float64s(distances)
 		out.BestDistanceM = round1(distances[0])
@@ -98,6 +107,8 @@ type CEPGroup struct {
 	Passes        int     `json:"passes"`
 	ScoredPasses  int     `json:"scoredPasses"`
 	CEPM          float64 `json:"cepM"`
+	CEP50M        float64 `json:"cep50M"`
+	CEP90M        float64 `json:"cep90M"`
 	MeanDistanceM float64 `json:"meanDistanceM"`
 	GunPct        float64 `json:"gunPct"`
 }
@@ -137,8 +148,10 @@ func GroupCEP(passes []model.RangePass, groupBy string) []CEPGroup {
 		}
 		a.passes++
 		if p.WeaponKind == "gun" {
-			a.gunRounds += p.RoundsFired
-			a.gunHits += p.RoundsHit
+			if p.Valid {
+				a.gunRounds += p.RoundsFired
+				a.gunHits += p.RoundsHit
+			}
 			continue
 		}
 		a.distances = append(a.distances, p.DistanceM)
@@ -147,7 +160,9 @@ func GroupCEP(passes []model.RangePass, groupBy string) []CEPGroup {
 	for key, a := range groups {
 		g := CEPGroup{Key: key, Passes: a.passes, ScoredPasses: len(a.distances)}
 		if len(a.distances) > 0 {
-			g.CEPM = round1(Percentile(a.distances, 0.5))
+			g.CEP50M = round1(Percentile(a.distances, 0.5))
+			g.CEPM = g.CEP50M
+			g.CEP90M = round1(Percentile(a.distances, 0.9))
 			g.MeanDistanceM = round1(mean(a.distances))
 		}
 		if a.gunRounds > 0 {

@@ -107,6 +107,10 @@ type Store interface {
 	SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePass, error)
 	RangePasses(filter RangeFilter) ([]model.RangePass, error)
 	RangePassesForSession(sessionID int64, limit int) ([]model.RangePass, error)
+	LatestRangeSession() (model.RangeSession, error)
+	UpdateRangePassAI(passID int64, comment, modelName string, tokensIn, tokensOut, latencyMs int, errText string) error
+	SaveRangeAICall(passID int64, modelName string, promptTokens, completionTokens, latencyMs int, ok bool, errText string) error
+	RangeAIUsage(since int64) (AIUsage, error)
 
 	// Querier lets the statistics package run its own read queries. It is on the
 	// interface (rather than exposing the raw *sql.DB) so a non-SQLite

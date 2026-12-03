@@ -26,9 +26,23 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   native ou une commande TTS externe, une reformulation LLM courte optionnelle,
   l'agrégation des salves et un écart minimum. Une carte de statut en lecture
   seule et un bouton de test sont sur la page Camp de tir.
+- **Commentaire IA par passe** : un appel LiteLLM (compatible OpenAI) produit
+  une phrase d'instructeur, persistée avec la passe et auditée dans
+  `range_ai_calls` (tokens entrée/sortie, latence, échecs). Le listener UDP
+  n'attend jamais le modèle ; un échec retombe sur la phrase déterministe.
+- **TTS Kokoro** : `DCSMANAGER_SRS_TTS=http` appelle `/v1/audio/speech`, écrit un
+  WAV et le passe à SRS avec `-i`. Voix par défaut `ff_siwis` en français,
+  `am_adam` sinon.
+- **Agent SRS Windows** : `dcsmanager srs-agent` permet à un backend Linux
+  d'envoyer le texte ou l'audio base64 au PC Windows qui possède SRS.
+- **Script mission autonome** `Missions/dcsmanager-range.lua` avec les
+  signatures MOOSE exactes, capture du piqué via `S_EVENT_SHOT` et drapeau
+  `valid` pour les passes canon.
 - **Outils MCP** pour un agent IA : `range_overview`, `range_cep`,
-  `range_recent_passes`, `range_bias_analysis` et `range_debrief`, en stdio
-  (`dcsmanager mcp`) et HTTP (`POST /api/mcp`).
+  `range_recent_passes`, `range_bias_analysis`, `range_debrief`,
+  `get_recent_range_passes`, `analyze_weapon_accuracy`, `debrief_last_session`
+  et `range_ai_usage`, en stdio (`dcsmanager mcp`) et HTTP (`POST /api/mcp`).
+- CEP exposé en médiane (`cep50M`) et en rayon 90 % (`cep90M`).
 - `docs/range.md` et `docs/range.fr.md`.
 
 ### Modifié

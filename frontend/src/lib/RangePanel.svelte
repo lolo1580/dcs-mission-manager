@@ -4,7 +4,7 @@
   import {
     rangeAircraft, rangeWeapon, rangePilot, rangeDays,
     rangeAutoRefresh, rangeRevision,
-    rangeOverview, rangeGroups, rangePasses, rangeSessions, rangeBias,
+    rangeOverview, rangeGroups, rangePasses, rangeSessions, rangeBias, rangeAIUsage,
     rangeEnabled, rangeLoading, rangeError,
     srsStatus, srsError, srsTesting,
     loadRange, loadDebrief, loadSRS, testSRS, resetRangeFilters,
@@ -183,8 +183,12 @@
           <span class="label">{$t('range.passes')}</span>
         </div>
         <div class="kpi">
-          <span class="value">{num(overview.cepM, 0)} m</span>
-          <span class="label">{$t('range.cep')}</span>
+          <span class="value">{num(overview.cep50M ?? overview.cepM, 0)} m</span>
+          <span class="label">{$t('range.cep50')}</span>
+        </div>
+        <div class="kpi">
+          <span class="value">{num(overview.cep90M, 0)} m</span>
+          <span class="label">{$t('range.cep90')}</span>
         </div>
         <div class="kpi">
           <span class="value">{num(overview.meanDistanceM, 0)} m</span>
@@ -276,6 +280,7 @@
                   <th class="right">{$t('range.distance')}</th>
                   <th class="right">{$t('range.clock')}</th>
                   <th>{$t('range.quality')}</th>
+                  <th>{$t('range.ai')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,6 +297,12 @@
                     </td>
                     <td class="right">{pass.weaponKind === 'gun' ? `${num(pass.hitPct, 0)} %` : `${clock(pass)} h`}</td>
                     <td><span class={`grade ${pass.quality}`}>{$t(QUALITY_KEY[pass.quality] ?? 'range.q.none')}</span></td>
+                    <td class="ai" title={pass.aiComment || ''}>
+                      {pass.aiComment || '—'}
+                      {#if pass.aiTokensIn || pass.aiTokensOut}
+                        <span class="tokens" title={$t('range.aiTokens')}>{pass.aiTokensIn}+{pass.aiTokensOut}</span>
+                      {/if}
+                    </td>
                   </tr>
                 {/each}
               </tbody>
@@ -340,12 +351,20 @@
     {:else}
       <dl class="srs-grid">
         <div><dt>{$t('range.srsRadio')}</dt><dd>{$srsStatus.freq} {$srsStatus.modulation}</dd></div>
+        <div><dt>{$t('range.tts')}</dt><dd>{$srsStatus.tts}{$srsStatus.voice ? ` · ${$srsStatus.voice}` : ''}</dd></div>
+        <div><dt>{$t('range.agent')}</dt><dd>{$srsStatus.agent || $t('range.local')}</dd></div>
         <div><dt>{$t('range.srsExe')}</dt><dd>{$srsStatus.exeFound ? $t('range.srsExeFound') : $t('range.srsExeMissing')}</dd></div>
         <div><dt>{$t('range.srsSpoken')}</dt><dd>{num($srsStatus.spoken)}</dd></div>
         <div><dt>{$t('range.srsDropped')}</dt><dd>{num($srsStatus.dropped)}</dd></div>
         <div><dt>{$t('range.srsFailed')}</dt><dd>{num($srsStatus.failed)}</dd></div>
         <div><dt>{$t('range.srsLast')}</dt><dd>{$srsStatus.lastText || '—'}</dd></div>
       </dl>
+      {#if $rangeAIUsage && $rangeAIUsage.calls > 0}
+        <p class="hint">
+          {$t('range.aiUsage', { calls: num($rangeAIUsage.calls), tokens: num($rangeAIUsage.totalTokens) })}
+          {#if $rangeAIUsage.failures} · {$t('range.aiFailures', { count: num($rangeAIUsage.failures) })}{/if}
+        </p>
+      {/if}
       {#if $srsStatus.lastError}
         <p class="error">{$srsStatus.lastError}</p>
       {/if}
@@ -495,6 +514,8 @@
 
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+  td.ai { max-width: 260px; white-space: normal; color: var(--muted); }
+  .tokens { margin-left: 0.3rem; font-size: 0.65rem; color: var(--blue); }
   th, td { padding: 0.3rem 0.35rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
   th { color: var(--muted); font-weight: 500; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; }
   .right { text-align: right; font-variant-numeric: tabular-nums; }

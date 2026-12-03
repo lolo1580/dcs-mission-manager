@@ -5,8 +5,10 @@ one row per bomb, rocket or strafing pass, with CEP, systematic bias, an
 instructor debrief, MCP tools for an AI agent, and optional real-time radio
 announcements through DCS-SimpleRadio-Standalone (SRS).
 
-This feature is **desktop only**. The DCS side sends UDP to the manager running
-on the same Windows machine; nothing is uploaded to the server profile.
+DCS ingestion is desktop-only: the DCS side sends UDP to the manager running on
+the same Windows machine, and nothing is uploaded to the server profile. A Linux
+backend can still own the listener and use `dcsmanager srs-agent` on the Windows
+PC for the radio; see “Linux backend, Windows SRS”.
 
 ## Data flow
 
@@ -14,7 +16,7 @@ on the same Windows machine; nothing is uploaded to the server profile.
 DCS mission (MOOSE RANGE)
         │  net.dostring_in("gui", …)
         ▼
-Hooks/dcsmanager-range.lua  ── UDP/JSON :7781 ──►  internal/training
+Hooks/dcsmanager-range.lua  ── UDP/JSON :5005 ──►  internal/training
                                                         │
                                           SQLite range_sessions / range_passes
                                                         │
@@ -24,7 +26,7 @@ Hooks/dcsmanager-range.lua  ── UDP/JSON :7781 ──►  internal/training
                   (Svelte panel)             (dcsmanager mcp, /api/mcp)   DCS-SR-ExternalAudio.exe
 ```
 
-Ports: `7776/udp` telemetry, `7779/tcp` events, `7781/udp` range passes.
+Ports: `7776/udp` telemetry, `7779/tcp` events, `5005/udp` range passes.
 `7778` belongs to DCS-BIOS and is never used by the manager.
 
 ## DCS side
@@ -39,7 +41,7 @@ Then edit `Saved Games\DCS\Config\dcsmanager-range.cfg`:
 ```lua
 dcsmanager_range_enabled = true
 dcsmanager_range_host = "127.0.0.1"
-dcsmanager_range_udp_port = 7781
+dcsmanager_range_udp_port = 5005
 
 dcsmanager_range = {
   name = "Practice Range",
@@ -63,10 +65,17 @@ so the hook injects a bootstrap with `net.dostring_in("mission", …)` until MOO
 and `RANGE` are available. Hooks have no timer API: the manager's own
 `Hooks/dcsmanager.lua` calls `DCSM_RANGE_POLL` from its `onSimulationFrame`
 callback, and the range hook throttles that to one attempt every 15 seconds.
-The mission state builds the JSON; the hook owns the LuaSocket UDP socket. If a
-DCS build forbids that bridge, copy the bootstrap from
-`Hooks/dcsmanager-range.lua` into the mission as a DO SCRIPT (the code between
-`local CFG = __CFG__` and `return "ok"`), with the configuration table inlined.
+The mission state builds the JSON; the hook owns the LuaSocket UDP socket.
+
+A standalone mission script is also available:
+`dcs-lua/Missions/dcsmanager-range.lua`. Add it as a MISSION START → DO SCRIPT
+FILE trigger. It uses the exact MOOSE signatures
+`function range:OnAfterImpact(From, Event, To, result, player)` and
+`function range:OnAfterStrafeResult(From, Event, To, player, result)`, captures
+the dive angle from `S_EVENT_SHOT`, and sends to `127.0.0.1:5005`. Do not run it
+together with the global hook: both would create a RANGE and score each pass
+twice. If neither LuaSocket nor the GUI bridge is available, copy the payload
+builder into a mission script and desanitise LuaSocket.
 
 Quality mapping: `SHACK`/`EXCELLENT` → excellent, `GOOD` → good,
 `INEFFECTIVE` → fair, `POOR` → poor. A strafing pass marked invalid is a miss;
@@ -123,13 +132,14 @@ retransmissions are idempotent.
 
 | Variable | Default | Role |
 |---|---|---|
-| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:7781` | Range ingestion address |
+| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | Range ingestion address |
 | `DCSMANAGER_RANGE_UDP_ENABLED` | `true` | Enable the listener (forced off in server mode) |
+| `DCSMANAGER_RANGE_AI_COMMENT` | `true` | Generate one persisted AI sentence per pass |
 | `DCSMANAGER_SRS_ENABLED` | `false` | Enable radio announcements |
 | `DCSMANAGER_SRS_EXE` | auto-detected | Path to `DCS-SR-ExternalAudio.exe` |
 | `DCSMANAGER_SRS_FREQ` | `251.0` | Radio frequency (MHz) |
 | `DCSMANAGER_SRS_MODULATION` | `AM` | `AM` or `FM` |
-| `DCSMANAGER_SRS_COALITION` | `blue` | `blue` (2), `red` (1) or `spectators` (0) |
+| `DCSMANAGER_SRS_COALITION` | `red` | `red` (1), `blue` (2) or `spectators` (0) |
 | `DCSMANAGER_SRS_PORT` | `5002` | Local SRS server port |
 | `DCSMANAGER_SRS_NAME` | `DCS Manager Range` | Transmitter name |
 | `DCSMANAGER_SRS_VOLUME` | `1.0` | Volume, `0` to `1` (not percent) |
@@ -137,11 +147,22 @@ retransmissions are idempotent.
 | `DCSMANAGER_SRS_LANG` | `fr-FR` | Windows TTS culture |
 | `DCSMANAGER_SRS_GENDER` | *(empty)* | Optional `male`/`female` |
 | `DCSMANAGER_SRS_VOICE` | *(empty)* | Optional exact Windows voice (wins over language/gender) |
-| `DCSMANAGER_SRS_TTS` | `native` | `native`, `external` or `off` |
+| `DCSMANAGER_SRS_TTS` | `native` | `native`, `external`, `http` or `off` |
 | `DCSMANAGER_SRS_TTS_CMD` | *(empty)* | External TTS template with `{text}` and `{out}` |
-| `DCSMANAGER_SRS_LLM_URL` | *(empty)* | OpenAI-compatible endpoint for a short rephrase |
-| `DCSMANAGER_SRS_LLM_TOKEN` | *(empty)* | Bearer token for that endpoint |
-| `DCSMANAGER_SRS_LLM_MODEL` | *(empty)* | Model name (default `gpt-4o-mini`) |
+| `DCSMANAGER_SRS_TTS_URL` | *(empty)* | Kokoro `/v1/audio/speech` URL (mode `http`) |
+| `DCSMANAGER_SRS_TTS_TOKEN` | *(empty)* | Bearer token for the TTS endpoint |
+| `DCSMANAGER_SRS_TTS_MODEL` | `kokoro` | TTS model name |
+| `DCSMANAGER_SRS_TTS_VOICE` | `ff_siwis` | Kokoro voice; defaults to `am_adam` when `SRS_LANG` is not French |
+| `DCSMANAGER_SRS_TTS_FORMAT` | `wav` | Audio format requested from Kokoro |
+| `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | TTS request timeout (seconds) |
+| `DCSMANAGER_SRS_LLM_URL` | *(empty)* | LiteLLM `/v1` endpoint for AI comments |
+| `DCSMANAGER_SRS_LLM_TOKEN` | *(empty)* | Bearer token (`LITELLM_MASTER_KEY`) |
+| `DCSMANAGER_SRS_LLM_MODEL` | *(empty)* | Model name, e.g. `nemotron-mini:4b` |
+| `DCSMANAGER_SRS_LLM_TIMEOUT` | `3` | LLM timeout (seconds) |
+| `DCSMANAGER_SRS_LLM_MAX_TOKENS` | `60` | Maximum completion tokens |
+| `DCSMANAGER_SRS_AGENT_URL` | *(empty)* | Windows SRS agent URL (Linux backend) |
+| `DCSMANAGER_SRS_AGENT_TOKEN` | *(empty)* | Agent bearer token |
+| `DCSMANAGER_SRS_AGENT_LISTEN` | `127.0.0.1:7782` | Agent listen address |
 | `DCSMANAGER_SRS_COALESCE` | `aggregate` | `off`, `latest` or `aggregate` |
 | `DCSMANAGER_SRS_MIN_GAP` | `4` | Minimum seconds between two calls for one pilot |
 | `DCSMANAGER_SRS_AGGREGATE_WINDOW` | `2` | Seconds used to collect a salvo |
@@ -176,6 +197,33 @@ with `-t`. The command line follows the DCS-SimpleTextToSpeech reference:
 `-f -m -c -p -n -h`, then `-V` or `-l/-g`, `-s`, `-v`, optional `-L/-O/-A`, and
 finally `-t` or `-i`.
 
+## AI comment and voice pipeline
+
+When `DCSMANAGER_RANGE_AI_COMMENT=true` and `DCSMANAGER_SRS_LLM_URL` is set, each
+persisted pass is sent to a bounded AI queue (256, two workers). The LLM returns
+one short instructor sentence; it is stored in `range_passes.ai_comment` with
+`ai_model`, `ai_tokens_in`, `ai_tokens_out`, `ai_latency_ms` and `ai_error`. Every
+call is also appended to `range_ai_calls`, which powers `/api/range/ai/usage`.
+The UDP listener never waits for the LLM: a failure falls back to the
+deterministic phrase and the radio still speaks.
+
+With `DCSMANAGER_SRS_TTS=http`, the sentence is sent to Kokoro
+(`POST /v1/audio/speech`, `response_format=wav`). The returned file is passed to
+`DCS-SR-ExternalAudio.exe` with `-i`. The voice defaults to `ff_siwis` for French
+and `am_adam` otherwise. A TTS error falls back to the native Windows voice
+(`-t`).
+
+### Linux backend, Windows SRS
+
+Run `dcsmanager srs-agent` on the Windows PC that owns SRS. The Linux backend
+sets `DCSMANAGER_SRS_AGENT_URL=http://<windows>:7782` and the same
+`DCSMANAGER_SRS_AGENT_TOKEN`; it sends the text or base64 WAV plus the impact
+coordinates. The agent writes the audio, runs `DCS-SR-ExternalAudio.exe`, and
+returns an error if the executable fails. Configure the frequency, modulation,
+coalition and executable on the **agent** side (its own `DCSMANAGER_SRS_*`
+environment); the Linux backend only needs the agent URL and token. Keep the
+agent on the LAN and do not expose it publicly.
+
 ## REST API
 
 | Method | Route | Role |
@@ -187,7 +235,9 @@ finally `-t` or `-i`.
 | GET | `/api/range/passes` | Pass history |
 | GET | `/api/range/bias` | Long/short, left/right, by dive and speed |
 | GET | `/api/range/debrief?lang=fr` | Deterministic instructor debrief |
-| GET | `/api/range/status` | Listener counters |
+| GET | `/api/range/last-session?lang=fr` | Latest session, passes, AI comments and debrief |
+| GET | `/api/range/ai/usage?days=30` | LLM calls, tokens, latency and failures |
+| GET | `/api/range/status` | Listener and AI counters |
 | POST | `/api/range/ingest` | Test/fallback ingestion (desktop only) |
 | GET | `/api/srs/status` | Announcer configuration and counters |
 | POST | `/api/srs/test` | Speak a test sentence (desktop only) |
@@ -224,8 +274,11 @@ Two transports share the same tools:
   server mode, like every other desktop-only route.
 
 Tools: `range_overview`, `range_cep`, `range_recent_passes`,
-`range_bias_analysis`, `range_debrief`. Each returns JSON text; the debrief tool
-returns the same structured text as the UI.
+`range_bias_analysis`, `range_debrief`, `get_recent_range_passes`,
+`analyze_weapon_accuracy`, `debrief_last_session` and `range_ai_usage`. Each
+returns JSON text; `analyze_weapon_accuracy` combines CEP 50/90, gun accuracy and
+bias in one result, and `debrief_last_session` returns the latest session with
+its AI comments.
 
 ## Testing without DCS
 
@@ -237,7 +290,7 @@ node tools/send-range.mjs --kind rocket --count 6 --interval 300
 node tools/send-range.mjs --kind gun
 ```
 
-It targets `127.0.0.1:7781` by default (`--host`, `--port`, `--count`,
+It targets `127.0.0.1:5005` by default (`--host`, `--port`, `--count`,
 `--interval`). The HTTP fallback does the same:
 
 ```bash

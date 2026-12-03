@@ -29,7 +29,7 @@ do
   local cfg = {
     enabled = false,
     host = "127.0.0.1",
-    udpPort = 7781,
+    udpPort = 5005,
     range = nil,
   }
 
@@ -171,7 +171,7 @@ local function send(payload)
   if socketOk and socket then
     local udp = socket.udp()
     if udp then
-      pcall(udp.setpeername, udp, CFG.host or "127.0.0.1", CFG.udpPort or 7781)
+      pcall(udp.setpeername, udp, CFG.host or "127.0.0.1", CFG.udpPort or 5005)
       pcall(udp.send, udp, json)
       pcall(udp.close, udp)
     end
@@ -249,6 +249,7 @@ function range:OnAfterImpact(From, Event, To, result)
       theatre = theatre,
       aircraft = result.airframe,
       pilot = result.player,
+      callsign = result.player,
       startedAt = CFG.startedAt,
     },
     pass = {
@@ -287,6 +288,7 @@ function range:OnAfterStrafeResult(From, Event, To, player, result)
       theatre = theatre,
       aircraft = result.airframe,
       pilot = result.player,
+      callsign = result.player,
       startedAt = CFG.startedAt,
     },
     pass = {
@@ -303,6 +305,7 @@ function range:OnAfterStrafeResult(From, Event, To, player, result)
       roundsFired = result.roundsFired or 0,
       roundsHit = result.roundsHit or 0,
       hitPct = result.strafeAccuracy or 0,
+      valid = not result.invalid,
       quality = result.invalid and "miss" or nil,
       missionTimeS = result.time or 0,
     },

@@ -35,7 +35,7 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Debriefings | ✅ Phase 3 | Network transfer of `debrief.log`, Lua parser and retained history, merged with missions in the **Flights** page with the full event timeline |
 | Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status and recent checklists |
 | Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
-| Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP, grade distribution, systematic bias, instructor debrief, optional SRS radio calls and MCP tools. Desktop only; see [docs/range.md](docs/range.md) |
+| Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP 50/90, grade distribution, systematic bias, one persisted LiteLLM comment per pass, Kokoro TTS, SRS radio calls (local or Windows agent) and MCP tools. Desktop ingestion; a Linux backend can use the Windows agent; see [docs/range.md](docs/range.md) |
 | Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, synchronised favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |
 | Aerodromes | ✅ Phase 6 | Read from DCS's own terrain files: **220 airfields listed, 146 mappable** across 6 installed maps, with Tower/TACAN/ILS/VOR/RSBN/NDB, and their charts. A bundled dataset covers Caucasus and Cold War Germany when DCS cannot be read |
@@ -205,8 +205,10 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_API_TOKEN` | *(empty)* | When set, non-loopback callers must present it (Authorization: Bearer, or `?token=`) to reach the manager. Required when exposing it beyond the local machine (e.g. a plugin on another host). Local (loopback) access is always allowed |
 | `DCSMANAGER_UDP_ADDR` | `127.0.0.1:7776` | UDP listening address (unit telemetry). Not 7778: **DCS-BIOS owns that port**, and the two are meant to run together |
 | `DCSMANAGER_TCP_ADDR` | `127.0.0.1:7779` | TCP listening address (events + commands) |
-| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:7781` | UDP listening address for MOOSE `RANGE` passes (desktop only) |
+| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | UDP listening address for MOOSE `RANGE` passes (desktop only) |
+| `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM sentence per pass |
 | `DCSMANAGER_SRS_ENABLED` | `false` | Radio announcements through `DCS-SR-ExternalAudio.exe` (desktop only; full list in [docs/range.md](docs/range.md)) |
+| `DCSMANAGER_SRS_AGENT_URL` | *(empty)* | Windows SRS agent for a Linux backend (`dcsmanager srs-agent`) |
 | `DCSMANAGER_DB_PATH` | `./data/dcsmanager.db` | SQLite database path |
 | `DCSMANAGER_MODE` | `desktop` | `server` runs the multi-user web application without DCS ingestion |
 | `DCSMANAGER_ADMIN_USER` | *(empty)* | First administrator, created only when the users table is empty |

@@ -48,7 +48,12 @@ if (!luaparse) {
   process.exit(0);
 }
 
-const files = ['dcs-lua/Export.lua', 'dcs-lua/Hooks/dcsmanager.lua', 'dcs-lua/Hooks/dcsmanager-range.lua'];
+const files = [
+  'dcs-lua/Export.lua',
+  'dcs-lua/Hooks/dcsmanager.lua',
+  'dcs-lua/Hooks/dcsmanager-range.lua',
+  'dcs-lua/Missions/dcsmanager-range.lua',
+];
 let failed = false;
 
 for (const rel of files) {

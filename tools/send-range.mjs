@@ -4,7 +4,7 @@
 // hook, so the UDP listener, the UI and SRS can be tested without DCS.
 //
 // Usage:
-//   node tools/send-range.mjs [--host 127.0.0.1] [--port 7781]
+//   node tools/send-range.mjs [--host 127.0.0.1] [--port 5005]
 //                             [--kind bomb|rocket|gun] [--distance 96]
 //                             [--count 1] [--interval 1000]
 //
@@ -21,14 +21,14 @@ function arg(name, fallback) {
 }
 
 const host = arg('host', '127.0.0.1');
-const port = Number(arg('port', 7781));
+const port = Number(arg('port', 5005));
 const kind = String(arg('kind', 'bomb')).toLowerCase();
 const distance = Number(arg('distance', 96.4));
 const count = Math.max(1, Number(arg('count', 1)));
 const interval = Math.max(0, Number(arg('interval', 1000)));
 
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-  console.error(`invalid port: ${arg('port', 7781)} (expected 1..65535)`);
+  console.error(`invalid port: ${arg('port', 5005)} (expected 1..65535)`);
   process.exit(2);
 }
 if (!['bomb', 'rocket', 'gun'].includes(kind)) {

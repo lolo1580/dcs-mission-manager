@@ -40,6 +40,7 @@ import (
 	"dcsmanager/internal/ingest"
 	"dcsmanager/internal/install"
 	"dcsmanager/internal/live"
+	"dcsmanager/internal/llm"
 	"dcsmanager/internal/model"
 	"dcsmanager/internal/source"
 	"dcsmanager/internal/srs"
@@ -389,9 +390,17 @@ func Run(onReady func(addr string)) error {
 			Voice:            cfg.SRSVoice,
 			TTS:              cfg.SRSTTS,
 			TTSCommand:       cfg.SRSTTSCommand,
+			TTSURL:           cfg.SRSTTSURL,
+			TTSToken:         cfg.SRSTTSToken,
+			TTSModel:         cfg.SRSTTSModel,
+			TTSVoice:         cfg.SRSTTSVoice,
+			TTSFormat:        cfg.SRSTTSFormat,
+			TTSTimeout:       cfg.SRSTTSTimeout,
 			LLMURL:           cfg.SRSLLMURL,
 			LLMToken:         cfg.SRSLLMToken,
 			LLMModel:         cfg.SRSLLMModel,
+			AgentURL:         cfg.SRSAgentURL,
+			AgentToken:       cfg.SRSAgentToken,
 			Coalesce:         cfg.SRSCoalesce,
 			MinGap:           cfg.SRSMinGap,
 			AggregateWindow:  cfg.SRSAggregateWindow,
@@ -413,6 +422,20 @@ func Run(onReady func(addr string)) error {
 			rangeListener := training.NewListener(database)
 			if radio != nil {
 				rangeListener.SetAnnouncer(radio)
+			}
+			if cfg.RangeAIComment && cfg.SRSLLMURL != "" {
+				commenter := training.NewLLMCommenter(llm.New(llm.Config{
+					BaseURL:   cfg.SRSLLMURL,
+					Token:     cfg.SRSLLMToken,
+					Model:     cfg.SRSLLMModel,
+					Timeout:   cfg.SRSLLMTimeout,
+					MaxTokens: cfg.SRSLLMMaxTokens,
+				}), cfg.SRSLang)
+				rangeListener.SetCommenter(commenter)
+				rangeListener.SetOnAIPass(func(pass model.RangePass) {
+					srv.BroadcastMessage(map[string]any{"type": "range_pass_ai", "pass": pass})
+				})
+				log.Printf("range: AI comments via %s (model %s)", cfg.SRSLLMURL, cfg.SRSLLMModel)
 			}
 			rangeListener.SetOnPass(func(session model.RangeSession, pass model.RangePass) {
 				srv.BroadcastMessage(map[string]any{

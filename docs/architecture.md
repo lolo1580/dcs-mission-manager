@@ -94,6 +94,8 @@ dcsmanager version
 | `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
 | `internal/srs` | Serial SRS announcer (queue, phraseology, TTS, optional LLM rephrase) |
 | `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |
+| `internal/llm` | OpenAI-compatible LiteLLM client (AI comment, token usage) |
+| `internal/tts` | Kokoro/OpenAI-compatible speech client (`/v1/audio/speech`) |
 | `internal/syncer` | Optional desktop → server mission, checklist, preference and run sync |
 
 Checklist favourites/order live in `checklist_prefs` and follow the same

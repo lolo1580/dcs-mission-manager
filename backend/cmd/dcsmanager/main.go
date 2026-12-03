@@ -26,8 +26,10 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"dcsmanager/internal/app"
 	"dcsmanager/internal/backup"
@@ -36,6 +38,7 @@ import (
 	"dcsmanager/internal/desktop"
 	"dcsmanager/internal/install"
 	"dcsmanager/internal/mcp"
+	"dcsmanager/internal/srs"
 )
 
 // Version is set at build time with -ldflags "-X main.Version=...".
@@ -104,6 +107,8 @@ func main() {
 			os.Exit(runRestoreCommand(os.Args[2:]))
 		case "mcp":
 			os.Exit(runMCPCommand())
+		case "srs-agent":
+			os.Exit(runSRSAgentCommand())
 		case "version", "--version", "-v":
 			fmt.Printf("dcsmanager %s\n", Version)
 			return
@@ -136,6 +141,7 @@ Usage:
   dcsmanager backup          Save a DCS player profile to a portable archive
   dcsmanager restore         Restore a profile archive into Saved Games
   dcsmanager mcp             Run the MCP server on stdio (for OpenCode, Claude, Cursor)
+  dcsmanager srs-agent       Run the Windows SRS agent (for a Linux backend)
   dcsmanager version         Print the version
 
 Options for install-lua / uninstall-lua / status:
@@ -186,6 +192,41 @@ func runMCPCommand() int {
 	})
 	if err := srv.ServeStdio(context.Background(), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintf(os.Stderr, "dcsmanager mcp: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// runSRSAgentCommand runs the Windows-side radio agent. A Linux backend sends
+// it one JSON request per announcement; the agent owns the executable and the
+// sound device.
+func runSRSAgentCommand() int {
+	cfg := config.Load()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	agent := srs.AgentConfig{
+		Listen: cfg.SRSAgentListen,
+		Token:  cfg.SRSAgentToken,
+		SRS: srs.Config{
+			Enabled:          true,
+			ExePath:          cfg.SRSExe,
+			Freq:             cfg.SRSFreq,
+			Modulation:       cfg.SRSModulation,
+			Coalition:        cfg.SRSCoalition,
+			Port:             cfg.SRSPort,
+			Name:             cfg.SRSName,
+			Volume:           cfg.SRSVolume,
+			Speed:            cfg.SRSSpeed,
+			Lang:             cfg.SRSLang,
+			Gender:           cfg.SRSGender,
+			Voice:            cfg.SRSVoice,
+			TTSFormat:        cfg.SRSTTSFormat,
+			Timeout:          cfg.SRSTimeout,
+			TransmitAtTarget: cfg.SRSTransmitAtTarget,
+		},
+	}
+	if err := srs.RunAgent(ctx, agent); err != nil {
+		fmt.Fprintf(os.Stderr, "dcsmanager srs-agent: %v\n", err)
 		return 1
 	}
 	return 0

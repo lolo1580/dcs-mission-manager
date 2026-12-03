@@ -27,6 +27,7 @@ export const rangeGroups = writable([]);
 export const rangePasses = writable([]);
 export const rangeSessions = writable([]);
 export const rangeBias = writable(null);
+export const rangeAIUsage = writable(null);
 export const rangeEnabled = writable(true);
 export const rangeLoading = writable(false);
 export const rangeError = writable('');
@@ -63,12 +64,13 @@ export async function loadRange() {
   rangeError.set('');
   try {
     const base = params();
-    const [overview, cep, passes, sessions, bias] = await Promise.all([
+    const [overview, cep, passes, sessions, bias, ai] = await Promise.all([
       getJSON(`/api/range/overview?${base}`),
       getJSON(`/api/range/cep?${params({ groupBy: 'aircraft' })}`),
       getJSON(`/api/range/passes?${params({ limit: 50 })}`),
       getJSON('/api/range/sessions?limit=20'),
       getJSON(`/api/range/bias?${base}`),
+      getJSON(`/api/range/ai/usage?${base}`),
     ]);
     const enabled = overview.enabled !== false;
     rangeEnabled.set(enabled);
@@ -77,6 +79,7 @@ export async function loadRange() {
     rangePasses.set(enabled ? (passes.passes ?? []) : []);
     rangeSessions.set(enabled ? (sessions.sessions ?? []) : []);
     rangeBias.set(enabled ? bias.bias : null);
+    rangeAIUsage.set(enabled ? (ai.usage ?? null) : null);
   } catch (error) {
     rangeError.set(error.message);
   } finally {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"dcsmanager/internal/model"
+	"dcsmanager/internal/tts"
 )
 
 // Config is the radio announcer configuration.
@@ -31,12 +32,23 @@ type Config struct {
 	Gender     string
 	Voice      string
 
-	TTS        string // native, external, off
+	TTS        string // native, external, http, off
 	TTSCommand string // shell template with {text} and {out}
+	TTSURL     string // Kokoro-compatible /v1/audio/speech
+	TTSToken   string
+	TTSModel   string
+	TTSVoice   string
+	TTSFormat  string
+	TTSTimeout time.Duration
 
 	LLMURL   string
 	LLMToken string
 	LLMModel string
+
+	// AgentURL, when set, sends each announcement to a Windows SRS agent
+	// instead of running DCS-SR-ExternalAudio.exe locally.
+	AgentURL   string
+	AgentToken string
 
 	Coalesce         string // off, latest, aggregate
 	MinGap           time.Duration
@@ -71,6 +83,15 @@ func (c Config) withDefaults() Config {
 	}
 	if c.TTS == "" {
 		c.TTS = "native"
+	}
+	if c.TTSFormat == "" {
+		c.TTSFormat = "wav"
+	}
+	if c.TTSTimeout <= 0 {
+		c.TTSTimeout = 10 * time.Second
+	}
+	if c.TTSVoice == "" {
+		c.TTSVoice = tts.VoiceForLang(c.Lang)
 	}
 	if c.Coalesce == "" {
 		c.Coalesce = "aggregate"
@@ -108,6 +129,8 @@ func (c Config) wants(p model.RangePass) bool {
 type Status struct {
 	Enabled      bool   `json:"enabled"`
 	TTS          string `json:"tts"`
+	Voice        string `json:"voice,omitempty"`
+	Agent        string `json:"agent,omitempty"`
 	Exe          string `json:"exe,omitempty"`
 	ExeFound     bool   `json:"exeFound"`
 	Freq         string `json:"freq"`
@@ -281,24 +304,42 @@ func (a *Announcer) speak(ctx context.Context, text string, ann *Announcement) {
 	if a.cfg.TTS == "off" || strings.TrimSpace(text) == "" {
 		return
 	}
-	if a.cfg.LLMURL != "" {
+	// Do not rephrase twice: the training pipeline already produced the AI
+	// sentence and stored it on the pass. The SRS-only rephrase remains for
+	// free-form test announcements and passes without an AI comment.
+	if a.cfg.LLMURL != "" && (ann == nil || strings.TrimSpace(ann.Pass.AIComment) == "") {
 		text = a.rephrase(ctx, text)
 	}
 	a.setText(text)
 
 	var err error
-	if a.cfg.TTS == "external" && strings.TrimSpace(a.cfg.TTSCommand) != "" {
+	switch a.cfg.TTS {
+	case "http":
 		var audio string
-		audio, err = a.renderExternal(ctx, text)
+		audio, err = a.synthesize(ctx, text)
 		if err == nil {
 			defer os.Remove(audio)
-			err = a.runExe(ctx, a.cfg.commandArgs(ann, text, audio))
+			err = a.play(ctx, ann, text, audio)
 		} else {
-			a.logf("external TTS failed, falling back to native: %v", err)
-			err = a.runExe(ctx, a.cfg.commandArgs(ann, text, ""))
+			a.logf("Kokoro TTS failed, falling back to deterministic voice: %v", err)
+			err = a.play(ctx, ann, text, "")
 		}
-	} else {
-		err = a.runExe(ctx, a.cfg.commandArgs(ann, text, ""))
+	case "external":
+		if strings.TrimSpace(a.cfg.TTSCommand) != "" {
+			var audio string
+			audio, err = a.renderExternal(ctx, text)
+			if err == nil {
+				defer os.Remove(audio)
+				err = a.play(ctx, ann, text, audio)
+			} else {
+				a.logf("external TTS failed, falling back to native: %v", err)
+				err = a.play(ctx, ann, text, "")
+			}
+		} else {
+			err = a.play(ctx, ann, text, "")
+		}
+	default:
+		err = a.play(ctx, ann, text, "")
 	}
 
 	if err != nil {
@@ -309,6 +350,26 @@ func (a *Announcer) speak(ctx context.Context, text string, ann *Announcement) {
 	}
 	a.spoken.Add(1)
 	a.lastSpokenAt.Store(time.Now().UnixMilli())
+}
+
+func (a *Announcer) synthesize(ctx context.Context, text string) (string, error) {
+	return tts.New(tts.Config{
+		URL:     a.cfg.TTSURL,
+		Token:   a.cfg.TTSToken,
+		Model:   a.cfg.TTSModel,
+		Voice:   a.cfg.TTSVoice,
+		Format:  a.cfg.TTSFormat,
+		Speed:   a.cfg.Speed,
+		Timeout: a.cfg.TTSTimeout,
+	}).Synthesize(ctx, text)
+}
+
+// play sends the announcement to the local executable or to a Windows agent.
+func (a *Announcer) play(ctx context.Context, ann *Announcement, text, audio string) error {
+	if a.cfg.AgentURL != "" {
+		return a.sendAgent(ctx, ann, text, audio)
+	}
+	return a.runExe(ctx, a.cfg.commandArgs(ann, text, audio))
 }
 
 func (a *Announcer) runExe(ctx context.Context, args []string) error {
@@ -346,8 +407,9 @@ func (a *Announcer) Status() Status {
 	a.mu.Lock()
 	lastText, lastErr := a.lastText, a.lastError
 	a.mu.Unlock()
-	exeFound := false
-	if a.cfg.ExePath != "" {
+	// In agent mode the executable lives on the Windows PC, not on this host.
+	exeFound := a.cfg.AgentURL != ""
+	if !exeFound && a.cfg.ExePath != "" {
 		if _, err := os.Stat(a.cfg.ExePath); err == nil {
 			exeFound = true
 		}
@@ -355,6 +417,8 @@ func (a *Announcer) Status() Status {
 	return Status{
 		Enabled:      a.cfg.Enabled,
 		TTS:          a.cfg.TTS,
+		Voice:        a.cfg.TTSVoice,
+		Agent:        a.cfg.AgentURL,
 		Exe:          a.cfg.ExePath,
 		ExeFound:     exeFound,
 		Freq:         a.cfg.Freq,

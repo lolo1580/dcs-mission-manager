@@ -29,7 +29,7 @@ func TestSummarizeCEP(t *testing.T) {
 		pass(1, "bomb", 30, 0, 0),
 		pass(1, "bomb", 40, 0, 0),
 		pass(1, "bomb", 100, 0, 0),
-		{SessionID: 2, WeaponKind: "gun", RoundsFired: 100, RoundsHit: 50, Quality: "fair"},
+		{SessionID: 2, WeaponKind: "gun", RoundsFired: 100, RoundsHit: 50, Quality: "fair", Valid: true},
 	}
 	ov := Summarize(passes)
 	if ov.Passes != 6 || ov.ScoredPasses != 5 || ov.GunPasses != 1 {

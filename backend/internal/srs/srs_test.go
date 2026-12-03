@@ -53,6 +53,15 @@ func TestPhraseClockIsRelativeToHeading(t *testing.T) {
 	}
 }
 
+func TestPhraseUsesAIComment(t *testing.T) {
+	p := samplePass()
+	p.AIComment = "Impact trop long, corrige de vingt mètres"
+	text := Phrase(Announcement{Pass: p}, "fr-FR")
+	if text != "Impact trop long, corrige de vingt mètres." {
+		t.Fatalf("phrase = %q", text)
+	}
+}
+
 func TestPhraseGun(t *testing.T) {
 	p := model.RangePass{WeaponKind: "gun", Callsign: "Colt 1-1", RoundsFired: 30, RoundsHit: 12, HitPct: 40, Quality: "fair"}
 	text := Phrase(Announcement{Pass: p}, "fr-FR")

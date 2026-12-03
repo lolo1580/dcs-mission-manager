@@ -47,8 +47,9 @@ export function connect() {
         return;
       }
 
-      // A scored pass: the Range page refreshes when it is visible.
-      if (msg.type === 'range_pass') {
+      // A scored pass, or its AI comment: the Range page refreshes when it is
+      // visible. The AI event arrives a few seconds later and replaces the row.
+      if (msg.type === 'range_pass' || msg.type === 'range_pass_ai') {
         noteRangePass();
         return;
       }

@@ -195,6 +195,60 @@ func (s *Server) handleRangeDebrief(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) handleRangeAIUsage(w http.ResponseWriter, r *http.Request) {
+	if !s.rangeReady(w) {
+		return
+	}
+	since := int64(0)
+	if days, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil && days > 0 {
+		since = time.Now().Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
+	}
+	usage, err := s.db.RangeAIUsage(since)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "usage": usage})
+}
+
+// handleRangeLastSession powers the MCP debrief_last_session tool and the
+// "last session" shortcut in the UI.
+func (s *Server) handleRangeLastSession(w http.ResponseWriter, r *http.Request) {
+	if !s.rangeReady(w) {
+		return
+	}
+	session, err := s.db.LatestRangeSession()
+	if errors.Is(err, sql.ErrNoRows) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no range session recorded"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	passes, err := s.db.RangePassesForSession(session.ID, 2000)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	overview := training.Summarize(passes)
+	bias := training.AnalyzeBias(passes)
+	lang := strings.TrimSpace(r.URL.Query().Get("lang"))
+	if lang == "" {
+		lang = "fr"
+	}
+	usage, _ := s.db.RangeAIUsage(session.StartedAt)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled":  true,
+		"session":  session,
+		"passes":   passes,
+		"overview": overview,
+		"bias":     bias,
+		"text":     training.Debrief(overview, bias, lang),
+		"aiUsage":  usage,
+	})
+}
+
 func (s *Server) handleRangeStatus(w http.ResponseWriter, _ *http.Request) {
 	status := map[string]any{"enabled": s.rangeIngest != nil}
 	if s.rangeIngest != nil {

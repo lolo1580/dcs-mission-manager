@@ -23,6 +23,7 @@ type SessionPayload struct {
 	Theatre   string `json:"theatre,omitempty"`
 	Aircraft  string `json:"aircraft,omitempty"`
 	Pilot     string `json:"pilot,omitempty"`
+	Callsign  string `json:"callsign,omitempty"`
 	StartedAt int64  `json:"startedAt,omitempty"`
 }
 
@@ -53,6 +54,9 @@ type PassPayload struct {
 	RoundsFired int     `json:"roundsFired,omitempty"`
 	RoundsHit   int     `json:"roundsHit,omitempty"`
 	HitPct      float64 `json:"hitPct,omitempty"`
+	// Valid is a pointer so an omitted field is derived (gun: quality != miss)
+	// instead of silently defaulting to false.
+	Valid *bool `json:"valid,omitempty"`
 
 	MissionTimeS float64 `json:"missionTimeS,omitempty"`
 	RealTS       int64   `json:"realTs,omitempty"`
@@ -83,13 +87,15 @@ func NormalizeEnvelope(e *Envelope, now time.Time) error {
 	s.Theatre = strings.TrimSpace(s.Theatre)
 	s.Aircraft = strings.TrimSpace(s.Aircraft)
 	s.Pilot = strings.TrimSpace(s.Pilot)
+	s.Callsign = strings.TrimSpace(s.Callsign)
 	if s.UID == "" {
 		return errors.New("session.uid is required")
 	}
 	if len(s.UID) > 120 {
 		return errors.New("session.uid is too long")
 	}
-	if len(s.Name) > 120 || len(s.Theatre) > 64 || len(s.Aircraft) > 64 || len(s.Pilot) > 80 {
+	if len(s.Name) > 120 || len(s.Theatre) > 64 || len(s.Aircraft) > 64 ||
+		len(s.Pilot) > 80 || len(s.Callsign) > 40 {
 		return errors.New("a session field is too long")
 	}
 	if s.StartedAt <= 0 {
@@ -150,6 +156,10 @@ func NormalizeEnvelope(e *Envelope, now time.Time) error {
 	}
 
 	p.Quality = NormalizeQuality(p.Quality)
+	valid := true
+	if p.Valid != nil {
+		valid = *p.Valid
+	}
 	if kind == "gun" {
 		if p.RoundsFired <= 0 {
 			return errors.New("gun pass needs roundsFired > 0")
@@ -158,12 +168,23 @@ func NormalizeEnvelope(e *Envelope, now time.Time) error {
 			return errors.New("roundsHit must be between 0 and roundsFired")
 		}
 		p.HitPct = math.Round(float64(p.RoundsHit)/float64(p.RoundsFired)*1000) / 10
+		if !valid {
+			p.Quality = "miss"
+		}
 		if p.Quality == "" {
 			p.Quality = QualityForAccuracy(p.HitPct)
 		}
-	} else if p.Quality == "" {
-		p.Quality = QualityForDistance(p.DistanceM)
+		if p.Valid == nil {
+			valid = p.Quality != "miss"
+		}
+	} else {
+		// Bomb and rocket passes are valid as soon as MOOSE scores them.
+		valid = true
+		if p.Quality == "" {
+			p.Quality = QualityForDistance(p.DistanceM)
+		}
 	}
+	p.Valid = &valid
 
 	if math.IsNaN(p.HitPct) || p.HitPct < 0 || p.HitPct > 100 {
 		return errors.New("hitPct out of range")
@@ -249,6 +270,7 @@ func (e Envelope) ToSession() model.RangeSession {
 		Theatre:   e.Session.Theatre,
 		Aircraft:  e.Session.Aircraft,
 		PilotName: e.Session.Pilot,
+		Callsign:  e.Session.Callsign,
 		StartedAt: e.Session.StartedAt,
 	}
 }
@@ -280,6 +302,7 @@ func (e Envelope) ToPass(sessionID int64) model.RangePass {
 		RoundsFired:  p.RoundsFired,
 		RoundsHit:    p.RoundsHit,
 		HitPct:       p.HitPct,
+		Valid:        p.Valid != nil && *p.Valid,
 		MissionTimeS: p.MissionTimeS,
 		RealTS:       p.RealTS,
 	}

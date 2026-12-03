@@ -105,6 +105,50 @@ func TestRangeSessionsAndPasses(t *testing.T) {
 	}
 }
 
+func TestRangePassAIAndUsage(t *testing.T) {
+	d := openTemp(t)
+	session, err := d.SaveRangeSession(model.RangeSession{
+		UID: "ai-session", Callsign: "Colt 1-1", StartedAt: 1_790_000_000_000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass, err := d.SaveRangePass(session.ID, model.RangePass{
+		Seq: 1, WeaponKind: "bomb", Valid: true, DistanceM: 42, Quality: "good",
+		RealTS: 1_790_000_100_000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.UpdateRangePassAI(pass.ID, "Impact trop long.", "nemotron-mini:4b", 40, 8, 320, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SaveRangeAICall(pass.ID, "nemotron-mini:4b", 40, 8, 320, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	passes, err := d.RangePassesForSession(session.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passes) != 1 || passes[0].AIComment != "Impact trop long." || passes[0].AITokensOut != 8 {
+		t.Fatalf("pass = %+v", passes)
+	}
+	if passes[0].AIModel != "nemotron-mini:4b" || passes[0].AILatencyMs != 320 {
+		t.Fatalf("AI fields = %+v", passes[0])
+	}
+	usage, err := d.RangeAIUsage(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.Calls != 1 || usage.TotalTokens != 48 || usage.AvgLatencyMs != 320 {
+		t.Fatalf("usage = %+v", usage)
+	}
+	latest, err := d.LatestRangeSession()
+	if err != nil || latest.UID != "ai-session" || latest.Callsign != "Colt 1-1" {
+		t.Fatalf("latest = %+v, %v", latest, err)
+	}
+}
+
 func TestRangeSessionUpsertKeepsEarliestStart(t *testing.T) {
 	d := openTemp(t)
 	first, err := d.SaveRangeSession(model.RangeSession{UID: "s", StartedAt: 2000, Name: "old"})

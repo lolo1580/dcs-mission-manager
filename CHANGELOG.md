@@ -24,9 +24,24 @@ to [semantic versioning](https://semver.org/).
   `DCS-SR-ExternalAudio.exe` with military phraseology, native Windows TTS or an
   external TTS command, optional short LLM rephrase, salvo aggregation and a
   minimum gap. A read-only status card and a test button live on the Range page.
+- **AI comment per pass**: an optional LiteLLM (OpenAI-compatible) call produces
+  one instructor sentence, persisted with the pass and audited in
+  `range_ai_calls` (prompt/completion tokens, latency, failures). The UDP
+  listener never waits for the model; a failure falls back to the deterministic
+  phrase.
+- **Kokoro TTS**: `DCSMANAGER_SRS_TTS=http` calls `/v1/audio/speech`, writes a
+  WAV and passes it to SRS with `-i`. The default voice is `ff_siwis` for French
+  and `am_adam` otherwise.
+- **Windows SRS agent**: `dcsmanager srs-agent` lets a Linux backend send text or
+  base64 audio to the Windows PC that owns SRS.
+- **Standalone mission script** `Missions/dcsmanager-range.lua` with the exact
+  MOOSE handler signatures, dive-angle capture from `S_EVENT_SHOT`, and the
+  `valid` flag for strafing passes.
 - **MCP tools** for an AI agent: `range_overview`, `range_cep`,
-  `range_recent_passes`, `range_bias_analysis` and `range_debrief`, over stdio
-  (`dcsmanager mcp`) and HTTP (`POST /api/mcp`).
+  `range_recent_passes`, `range_bias_analysis`, `range_debrief`,
+  `get_recent_range_passes`, `analyze_weapon_accuracy`, `debrief_last_session`
+  and `range_ai_usage`, over stdio (`dcsmanager mcp`) and HTTP (`POST /api/mcp`).
+- CEP exposed as both the median (`cep50M`) and the 90% radius (`cep90M`).
 - `docs/range.md` and `docs/range.fr.md`.
 
 ### Changed

@@ -97,6 +97,8 @@ type Config struct {
 	RangeUDPAddr string
 	// RangeUDPEnabled toggles the training-range listener.
 	RangeUDPEnabled bool
+	// RangeAIComment enables one persisted LLM sentence per pass.
+	RangeAIComment bool
 
 	// SRS radio announcements. The executable is the DCS-SR-ExternalAudio.exe
 	// shipped with DCS-SimpleRadio-Standalone; announcements are desktop-only.
@@ -117,6 +119,17 @@ type Config struct {
 	SRSLLMURL           string
 	SRSLLMToken         string
 	SRSLLMModel         string
+	SRSLLMTimeout       time.Duration
+	SRSLLMMaxTokens     int
+	SRSTTSURL           string
+	SRSTTSToken         string
+	SRSTTSModel         string
+	SRSTTSVoice         string
+	SRSTTSFormat        string
+	SRSTTSTimeout       time.Duration
+	SRSAgentURL         string
+	SRSAgentToken       string
+	SRSAgentListen      string
 	SRSCoalesce         string
 	SRSMinGap           time.Duration
 	SRSAggregateWindow  time.Duration
@@ -250,14 +263,15 @@ func Load() Config {
 		PublicURL:        env("DCSMANAGER_PUBLIC_URL", "http://localhost:8080"),
 		PasswordResetTTL: envDuration("DCSMANAGER_PASSWORD_RESET_TTL", 30*time.Minute),
 
-		RangeUDPAddr:    env("DCSMANAGER_RANGE_UDP_ADDR", "127.0.0.1:7781"),
+		RangeUDPAddr:    env("DCSMANAGER_RANGE_UDP_ADDR", "127.0.0.1:5005"),
 		RangeUDPEnabled: envBool("DCSMANAGER_RANGE_UDP_ENABLED", true),
+		RangeAIComment:  envBool("DCSMANAGER_RANGE_AI_COMMENT", true),
 
 		SRSEnabled:          envBool("DCSMANAGER_SRS_ENABLED", false),
 		SRSExe:              env("DCSMANAGER_SRS_EXE", ""),
 		SRSFreq:             env("DCSMANAGER_SRS_FREQ", "251.0"),
 		SRSModulation:       strings.ToUpper(env("DCSMANAGER_SRS_MODULATION", "AM")),
-		SRSCoalition:        coalitionValue(env("DCSMANAGER_SRS_COALITION", "blue")),
+		SRSCoalition:        coalitionValue(env("DCSMANAGER_SRS_COALITION", "red")),
 		SRSPort:             envInt("DCSMANAGER_SRS_PORT", 5002),
 		SRSName:             env("DCSMANAGER_SRS_NAME", "DCS Manager Range"),
 		SRSVolume:           envFloat("DCSMANAGER_SRS_VOLUME", 1.0),
@@ -270,6 +284,17 @@ func Load() Config {
 		SRSLLMURL:           env("DCSMANAGER_SRS_LLM_URL", ""),
 		SRSLLMToken:         env("DCSMANAGER_SRS_LLM_TOKEN", ""),
 		SRSLLMModel:         env("DCSMANAGER_SRS_LLM_MODEL", ""),
+		SRSLLMTimeout:       envDuration("DCSMANAGER_SRS_LLM_TIMEOUT", 3*time.Second),
+		SRSLLMMaxTokens:     envInt("DCSMANAGER_SRS_LLM_MAX_TOKENS", 60),
+		SRSTTSURL:           env("DCSMANAGER_SRS_TTS_URL", ""),
+		SRSTTSToken:         env("DCSMANAGER_SRS_TTS_TOKEN", ""),
+		SRSTTSModel:         env("DCSMANAGER_SRS_TTS_MODEL", "kokoro"),
+		SRSTTSVoice:         env("DCSMANAGER_SRS_TTS_VOICE", ""),
+		SRSTTSFormat:        env("DCSMANAGER_SRS_TTS_FORMAT", "wav"),
+		SRSTTSTimeout:       envDuration("DCSMANAGER_SRS_TTS_TIMEOUT", 10*time.Second),
+		SRSAgentURL:         env("DCSMANAGER_SRS_AGENT_URL", ""),
+		SRSAgentToken:       env("DCSMANAGER_SRS_AGENT_TOKEN", ""),
+		SRSAgentListen:      env("DCSMANAGER_SRS_AGENT_LISTEN", "127.0.0.1:7782"),
 		SRSCoalesce:         strings.ToLower(env("DCSMANAGER_SRS_COALESCE", "aggregate")),
 		SRSMinGap:           envDuration("DCSMANAGER_SRS_MIN_GAP", 4*time.Second),
 		SRSAggregateWindow:  envDuration("DCSMANAGER_SRS_AGGREGATE_WINDOW", 2*time.Second),

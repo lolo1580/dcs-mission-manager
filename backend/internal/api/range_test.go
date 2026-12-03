@@ -113,6 +113,53 @@ func TestRangeIngestAndReadEndpoints(t *testing.T) {
 	}
 }
 
+func TestRangeLastSessionAndAIUsage(t *testing.T) {
+	s, database := rangeTestServer(t)
+	rec := httptest.NewRecorder()
+	s.handleRangeIngest(rec, httptest.NewRequest(http.MethodPost, "/api/range/ingest", strings.NewReader(string(payload(t, 42)))))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("ingest status = %d: %s", rec.Code, rec.Body.String())
+	}
+	session, err := database.RangeSessionByUID("range-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	passes, err := database.RangePassesForSession(session.ID, 10)
+	if err != nil || len(passes) != 1 {
+		t.Fatalf("passes = %+v, %v", passes, err)
+	}
+	if err := database.SaveRangeAICall(passes[0].ID, "nemotron-mini:4b", 30, 6, 200, true, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	rec = httptest.NewRecorder()
+	s.handleRangeLastSession(rec, httptest.NewRequest(http.MethodGet, "/api/range/last-session?lang=fr", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("last session status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Session struct {
+			UID string `json:"uid"`
+		} `json:"session"`
+		Text    string `json:"text"`
+		AIUsage struct {
+			Calls int64 `json:"calls"`
+		} `json:"aiUsage"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Session.UID != "range-test" || body.Text == "" || body.AIUsage.Calls != 1 {
+		t.Fatalf("last session = %+v", body)
+	}
+
+	rec = httptest.NewRecorder()
+	s.handleRangeAIUsage(rec, httptest.NewRequest(http.MethodGet, "/api/range/ai/usage?days=30", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"calls":1`) {
+		t.Fatalf("usage status = %d body = %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestRangeEndpointsDegradeWithoutDatabase(t *testing.T) {
 	s := &Server{hub: newHub()}
 	for _, handler := range []http.HandlerFunc{

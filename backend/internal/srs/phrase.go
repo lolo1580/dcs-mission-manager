@@ -22,6 +22,13 @@ type Announcement struct {
 //	"Cellar, rafale, 12 coups sur 30, précision 40 pour cent, passe moyenne."
 func Phrase(a Announcement, lang string) string {
 	p := a.Pass
+	// The AI sentence is already phrased for the radio; use it verbatim.
+	if comment := strings.TrimSpace(p.AIComment); comment != "" {
+		if strings.HasSuffix(comment, ".") || strings.HasSuffix(comment, "!") || strings.HasSuffix(comment, "?") {
+			return comment
+		}
+		return comment + "."
+	}
 	name := Callsign(a)
 	if strings.HasPrefix(strings.ToLower(lang), "fr") {
 		if p.WeaponKind == "gun" {

@@ -25,6 +25,8 @@ import (
 type Store interface {
 	SaveRangeSession(model.RangeSession) (model.RangeSession, error)
 	SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePass, error)
+	UpdateRangePassAI(passID int64, comment, modelName string, tokensIn, tokensOut, latencyMs int, errText string) error
+	SaveRangeAICall(passID int64, modelName string, promptTokens, completionTokens, latencyMs int, ok bool, errText string) error
 }
 
 // Announcer receives accepted passes so a radio announcer can speak them. It
@@ -37,11 +39,14 @@ type Announcer interface {
 type Listener struct {
 	store     Store
 	announcer Announcer
+	commenter Commenter
 
 	addr string
 	conn *net.UDPConn
 
-	queue chan []byte
+	queue   chan []byte
+	aiQueue chan aiJob
+	ai      int
 
 	// listening is true while the read loop runs.
 	listening atomic.Bool
@@ -51,6 +56,9 @@ type Listener struct {
 	invalid       atomic.Uint64
 	dropped       atomic.Uint64
 	persistErrors atomic.Uint64
+	aiDropped     atomic.Uint64
+	aiCompleted   atomic.Uint64
+	aiFailed      atomic.Uint64
 	lastPassAt    atomic.Int64
 
 	mu        sync.Mutex
@@ -58,6 +66,13 @@ type Listener struct {
 
 	// onPass, when set, is called after a pass is accepted (for SSE fan-out).
 	onPass func(model.RangeSession, model.RangePass)
+	// onAIPass is called after the AI comment is stored.
+	onAIPass func(model.RangePass)
+}
+
+type aiJob struct {
+	session model.RangeSession
+	pass    model.RangePass
 }
 
 // Stats is the ingestion counter snapshot exposed by the API.
@@ -71,6 +86,9 @@ type Stats struct {
 	Invalid       uint64 `json:"invalid"`
 	Dropped       uint64 `json:"dropped"`
 	PersistErrors uint64 `json:"persistErrors"`
+	AIDropped     uint64 `json:"aiDropped"`
+	AICompleted   uint64 `json:"aiCompleted"`
+	AIFailed      uint64 `json:"aiFailed"`
 	LastPassAt    int64  `json:"lastPassAt,omitempty"`
 	LastError     string `json:"lastError,omitempty"`
 }
@@ -79,8 +97,10 @@ type Stats struct {
 // and announcements working without persistence (useful in tests).
 func NewListener(store Store) *Listener {
 	return &Listener{
-		store: store,
-		queue: make(chan []byte, 512),
+		store:   store,
+		queue:   make(chan []byte, 512),
+		aiQueue: make(chan aiJob, 256),
+		ai:      2,
 	}
 }
 
@@ -91,6 +111,21 @@ func (l *Listener) SetAnnouncer(a Announcer) { l.announcer = a }
 // SetOnPass installs an optional callback invoked after each accepted pass. It
 // must be cheap and non-blocking.
 func (l *Listener) SetOnPass(fn func(model.RangeSession, model.RangePass)) { l.onPass = fn }
+
+// SetCommenter installs the optional AI comment generator. When it is set, the
+// pass is persisted first and announced after the comment is generated, so the
+// radio uses the AI sentence. The socket reader never waits for the LLM.
+func (l *Listener) SetCommenter(c Commenter) { l.commenter = c }
+
+// SetAIWorkers changes the number of concurrent comment generators.
+func (l *Listener) SetAIWorkers(n int) {
+	if n > 0 {
+		l.ai = n
+	}
+}
+
+// SetOnAIPass installs a callback invoked after an AI comment is stored.
+func (l *Listener) SetOnAIPass(fn func(model.RangePass)) { l.onAIPass = fn }
 
 // Listen opens the UDP socket bound to addr.
 func Listen(addr string) (*net.UDPConn, error) {
@@ -119,6 +154,15 @@ func (l *Listener) Serve(ctx context.Context, conn *net.UDPConn) {
 		defer worker.Done()
 		l.worker(workerCtx)
 	}()
+	if l.commenter != nil {
+		for i := 0; i < l.ai; i++ {
+			worker.Add(1)
+			go func() {
+				defer worker.Done()
+				l.aiWorker(workerCtx)
+			}()
+		}
+	}
 
 	// Closing the socket is what unblocks ReadFromUDP cleanly when the context
 	// ends. The caller may close it again; a double close only returns an error.
@@ -203,13 +247,67 @@ func (l *Listener) Ingest(payload []byte) (model.RangeSession, model.RangePass, 
 	l.accepted.Add(1)
 	l.lastPassAt.Store(time.Now().UnixMilli())
 	l.clearLastError()
-	if l.announcer != nil {
-		l.announcer.Announce(session, pass)
+	if l.commenter != nil && l.store != nil && pass.ID > 0 {
+		l.enqueueAI(aiJob{session: session, pass: pass})
+	} else {
+		l.announce(session, pass)
 	}
 	if l.onPass != nil {
 		l.onPass(session, pass)
 	}
 	return session, pass, nil
+}
+
+func (l *Listener) enqueueAI(job aiJob) {
+	select {
+	case l.aiQueue <- job:
+	default:
+		l.aiDropped.Add(1)
+		// Better a deterministic radio call than silence.
+		l.announce(job.session, job.pass)
+	}
+}
+
+func (l *Listener) announce(session model.RangeSession, pass model.RangePass) {
+	if l.announcer != nil {
+		l.announcer.Announce(session, pass)
+	}
+}
+
+func (l *Listener) aiWorker(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case job := <-l.aiQueue:
+			comment, err := l.commenter.Comment(ctx, job.session, job.pass)
+			if err != nil {
+				l.aiFailed.Add(1)
+				l.setLastError(err)
+				_ = l.store.UpdateRangePassAI(job.pass.ID, "", "", 0, 0, 0, err.Error())
+				_ = l.store.SaveRangeAICall(job.pass.ID, "", 0, 0, 0, false, err.Error())
+				// Deterministic phrase: the radio never goes silent because the
+				// LLM is down.
+				l.announce(job.session, job.pass)
+				continue
+			}
+			l.aiCompleted.Add(1)
+			job.pass.AIComment = comment.Text
+			job.pass.AIModel = comment.Model
+			job.pass.AITokensIn = comment.TokensIn
+			job.pass.AITokensOut = comment.TokensOut
+			job.pass.AILatencyMs = int(comment.Latency / time.Millisecond)
+			job.pass.AIError = ""
+			_ = l.store.UpdateRangePassAI(job.pass.ID, comment.Text, comment.Model,
+				comment.TokensIn, comment.TokensOut, job.pass.AILatencyMs, "")
+			_ = l.store.SaveRangeAICall(job.pass.ID, comment.Model,
+				comment.TokensIn, comment.TokensOut, job.pass.AILatencyMs, true, "")
+			if l.onAIPass != nil {
+				l.onAIPass(job.pass)
+			}
+			l.announce(job.session, job.pass)
+		}
+	}
 }
 
 // Stats returns a consistent snapshot of the counters.
@@ -227,6 +325,9 @@ func (l *Listener) Stats() Stats {
 		Invalid:       l.invalid.Load(),
 		Dropped:       l.dropped.Load(),
 		PersistErrors: l.persistErrors.Load(),
+		AIDropped:     l.aiDropped.Load(),
+		AICompleted:   l.aiCompleted.Load(),
+		AIFailed:      l.aiFailed.Load(),
 		LastPassAt:    l.lastPassAt.Load(),
 		LastError:     lastErr,
 	}
