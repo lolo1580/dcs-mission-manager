@@ -21,6 +21,13 @@
   let loading = true;
   let error = '';
 
+  const PLACEHOLDER_MISSIONS = new Set([
+    '',
+    'tempMission',
+    'Unknown mission',
+    'Session without mission',
+  ]);
+
   async function getJSON(path) {
     const response = await fetch(path);
     if (!response.ok) throw new Error(`${response.status}`);
@@ -51,7 +58,8 @@
       ]);
       overview = ov?.enabled === false ? null : ov;
       career = ca;
-      missions = (mi.missions ?? []).filter((mission) => (mission.source ?? 'live') !== 'test');
+      missions = (mi.missions ?? []).filter((mission) =>
+        (mission.source ?? 'live') !== 'test' && !PLACEHOLDER_MISSIONS.has((mission.name ?? '').trim()));
       debriefs = (de.debriefs ?? []).slice().sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
       modules = { installed: mo.installed ?? 0, total: mo.total ?? 0 };
       health = he;
@@ -137,7 +145,7 @@
   {:else}
     <section class="stats-grid">
       <StatCard label={$t('overview.hours')} value={hours ? `${Math.round(hours)} h` : '0 h'} hint={$t('overview.hoursHint')} tone="blue" icon="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" />
-      <StatCard label={$t('overview.missions')} value={overview?.missions ?? 0} hint={$t('overview.missionsHint')} tone="green" icon="M3 12h18M12 3v18" />
+      <StatCard label={$t('overview.missions')} value={missions.length} hint={$t('overview.missionsHint')} tone="green" icon="M3 12h18M12 3v18" />
       <StatCard label={$t('overview.kills')} value={kills} hint={$t('overview.killsHint')} tone="red" icon="M4 4l16 16M20 4L4 20" />
       <StatCard label={$t('overview.kd')} value={kd} hint={$t('overview.kdHint', { deaths })} tone="amber" icon="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </section>

@@ -60,7 +60,9 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   choisir une voix conserve le message en anglais.
 - **Vue d'ensemble remaniée** : appareils principaux, graphique d'activité,
   missions récentes, résumé du camp de tir et actions rapides remplissent la
-  page. La durée du dernier vol est explicite (`17 min 52 s`, plus `17:52`).
+  page. Les sessions techniques (`tempMission`, `Unknown mission`,
+  `Session without mission`) sont masquées de la liste et du compteur. La durée
+  du dernier vol est explicite (`17 min 52 s`, plus `17:52`).
 - **Robustesse SRS** : les chemins d'exécutable sont nettoyés des guillemets,
   un modèle LiteLLM vide retombe sur `nemotron-mini:4b`, le timeout LLM passe à
   25 s pour le chargement à froid d'un 4B, et le corps des erreurs des
