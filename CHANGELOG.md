@@ -55,6 +55,9 @@ to [semantic versioning](https://semver.org/).
 - **English-only Kokoro voices**: the Settings selector lists US/UK female and
   male voices with tone descriptions (plus a custom ID); selecting one keeps
   the spoken message in English.
+- **Overview dashboard**: top aircraft, recent activity chart, recent missions,
+  training-range summary and quick actions fill the page. The last-flight
+  duration is now explicit (`17 min 52 s`, not `17:52`).
 - **SRS robustness**: executable paths are trimmed of surrounding quotes,
   empty LiteLLM model falls back to `nemotron-mini:4b`, the LLM timeout is 25 s
   for cold 4B loads, and provider error bodies are surfaced in logs and in the
