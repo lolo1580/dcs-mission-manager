@@ -3,7 +3,6 @@
   import { t } from './i18n.js';
   import { navigate } from './router.js';
   import { connected, feedStatus, mission } from './units.js';
-  import { checklists, loadChecklists } from './checklists.js';
   import Card from './ui/Card.svelte';
   import StatCard from './ui/StatCard.svelte';
   import Badge from './ui/Badge.svelte';
@@ -72,10 +71,7 @@
     }
   }
 
-  onMount(() => {
-    load();
-    loadChecklists();
-  });
+  onMount(load);
 
   $: player = (() => {
     const players = career?.players ?? [];
@@ -92,7 +88,6 @@
   $: latest = latestMission ?? latestDebrief;
   $: latestTheatre = latestMission?.theatre || latestDebrief?.theatre || '';
   $: latestDate = latestMission?.startedAt || latestDebrief?.createdAt || 0;
-  $: recentChecklists = $checklists.slice(0, 3);
   $: topAircraft = (player?.aircraft ?? []).filter((a) => a.flightHours > 0).slice(0, 5);
   $: maxAircraftHours = Math.max(1, ...topAircraft.map((a) => a.flightHours));
   $: recentMissions = missions.slice(0, 5);
@@ -247,7 +242,7 @@
       </Card>
 
       <Card title={$t('overview.rangeSummary')} subtitle={$t('overview.rangeHint')}>
-        {#if range}
+        {#if range && range.passes > 0}
           <div class="range-kpis">
             <div><b>{range.passes}</b><small>{$t('overview.rangePasses')}</small></div>
             <div><b>{Math.round(range.cep50M ?? range.cepM ?? 0)} m</b><small>CEP 50</small></div>
@@ -257,22 +252,6 @@
         {:else}
           <p class="meta">{$t('overview.noRange')}</p>
           <button class="btn ghost" on:click={() => navigate('range')}>{$t('overview.openRange')}</button>
-        {/if}
-      </Card>
-
-      <Card title={$t('overview.quickChecklist')} subtitle={$t('overview.quickChecklistHint')}>
-        <button slot="actions" class="btn ghost" on:click={() => navigate('checklists')}>{$t('overview.openChecklists')}</button>
-        {#if recentChecklists.length === 0}
-          <p class="meta">{$t('overview.noChecklist')}</p>
-        {:else}
-          <ul class="mini-list">
-            {#each recentChecklists as checklist (checklist.uid)}
-              <li>
-                <span>{checklist.name}</span>
-                <Badge>{$t(`phase.${checklist.phase}`)}</Badge>
-              </li>
-            {/each}
-          </ul>
         {/if}
       </Card>
 
@@ -567,33 +546,6 @@
   .dot.on {
     background: var(--green);
     box-shadow: 0 0 0 3px var(--green-soft);
-  }
-
-  .mini-list {
-    list-style: none;
-    margin: 0.2rem 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-  }
-
-  .mini-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.35rem 0.5rem;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    font-size: 0.78rem;
-  }
-
-  .mini-list span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .storage-hint {

@@ -21,18 +21,6 @@ export const NAV_GROUPS = [
     ],
   },
   {
-    label: 'nav.plan',
-    items: [
-      { id: 'checklists', path: '/checklists', label: 'tab.checklists', subtitle: 'sub.checklists', icon: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5' },
-    ],
-  },
-  {
-    label: 'nav.reference',
-    items: [
-      { id: 'airfields', path: '/airfields', label: 'tab.aerodromes', subtitle: 'sub.aerodromes', icon: 'M12 3v6M12 15v6M3 12h6M15 12h6' },
-    ],
-  },
-  {
     label: 'nav.library',
     items: [
       { id: 'mods', path: '/mods', label: 'tab.mods', subtitle: 'sub.mods', icon: 'M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4' },

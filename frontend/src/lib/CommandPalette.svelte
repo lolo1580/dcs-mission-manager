@@ -32,13 +32,17 @@
         }))
     );
 
-  $: checklistCommands = ($checklists ?? []).slice(0, 100).map((checklist) => ({
-    kind: 'checklist',
-    id: checklist.uid,
-    label: checklist.name,
-    subtitle: [$t(`phase.${checklist.phase}`), checklist.aircraft].filter(Boolean).join(' · '),
-    run: () => navigate('checklists'),
-  }));
+  // Checklists remain a server-only page; the desktop navigation no longer
+  // exposes it.
+  $: checklistCommands = !$isServer
+    ? []
+    : ($checklists ?? []).slice(0, 100).map((checklist) => ({
+        kind: 'checklist',
+        id: checklist.uid,
+        label: checklist.name,
+        subtitle: [$t(`phase.${checklist.phase}`), checklist.aircraft].filter(Boolean).join(' · '),
+        run: () => navigate('checklists'),
+      }));
 
   // Replay is desktop-only: a server has missions but no telemetry to draw.
   $: missionCommands = $isServer
@@ -76,7 +80,7 @@
         loadingMissions = false;
       }
     }
-    if (($checklists ?? []).length === 0) loadChecklists();
+    if ($isServer && ($checklists ?? []).length === 0) loadChecklists();
     await tick();
     input?.focus();
     input?.select();
