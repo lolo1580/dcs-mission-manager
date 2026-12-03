@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import { t } from './i18n.js';
   import {
     srsSettings, srsStatus, srsSaving, srsError, srsSaved,
@@ -8,40 +9,45 @@
 
   let form = null;
 
-  $: if ($srsSettings) {
+  function initForm(settings) {
+    if (!settings) return;
     form = {
-      enabled: !!$srsSettings.enabled,
-      aiComment: $srsSettings.aiComment ?? true,
-      exe: $srsSettings.exe ?? '',
-      freq: $srsSettings.freq ?? '251.0',
-      modulation: $srsSettings.modulation ?? 'AM',
-      coalition: $srsSettings.coalition ?? 'red',
-      port: $srsSettings.port ?? 5002,
-      name: $srsSettings.name ?? 'DCS Manager Range',
-      volume: $srsSettings.volume ?? 1,
-      speed: $srsSettings.speed ?? 1,
-      lang: $srsSettings.lang ?? 'fr-FR',
-      tts: $srsSettings.tts ?? 'native',
-      ttsUrl: $srsSettings.ttsUrl ?? '',
-      ttsToken: $srsSettings.ttsToken ?? '',
-      ttsModel: $srsSettings.ttsModel ?? 'kokoro',
-      ttsVoice: $srsSettings.ttsVoice ?? 'ff_siwis',
-      ttsFormat: $srsSettings.ttsFormat ?? 'wav',
-      llmUrl: $srsSettings.llmUrl ?? '',
-      llmToken: $srsSettings.llmToken ?? '',
-      llmModel: $srsSettings.llmModel ?? '',
-      agentUrl: $srsSettings.agentUrl ?? '',
-      agentToken: $srsSettings.agentToken ?? '',
-      coalesce: $srsSettings.coalesce ?? 'aggregate',
-      announce: $srsSettings.announce ?? 'all',
+      enabled: !!settings.enabled,
+      aiComment: settings.aiComment ?? true,
+      exe: settings.exe ?? '',
+      freq: settings.freq ?? '251.0',
+      modulation: settings.modulation ?? 'AM',
+      coalition: settings.coalition ?? 'red',
+      port: settings.port ?? 5002,
+      name: settings.name ?? 'DCS Manager Range',
+      volume: settings.volume ?? 1,
+      speed: settings.speed ?? 1,
+      lang: settings.lang ?? 'fr-FR',
+      tts: settings.tts ?? 'native',
+      ttsUrl: settings.ttsUrl ?? '',
+      ttsToken: settings.ttsToken ?? '',
+      ttsModel: settings.ttsModel ?? 'kokoro',
+      ttsVoice: settings.ttsVoice ?? 'ff_siwis',
+      ttsFormat: settings.ttsFormat ?? 'wav',
+      llmUrl: settings.llmUrl ?? '',
+      llmToken: settings.llmToken ?? '',
+      llmModel: settings.llmModel ?? '',
+      agentUrl: settings.agentUrl ?? '',
+      agentToken: settings.agentToken ?? '',
+      coalesce: settings.coalesce ?? 'aggregate',
+      announce: settings.announce ?? 'all',
     };
   }
 
-  onMount(loadSRSSettings);
+  onMount(async () => {
+    await loadSRSSettings();
+    initForm(get(srsSettings));
+  });
 
   async function save() {
     if (!form) return;
     await saveSRSSettings({ ...form, enabled: !!form.enabled, aiComment: !!form.aiComment });
+    initForm(get(srsSettings));
   }
 
   function num(value) {
