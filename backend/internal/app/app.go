@@ -373,56 +373,50 @@ func Run(onReady func(addr string)) error {
 	// listener owns a bounded queue and a single worker, so a rocket salvo can
 	// never block DCS or the database. The SRS announcer is a second serial
 	// worker: only one process speaks at a time.
-	var radio *srs.Announcer
-	if cfg.SRSEnabled {
-		radio = srs.New(srs.Config{
-			Enabled:          cfg.SRSEnabled,
-			ExePath:          cfg.SRSExe,
-			Freq:             cfg.SRSFreq,
-			Modulation:       cfg.SRSModulation,
-			Coalition:        cfg.SRSCoalition,
-			Port:             cfg.SRSPort,
-			Name:             cfg.SRSName,
-			Volume:           cfg.SRSVolume,
-			Speed:            cfg.SRSSpeed,
-			Lang:             cfg.SRSLang,
-			Gender:           cfg.SRSGender,
-			Voice:            cfg.SRSVoice,
-			TTS:              cfg.SRSTTS,
-			TTSCommand:       cfg.SRSTTSCommand,
-			TTSURL:           cfg.SRSTTSURL,
-			TTSToken:         cfg.SRSTTSToken,
-			TTSModel:         cfg.SRSTTSModel,
-			TTSVoice:         cfg.SRSTTSVoice,
-			TTSFormat:        cfg.SRSTTSFormat,
-			TTSTimeout:       cfg.SRSTTSTimeout,
-			LLMURL:           cfg.SRSLLMURL,
-			LLMToken:         cfg.SRSLLMToken,
-			LLMModel:         cfg.SRSLLMModel,
-			AgentURL:         cfg.SRSAgentURL,
-			AgentToken:       cfg.SRSAgentToken,
-			Coalesce:         cfg.SRSCoalesce,
-			MinGap:           cfg.SRSMinGap,
-			AggregateWindow:  cfg.SRSAggregateWindow,
-			Timeout:          cfg.SRSTimeout,
-			TransmitAtTarget: cfg.SRSTransmitAtTarget,
-			Announce:         cfg.SRSAnnounce,
-		})
-		go radio.Run(ctx)
-		srv.SetSRS(radio)
-		status := radio.Status()
-		log.Printf("srs: announcements on %s %s (coalition %d), exe found=%v",
-			cfg.SRSFreq, cfg.SRSModulation, cfg.SRSCoalition, status.ExeFound)
-	}
+	radio := srs.NewSwitcher(ctx)
+	radioStatus := radio.Configure(srs.Config{
+		Enabled:          cfg.SRSEnabled,
+		ExePath:          cfg.SRSExe,
+		Freq:             cfg.SRSFreq,
+		Modulation:       cfg.SRSModulation,
+		Coalition:        cfg.SRSCoalition,
+		Port:             cfg.SRSPort,
+		Name:             cfg.SRSName,
+		Volume:           cfg.SRSVolume,
+		Speed:            cfg.SRSSpeed,
+		Lang:             cfg.SRSLang,
+		Gender:           cfg.SRSGender,
+		Voice:            cfg.SRSVoice,
+		TTS:              cfg.SRSTTS,
+		TTSCommand:       cfg.SRSTTSCommand,
+		TTSURL:           cfg.SRSTTSURL,
+		TTSToken:         cfg.SRSTTSToken,
+		TTSModel:         cfg.SRSTTSModel,
+		TTSVoice:         cfg.SRSTTSVoice,
+		TTSFormat:        cfg.SRSTTSFormat,
+		TTSTimeout:       cfg.SRSTTSTimeout,
+		LLMURL:           cfg.SRSLLMURL,
+		LLMToken:         cfg.SRSLLMToken,
+		LLMModel:         cfg.SRSLLMModel,
+		AgentURL:         cfg.SRSAgentURL,
+		AgentToken:       cfg.SRSAgentToken,
+		Coalesce:         cfg.SRSCoalesce,
+		MinGap:           cfg.SRSMinGap,
+		AggregateWindow:  cfg.SRSAggregateWindow,
+		Timeout:          cfg.SRSTimeout,
+		TransmitAtTarget: cfg.SRSTransmitAtTarget,
+		Announce:         cfg.SRSAnnounce,
+	})
+	srv.SetSRS(radio)
+	log.Printf("srs: enabled=%v, %s %s (coalition %d), exe found=%v",
+		cfg.SRSEnabled, cfg.SRSFreq, cfg.SRSModulation, cfg.SRSCoalition, radioStatus.ExeFound)
 	if cfg.Mode != "server" && cfg.RangeUDPEnabled {
 		rangeConn, err := training.Listen(cfg.RangeUDPAddr)
 		if err != nil {
 			log.Printf("range: disabled, listen on %s: %v", cfg.RangeUDPAddr, err)
 		} else {
 			rangeListener := training.NewListener(database)
-			if radio != nil {
-				rangeListener.SetAnnouncer(radio)
-			}
+			rangeListener.SetAnnouncer(radio)
 			if cfg.RangeAIComment && cfg.SRSLLMURL != "" {
 				commenter := training.NewLLMCommenter(llm.New(llm.Config{
 					BaseURL:   cfg.SRSLLMURL,

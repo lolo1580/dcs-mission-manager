@@ -19,9 +19,9 @@ import (
 // feature is disabled or when the manager runs in server mode.
 func (s *Server) SetRange(l *training.Listener) { s.rangeIngest = l }
 
-// SetSRS installs the radio announcer. It is nil when announcements are
-// disabled.
-func (s *Server) SetSRS(a *srs.Announcer) { s.srs = a }
+// SetSRS installs the radio controller. The switcher stays valid when the
+// Settings tab replaces the announcer at runtime.
+func (s *Server) SetSRS(a *srs.Switcher) { s.srs = a }
 
 // rangeReady reports whether range storage is available.
 func (s *Server) rangeReady(w http.ResponseWriter) bool {

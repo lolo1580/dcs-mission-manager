@@ -30,6 +30,10 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   une phrase d'instructeur, persistée avec la passe et auditée dans
   `range_ai_calls` (tokens entrée/sortie, latence, échecs). Le listener UDP
   n'attend jamais le modèle ; un échec retombe sur la phrase déterministe.
+- **Onglet Paramètres Radio SRS & IA** : activer SRS, les commentaires IA,
+  LiteLLM, Kokoro et l'agent Windows depuis Paramètres. La configuration est
+  stockée dans `settings.json` et appliquée à chaud, sans variable
+  d'environnement ni redémarrage.
 - **TTS Kokoro** : `DCSMANAGER_SRS_TTS=http` appelle `/v1/audio/speech`, écrit un
   WAV et le passe à SRS avec `-i`. Voix par défaut `ff_siwis` en français,
   `am_adam` sinon.

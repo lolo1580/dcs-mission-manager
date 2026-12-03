@@ -313,5 +313,12 @@ func Load() Config {
 			applyInstalledDefaults(&cfg, executable, root)
 		}
 	}
+	// The Settings tab stores radio configuration in settings.json. Apply it
+	// for portable builds too; explicit DCSMANAGER_* variables still win.
+	if root, err := UserDataRoot(); err == nil {
+		if settings, err := ReadUserSettings(root); err == nil {
+			ApplyRadioSettings(&cfg, settings)
+		}
+	}
 	return cfg
 }

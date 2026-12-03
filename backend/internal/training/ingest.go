@@ -39,7 +39,9 @@ type Announcer interface {
 type Listener struct {
 	store     Store
 	announcer Announcer
-	commenter Commenter
+
+	commenterMu sync.RWMutex
+	commenter   Commenter
 
 	addr string
 	conn *net.UDPConn
@@ -115,7 +117,17 @@ func (l *Listener) SetOnPass(fn func(model.RangeSession, model.RangePass)) { l.o
 // SetCommenter installs the optional AI comment generator. When it is set, the
 // pass is persisted first and announced after the comment is generated, so the
 // radio uses the AI sentence. The socket reader never waits for the LLM.
-func (l *Listener) SetCommenter(c Commenter) { l.commenter = c }
+func (l *Listener) SetCommenter(c Commenter) {
+	l.commenterMu.Lock()
+	l.commenter = c
+	l.commenterMu.Unlock()
+}
+
+func (l *Listener) getCommenter() Commenter {
+	l.commenterMu.RLock()
+	defer l.commenterMu.RUnlock()
+	return l.commenter
+}
 
 // SetAIWorkers changes the number of concurrent comment generators.
 func (l *Listener) SetAIWorkers(n int) {
@@ -154,14 +166,14 @@ func (l *Listener) Serve(ctx context.Context, conn *net.UDPConn) {
 		defer worker.Done()
 		l.worker(workerCtx)
 	}()
-	if l.commenter != nil {
-		for i := 0; i < l.ai; i++ {
-			worker.Add(1)
-			go func() {
-				defer worker.Done()
-				l.aiWorker(workerCtx)
-			}()
-		}
+	// Start the AI workers even when the commenter is not configured yet: the
+	// Settings tab can enable AI comments at runtime.
+	for i := 0; i < l.ai; i++ {
+		worker.Add(1)
+		go func() {
+			defer worker.Done()
+			l.aiWorker(workerCtx)
+		}()
 	}
 
 	// Closing the socket is what unblocks ReadFromUDP cleanly when the context
@@ -247,7 +259,7 @@ func (l *Listener) Ingest(payload []byte) (model.RangeSession, model.RangePass, 
 	l.accepted.Add(1)
 	l.lastPassAt.Store(time.Now().UnixMilli())
 	l.clearLastError()
-	if l.commenter != nil && l.store != nil && pass.ID > 0 {
+	if l.getCommenter() != nil && l.store != nil && pass.ID > 0 {
 		l.enqueueAI(aiJob{session: session, pass: pass})
 	} else {
 		l.announce(session, pass)
@@ -280,7 +292,12 @@ func (l *Listener) aiWorker(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case job := <-l.aiQueue:
-			comment, err := l.commenter.Comment(ctx, job.session, job.pass)
+			commenter := l.getCommenter()
+			if commenter == nil {
+				l.announce(job.session, job.pass)
+				continue
+			}
+			comment, err := commenter.Comment(ctx, job.session, job.pass)
 			if err != nil {
 				l.aiFailed.Add(1)
 				l.setLastError(err)

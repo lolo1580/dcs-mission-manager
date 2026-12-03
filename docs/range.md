@@ -128,6 +128,23 @@ never crash the listener.
 The session is upserted by `uid`; the pass is unique on `(session_id, seq)`, so
 retransmissions are idempotent.
 
+## Settings tab (recommended)
+
+Open **Settings → SRS radio & AI**. Everything is saved in `settings.json` and
+applied immediately: no environment variable, no restart.
+
+- **Enable SRS announcements** and **one AI comment per pass**.
+- `DCS-SR-ExternalAudio.exe` path, frequency, modulation, coalition
+  (`red` = `-c 1`), SRS port, transmitter name and volume.
+- Voice engine (`http` for Kokoro), speech URL, model, voice (`ff_siwis` /
+  `am_adam`), format and token.
+- LiteLLM URL, model (`nemotron-mini:4b`) and token.
+- Windows agent URL and token when the backend is on Linux.
+- **Test announcement** speaks a fixed sentence through the current settings.
+
+Environment variables still exist for CI and advanced setups; when one is set
+explicitly it overrides the stored value.
+
 ## Backend configuration
 
 | Variable | Default | Role |

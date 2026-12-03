@@ -29,6 +29,9 @@ to [semantic versioning](https://semver.org/).
   `range_ai_calls` (prompt/completion tokens, latency, failures). The UDP
   listener never waits for the model; a failure falls back to the deterministic
   phrase.
+- **SRS radio & AI settings tab**: enable SRS, AI comments, LiteLLM, Kokoro and
+  the Windows agent from Settings. The configuration is stored in
+  `settings.json` and applied live, without environment variables or restart.
 - **Kokoro TTS**: `DCSMANAGER_SRS_TTS=http` calls `/v1/audio/speech`, writes a
   WAV and passes it to SRS with `-i`. The default voice is `ff_siwis` for French
   and `am_adam` otherwise.

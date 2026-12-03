@@ -45,10 +45,46 @@ type BackupSettings struct {
 	LastResult string   `json:"lastResult,omitempty"`
 }
 
+// RadioSettings is the SRS/AI configuration edited in the Settings tab. It is
+// stored in settings.json so the radio can be reconfigured without environment
+// variables and without restarting the application.
+type RadioSettings struct {
+	// Configured distinguishes a saved section from the zero value of an old
+	// settings file, so disabling the radio stays disabled across restarts.
+	Configured bool    `json:"configured,omitempty"`
+	Enabled    bool    `json:"enabled"`
+	AIComment  *bool   `json:"aiComment,omitempty"`
+	Exe        string  `json:"exe,omitempty"`
+	Freq       string  `json:"freq,omitempty"`
+	Modulation string  `json:"modulation,omitempty"`
+	Coalition  string  `json:"coalition,omitempty"`
+	Port       int     `json:"port,omitempty"`
+	Name       string  `json:"name,omitempty"`
+	Volume     float64 `json:"volume,omitempty"`
+	Speed      float64 `json:"speed,omitempty"`
+	Lang       string  `json:"lang,omitempty"`
+	TTS        string  `json:"tts,omitempty"`
+	TTSURL     string  `json:"ttsUrl,omitempty"`
+	TTSToken   string  `json:"ttsToken,omitempty"`
+	TTSModel   string  `json:"ttsModel,omitempty"`
+	TTSVoice   string  `json:"ttsVoice,omitempty"`
+	TTSFormat  string  `json:"ttsFormat,omitempty"`
+	LLMURL     string  `json:"llmUrl,omitempty"`
+	LLMToken   string  `json:"llmToken,omitempty"`
+	LLMModel   string  `json:"llmModel,omitempty"`
+	AgentURL   string  `json:"agentUrl,omitempty"`
+	AgentToken string  `json:"agentToken,omitempty"`
+	Coalesce   string  `json:"coalesce,omitempty"`
+	Announce   string  `json:"announce,omitempty"`
+}
+
 type UserSettings struct {
 	SavedGames string `json:"savedGames,omitempty"`
 	ChartsDir  string `json:"chartsDir,omitempty"`
 	DCSInstall string `json:"dcsInstall,omitempty"`
+	// Radio is the SRS/AI configuration edited in Settings. Environment
+	// variables still win when they are explicitly set.
+	Radio RadioSettings `json:"radio,omitempty"`
 	// Backup is the scheduled profile backup. It is optional; older settings
 	// files simply leave it zero-valued.
 	Backup BackupSettings `json:"backup,omitempty"`
@@ -166,6 +202,86 @@ func WriteUserSettings(root string, settings UserSettings) error {
 }
 
 // ApplyUserPaths keeps environment overrides ahead of paths chosen in setup.
+// ApplyRadioSettings copies the Settings-tab radio configuration into cfg.
+// An explicitly set DCSMANAGER_* variable always wins, so power users and CI
+// can still override the stored values.
+func ApplyRadioSettings(cfg *Config, settings UserSettings) {
+	r := settings.Radio
+	set := func(key string) bool { return os.Getenv(key) != "" }
+	if !set("DCSMANAGER_SRS_ENABLED") {
+		cfg.SRSEnabled = r.Enabled
+	}
+	if !set("DCSMANAGER_RANGE_AI_COMMENT") && r.AIComment != nil {
+		cfg.RangeAIComment = *r.AIComment
+	}
+	if !set("DCSMANAGER_SRS_EXE") && r.Exe != "" {
+		cfg.SRSExe = r.Exe
+	}
+	if !set("DCSMANAGER_SRS_FREQ") && r.Freq != "" {
+		cfg.SRSFreq = r.Freq
+	}
+	if !set("DCSMANAGER_SRS_MODULATION") && r.Modulation != "" {
+		cfg.SRSModulation = strings.ToUpper(r.Modulation)
+	}
+	if !set("DCSMANAGER_SRS_COALITION") && r.Coalition != "" {
+		cfg.SRSCoalition = coalitionValue(r.Coalition)
+	}
+	if !set("DCSMANAGER_SRS_PORT") && r.Port > 0 {
+		cfg.SRSPort = r.Port
+	}
+	if !set("DCSMANAGER_SRS_NAME") && r.Name != "" {
+		cfg.SRSName = r.Name
+	}
+	if !set("DCSMANAGER_SRS_VOLUME") && r.Volume > 0 {
+		cfg.SRSVolume = r.Volume
+	}
+	if !set("DCSMANAGER_SRS_SPEED") && r.Speed > 0 {
+		cfg.SRSSpeed = r.Speed
+	}
+	if !set("DCSMANAGER_SRS_LANG") && r.Lang != "" {
+		cfg.SRSLang = r.Lang
+	}
+	if !set("DCSMANAGER_SRS_TTS") && r.TTS != "" {
+		cfg.SRSTTS = strings.ToLower(r.TTS)
+	}
+	if !set("DCSMANAGER_SRS_TTS_URL") && r.TTSURL != "" {
+		cfg.SRSTTSURL = r.TTSURL
+	}
+	if !set("DCSMANAGER_SRS_TTS_TOKEN") && r.TTSToken != "" {
+		cfg.SRSTTSToken = r.TTSToken
+	}
+	if !set("DCSMANAGER_SRS_TTS_MODEL") && r.TTSModel != "" {
+		cfg.SRSTTSModel = r.TTSModel
+	}
+	if !set("DCSMANAGER_SRS_TTS_VOICE") && r.TTSVoice != "" {
+		cfg.SRSTTSVoice = r.TTSVoice
+	}
+	if !set("DCSMANAGER_SRS_TTS_FORMAT") && r.TTSFormat != "" {
+		cfg.SRSTTSFormat = r.TTSFormat
+	}
+	if !set("DCSMANAGER_SRS_LLM_URL") && r.LLMURL != "" {
+		cfg.SRSLLMURL = r.LLMURL
+	}
+	if !set("DCSMANAGER_SRS_LLM_TOKEN") && r.LLMToken != "" {
+		cfg.SRSLLMToken = r.LLMToken
+	}
+	if !set("DCSMANAGER_SRS_LLM_MODEL") && r.LLMModel != "" {
+		cfg.SRSLLMModel = r.LLMModel
+	}
+	if !set("DCSMANAGER_SRS_AGENT_URL") && r.AgentURL != "" {
+		cfg.SRSAgentURL = r.AgentURL
+	}
+	if !set("DCSMANAGER_SRS_AGENT_TOKEN") && r.AgentToken != "" {
+		cfg.SRSAgentToken = r.AgentToken
+	}
+	if !set("DCSMANAGER_SRS_COALESCE") && r.Coalesce != "" {
+		cfg.SRSCoalesce = strings.ToLower(r.Coalesce)
+	}
+	if !set("DCSMANAGER_SRS_ANNOUNCE") && r.Announce != "" {
+		cfg.SRSAnnounce = strings.ToLower(r.Announce)
+	}
+}
+
 func ApplyUserPaths(cfg *Config, settings UserSettings) {
 	if os.Getenv("DCSMANAGER_SAVED_GAMES") == "" && settings.SavedGames != "" {
 		cfg.SavedGames = settings.SavedGames
@@ -193,6 +309,7 @@ func applyInstalledDefaults(cfg *Config, executable, root string) {
 		cfg.CategoriesFile = filepath.Join(root, "categories.json")
 	}
 	ApplyUserPaths(cfg, settings)
+	ApplyRadioSettings(cfg, settings)
 }
 
 func WebViewDataPath() string {

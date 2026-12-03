@@ -126,6 +126,25 @@ payload invalide est compté et journalisé, sans jamais faire tomber le listene
 La session est upsertée par `uid` ; la passe est unique sur `(session_id, seq)`,
 donc les retransmissions sont idempotentes.
 
+## Onglet Paramètres (recommandé)
+
+Ouvrir **Paramètres → Radio SRS & IA**. Tout est enregistré dans
+`settings.json` et appliqué immédiatement : aucune variable d'environnement,
+aucun redémarrage.
+
+- **Activer les annonces SRS** et **un commentaire IA par passe**.
+- Chemin de `DCS-SR-ExternalAudio.exe`, fréquence, modulation, coalition
+  (`red` = `-c 1`), port SRS, nom de l'émetteur et volume.
+- Moteur vocal (`http` pour Kokoro), URL, modèle, voix (`ff_siwis` /
+  `am_adam`), format et jeton.
+- URL, modèle (`nemotron-mini:4b`) et jeton LiteLLM.
+- URL et jeton de l'agent Windows si le backend est sous Linux.
+- **Tester l'annonce** émet une phrase fixe avec la configuration courante.
+
+Les variables d'environnement restent disponibles pour le CI et les setups
+avancés ; si l'une est définie explicitement, elle prioritaire sur la valeur
+enregistrée.
+
 ## Configuration backend
 
 | Variable | Défaut | Rôle |

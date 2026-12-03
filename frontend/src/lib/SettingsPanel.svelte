@@ -9,6 +9,7 @@
   import BackupPanel from './BackupPanel.svelte';
   import DebugPanel from './DebugPanel.svelte';
   import SyncPanel from './SyncPanel.svelte';
+  import SRSPanel from './SRSPanel.svelte';
   import { t } from './i18n.js';
 
   // "install" first: it is the place to check what is set up on the DCS side.
@@ -18,6 +19,7 @@
     { id: 'install', label: 'tab.install' },
     { id: 'modules', label: 'tab.modules' },
     { id: 'sync', label: 'sync.title' },
+    { id: 'srs', label: 'srs.title' },
     { id: 'backup', label: 'backup.title' },
     { id: 'debug', label: 'debug.title' },
   ];
@@ -37,6 +39,8 @@
       <ModulesPanel />
     {:else if section === 'sync'}
       <SyncPanel />
+    {:else if section === 'srs'}
+      <SRSPanel />
     {:else if section === 'backup'}
       <BackupPanel />
     {:else if section === 'debug'}

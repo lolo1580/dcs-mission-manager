@@ -1,0 +1,202 @@
+<script>
+  import { onMount } from 'svelte';
+  import { t } from './i18n.js';
+  import {
+    srsSettings, srsStatus, srsSaving, srsError, srsSaved,
+    loadSRSSettings, saveSRSSettings, testSRSAnnouncement,
+  } from './srs.js';
+
+  let form = null;
+
+  $: if ($srsSettings) {
+    form = {
+      enabled: !!$srsSettings.enabled,
+      aiComment: $srsSettings.aiComment ?? true,
+      exe: $srsSettings.exe ?? '',
+      freq: $srsSettings.freq ?? '251.0',
+      modulation: $srsSettings.modulation ?? 'AM',
+      coalition: $srsSettings.coalition ?? 'red',
+      port: $srsSettings.port ?? 5002,
+      name: $srsSettings.name ?? 'DCS Manager Range',
+      volume: $srsSettings.volume ?? 1,
+      speed: $srsSettings.speed ?? 1,
+      lang: $srsSettings.lang ?? 'fr-FR',
+      tts: $srsSettings.tts ?? 'native',
+      ttsUrl: $srsSettings.ttsUrl ?? '',
+      ttsToken: $srsSettings.ttsToken ?? '',
+      ttsModel: $srsSettings.ttsModel ?? 'kokoro',
+      ttsVoice: $srsSettings.ttsVoice ?? 'ff_siwis',
+      ttsFormat: $srsSettings.ttsFormat ?? 'wav',
+      llmUrl: $srsSettings.llmUrl ?? '',
+      llmToken: $srsSettings.llmToken ?? '',
+      llmModel: $srsSettings.llmModel ?? '',
+      agentUrl: $srsSettings.agentUrl ?? '',
+      agentToken: $srsSettings.agentToken ?? '',
+      coalesce: $srsSettings.coalesce ?? 'aggregate',
+      announce: $srsSettings.announce ?? 'all',
+    };
+  }
+
+  onMount(loadSRSSettings);
+
+  async function save() {
+    if (!form) return;
+    await saveSRSSettings({ ...form, enabled: !!form.enabled, aiComment: !!form.aiComment });
+  }
+
+  function num(value) {
+    return Number(value || 0).toLocaleString();
+  }
+</script>
+
+<div class="srs-settings">
+  <header>
+    <h2>{$t('srs.title')}</h2>
+    <p class="muted">{$t('srs.subtitle')}</p>
+  </header>
+
+  {#if $srsError}
+    <p class="error">{$t('srs.error')} {$srsError}</p>
+  {/if}
+  {#if $srsSaved}
+    <p class="ok">{$t('srs.saved')}</p>
+  {/if}
+
+  {#if form}
+    <section class="card">
+      <h3>{$t('srs.general')}</h3>
+      <div class="checks">
+        <label><input type="checkbox" bind:checked={form.enabled} /> {$t('srs.enabled')}</label>
+        <label><input type="checkbox" bind:checked={form.aiComment} /> {$t('srs.aiComment')}</label>
+      </div>
+      <label class="wide">
+        <span>{$t('srs.exe')}</span>
+        <input bind:value={form.exe} placeholder="C:\Program Files\DCS-SimpleRadio-Standalone\DCS-SR-ExternalAudio.exe" />
+      </label>
+    </section>
+
+    <section class="card">
+      <h3>{$t('srs.radio')}</h3>
+      <div class="grid">
+        <label><span>{$t('srs.freq')}</span><input bind:value={form.freq} /></label>
+        <label>
+          <span>{$t('srs.modulation')}</span>
+          <select bind:value={form.modulation}><option>AM</option><option>FM</option></select>
+        </label>
+        <label>
+          <span>{$t('srs.coalition')}</span>
+          <select bind:value={form.coalition}>
+            <option value="red">{$t('srs.red')}</option>
+            <option value="blue">{$t('srs.blue')}</option>
+            <option value="spectators">{$t('srs.spectators')}</option>
+          </select>
+        </label>
+        <label><span>{$t('srs.port')}</span><input type="number" bind:value={form.port} /></label>
+        <label><span>{$t('srs.name')}</span><input bind:value={form.name} /></label>
+        <label><span>{$t('srs.volume')}</span><input type="number" step="0.05" min="0" max="1" bind:value={form.volume} /></label>
+        <label>
+          <span>{$t('srs.coalesce')}</span>
+          <select bind:value={form.coalesce}>
+            <option value="aggregate">aggregate</option>
+            <option value="latest">latest</option>
+            <option value="off">off</option>
+          </select>
+        </label>
+        <label>
+          <span>{$t('srs.announce')}</span>
+          <select bind:value={form.announce}>
+            <option value="all">all</option>
+            <option value="scored">scored</option>
+            <option value="poor">poor</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>{$t('srs.voice')}</h3>
+      <div class="grid">
+        <label>
+          <span>{$t('srs.tts')}</span>
+          <select bind:value={form.tts}>
+            <option value="http">http (Kokoro)</option>
+            <option value="native">native (Windows)</option>
+            <option value="external">external</option>
+            <option value="off">off</option>
+          </select>
+        </label>
+        <label><span>{$t('srs.ttsModel')}</span><input bind:value={form.ttsModel} /></label>
+        <label><span>{$t('srs.ttsVoice')}</span><input bind:value={form.ttsVoice} /></label>
+        <label><span>{$t('srs.ttsFormat')}</span><input bind:value={form.ttsFormat} /></label>
+        <label class="wide"><span>{$t('srs.ttsUrl')}</span><input bind:value={form.ttsUrl} placeholder="http://<IP_KELLERFLIX>:8880/v1/audio/speech" /></label>
+        <label class="wide"><span>{$t('srs.ttsToken')}</span><input type="password" bind:value={form.ttsToken} /></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>{$t('srs.llm')}</h3>
+      <div class="grid">
+        <label class="wide"><span>{$t('srs.llmUrl')}</span><input bind:value={form.llmUrl} placeholder="http://<IP_KELLERFLIX>:4000/v1" /></label>
+        <label><span>{$t('srs.llmModel')}</span><input bind:value={form.llmModel} placeholder="nemotron-mini:4b" /></label>
+        <label><span>{$t('srs.llmToken')}</span><input type="password" bind:value={form.llmToken} /></label>
+        <label><span>{$t('srs.lang')}</span><input bind:value={form.lang} placeholder="fr-FR" /></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>{$t('srs.agent')}</h3>
+      <p class="hint">{$t('srs.agentHint')}</p>
+      <div class="grid">
+        <label class="wide"><span>{$t('srs.agentUrl')}</span><input bind:value={form.agentUrl} placeholder="http://<WINDOWS>:7782" /></label>
+        <label class="wide"><span>{$t('srs.agentToken')}</span><input type="password" bind:value={form.agentToken} /></label>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="primary" on:click={save} disabled={$srsSaving}>
+        {$srsSaving ? $t('srs.saving') : $t('srs.save')}
+      </button>
+      <button on:click={testSRSAnnouncement} disabled={!form.enabled}>{$t('srs.test')}</button>
+    </div>
+  {/if}
+
+  {#if $srsStatus}
+    <section class="card status">
+      <h3>{$t('srs.status')}</h3>
+      <dl>
+        <div><dt>{$t('srs.enabled')}</dt><dd>{$srsStatus.enabled ? $t('srs.yes') : $t('srs.no')}</dd></div>
+        <div><dt>{$t('srs.voice')}</dt><dd>{$srsStatus.tts}{$srsStatus.voice ? ` · ${$srsStatus.voice}` : ''}</dd></div>
+        <div><dt>{$t('srs.exe')}</dt><dd>{$srsStatus.exeFound ? $t('srs.found') : $t('srs.missing')}</dd></div>
+        <div><dt>{$t('srs.spoken')}</dt><dd>{num($srsStatus.spoken)}</dd></div>
+        <div><dt>{$t('srs.failed')}</dt><dd>{num($srsStatus.failed)}</dd></div>
+        <div><dt>{$t('srs.agent')}</dt><dd>{$srsStatus.agent || $t('srs.local')}</dd></div>
+      </dl>
+      {#if $srsStatus.lastError}<p class="error">{$srsStatus.lastError}</p>{/if}
+    </section>
+  {/if}
+</div>
+
+<style>
+  .srs-settings { padding: 0.9rem 1rem; overflow-y: auto; height: 100%; display: flex; flex-direction: column; gap: 0.65rem; }
+  header h2 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  header p { margin: 0.2rem 0 0; font-size: 0.8rem; }
+  h3 { margin: 0 0 0.45rem; font-size: 0.78rem; }
+  .muted, .hint { color: var(--muted); }
+  .hint { font-size: 0.76rem; margin: 0 0 0.4rem; }
+  .error { color: var(--red, #e06c75); font-size: 0.8rem; }
+  .ok { color: #3fb950; font-size: 0.8rem; }
+  .card { background: var(--panel, var(--bg)); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 0.75rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.5rem; }
+  label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.72rem; color: var(--muted); }
+  label.wide { grid-column: 1 / -1; }
+  .checks { display: flex; gap: 1rem; margin-bottom: 0.5rem; }
+  .checks label { flex-direction: row; align-items: center; gap: 0.35rem; }
+  input, select { padding: 0.3rem 0.45rem; font-size: 0.78rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
+  .actions { display: flex; gap: 0.5rem; }
+  button { padding: 0.35rem 0.75rem; font-size: 0.78rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #0b0f14; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .status dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem; margin: 0; }
+  .status dt { font-size: 0.7rem; color: var(--muted); }
+  .status dd { margin: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+</style>

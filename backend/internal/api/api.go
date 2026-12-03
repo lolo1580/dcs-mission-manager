@@ -103,7 +103,7 @@ type Server struct {
 	scripts         dcsdata.ScriptStatus
 	content         *content.Service
 	rangeIngest     *training.Listener
-	srs             *srs.Announcer
+	srs             *srs.Switcher
 	scriptInstallMu sync.Mutex
 	dcsRunning      func() (bool, error)
 	commander       Commander
@@ -435,6 +435,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/range/status", s.handleRangeStatus)
 	mux.HandleFunc("/api/range/ingest", s.handleRangeIngest)
 	mux.HandleFunc("/api/srs/status", s.handleSRSStatus)
+	mux.HandleFunc("/api/srs/settings", s.handleSRSSettings)
 	mux.HandleFunc("/api/srs/test", s.handleSRSTest)
 	mux.HandleFunc("/api/mcp", s.handleMCP)
 	mux.HandleFunc("/api/backup", s.handleBackup)
