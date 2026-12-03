@@ -5,7 +5,7 @@
   import {
     srsSettings, srsStatus, srsSaving, srsError, srsSaved,
     loadSRSSettings, saveSRSSettings, testSRSAnnouncement, simulateRange,
-    KOKORO_VOICES,
+    KOKORO_VOICE_GROUPS, KOKORO_VOICE_IDS,
   } from './srs.js';
 
   let form = null;
@@ -34,7 +34,8 @@
       ttsUrl: settings.ttsUrl ?? '',
       ttsToken: settings.ttsToken ?? '',
       ttsModel: settings.ttsModel ?? 'kokoro',
-      ttsVoice: settings.ttsVoice ?? 'ff_siwis',
+      ttsVoice: settings.ttsVoice || 'ff_siwis',
+      ttsVoiceCustom: '',
       ttsFormat: settings.ttsFormat ?? 'wav',
       llmUrl: settings.llmUrl ?? '',
       llmToken: settings.llmToken ?? '',
@@ -53,7 +54,14 @@
 
   async function save() {
     if (!form) return;
-    await saveSRSSettings({ ...form, enabled: !!form.enabled, aiComment: !!form.aiComment });
+    const { ttsVoiceCustom, ...rest } = form;
+    const voice = (ttsVoiceCustom || '').trim() || form.ttsVoice;
+    await saveSRSSettings({
+      ...rest,
+      enabled: !!form.enabled,
+      aiComment: !!form.aiComment,
+      ttsVoice: voice,
+    });
     initForm(get(srsSettings));
   }
 
@@ -160,12 +168,22 @@
         <label><span>{$t('srs.ttsModel')}</span><input bind:value={form.ttsModel} /></label>
         <label>
           <span>{$t('srs.ttsVoice')}</span>
-          <input list="kokoro-voices" bind:value={form.ttsVoice} placeholder="ff_siwis" />
-          <datalist id="kokoro-voices">
-            {#each KOKORO_VOICES as voice}
-              <option value={voice.id}>{voice.label}</option>
+          <select bind:value={form.ttsVoice} on:change={() => (form.ttsVoiceCustom = '')}>
+            {#each KOKORO_VOICE_GROUPS as group}
+              <optgroup label={group.label}>
+                {#each group.voices as voice}
+                  <option value={voice.id}>{voice.label}</option>
+                {/each}
+              </optgroup>
             {/each}
-          </datalist>
+            {#if form.ttsVoice && !KOKORO_VOICE_IDS.has(form.ttsVoice)}
+              <option value={form.ttsVoice}>{form.ttsVoice} (custom)</option>
+            {/if}
+          </select>
+        </label>
+        <label>
+          <span>{$t('srs.ttsVoiceCustom')}</span>
+          <input bind:value={form.ttsVoiceCustom} placeholder={$t('srs.ttsVoiceCustomHint')} />
         </label>
         <label><span>{$t('srs.ttsFormat')}</span><input bind:value={form.ttsFormat} /></label>
         <label class="wide"><span>{$t('srs.ttsUrl')}</span><input bind:value={form.ttsUrl} placeholder="http://<IP_KELLERFLIX>:8880/v1/audio/speech" /></label>
