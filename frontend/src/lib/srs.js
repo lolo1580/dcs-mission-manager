@@ -1,5 +1,31 @@
 import { writable } from 'svelte/store';
 
+// Kokoro-FastAPI voice identifiers, grouped by language. The list is also
+// exposed as datalist suggestions; a custom identifier can still be typed.
+export const KOKORO_VOICES = [
+  { id: 'ff_siwis', label: 'Français · ff_siwis' },
+  { id: 'af_heart', label: 'English (US) · af_heart' },
+  { id: 'af_bella', label: 'English (US) · af_bella' },
+  { id: 'am_adam', label: 'English (US) · am_adam' },
+  { id: 'am_michael', label: 'English (US) · am_michael' },
+  { id: 'bf_emma', label: 'English (UK) · bf_emma' },
+  { id: 'bf_isabella', label: 'English (UK) · bf_isabella' },
+  { id: 'bm_george', label: 'English (UK) · bm_george' },
+  { id: 'bm_lewis', label: 'English (UK) · bm_lewis' },
+  { id: 'ef_dora', label: 'Español · ef_dora' },
+  { id: 'em_alex', label: 'Español · em_alex' },
+  { id: 'if_sara', label: 'Italiano · if_sara' },
+  { id: 'im_nicola', label: 'Italiano · im_nicola' },
+  { id: 'pf_dora', label: 'Português · pf_dora' },
+  { id: 'pm_alex', label: 'Português · pm_alex' },
+  { id: 'jf_alpha', label: '日本語 · jf_alpha' },
+  { id: 'jm_kumo', label: '日本語 · jm_kumo' },
+  { id: 'zf_xiaoxiao', label: '中文 · zf_xiaoxiao' },
+  { id: 'zm_yunxi', label: '中文 · zm_yunxi' },
+  { id: 'hf_alpha', label: 'हिन्दी · hf_alpha' },
+  { id: 'hm_omega', label: 'हिन्दी · hm_omega' },
+];
+
 export const srsSettings = writable(null);
 export const srsStatus = writable(null);
 export const srsSaving = writable(false);

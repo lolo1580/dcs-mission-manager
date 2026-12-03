@@ -56,11 +56,21 @@ func TestSynthesizeWritesAudio(t *testing.T) {
 }
 
 func TestVoiceForLang(t *testing.T) {
-	if VoiceForLang("fr-FR") != "ff_siwis" {
-		t.Fatal("French voice")
+	cases := map[string]string{
+		"fr-FR": "ff_siwis",
+		"en-US": "am_adam",
+		"en-GB": "bm_george",
+		"es-ES": "ef_dora",
+		"it-IT": "if_sara",
+		"pt-BR": "pf_dora",
+		"ja-JP": "jf_alpha",
+		"zh-CN": "zf_xiaoxiao",
+		"hi-IN": "hf_alpha",
 	}
-	if VoiceForLang("en-US") != "am_adam" {
-		t.Fatal("English voice")
+	for lang, want := range cases {
+		if got := VoiceForLang(lang); got != want {
+			t.Fatalf("VoiceForLang(%q) = %q, want %q", lang, got, want)
+		}
 	}
 }
 

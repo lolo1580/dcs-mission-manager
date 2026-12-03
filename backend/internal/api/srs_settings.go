@@ -8,6 +8,7 @@ import (
 	"dcsmanager/internal/llm"
 	"dcsmanager/internal/srs"
 	"dcsmanager/internal/training"
+	"dcsmanager/internal/tts"
 )
 
 // radioFromConfig turns the startup configuration into the editable shape used
@@ -162,10 +163,7 @@ func (s *Server) handleSRSSettings(w http.ResponseWriter, r *http.Request) {
 		incoming.TTSFormat = "wav"
 	}
 	if strings.TrimSpace(incoming.TTSVoice) == "" {
-		incoming.TTSVoice = "ff_siwis"
-		if !strings.HasPrefix(strings.ToLower(incoming.Lang), "fr") {
-			incoming.TTSVoice = "am_adam"
-		}
+		incoming.TTSVoice = tts.VoiceForLang(incoming.Lang)
 	}
 	incoming.Modulation = strings.ToUpper(strings.TrimSpace(incoming.Modulation))
 	if incoming.Modulation != "FM" {

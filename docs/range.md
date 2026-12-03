@@ -186,7 +186,7 @@ explicitly it overrides the stored value.
 | `DCSMANAGER_SRS_TTS_URL` | *(empty)* | Kokoro `/v1/audio/speech` URL (mode `http`) |
 | `DCSMANAGER_SRS_TTS_TOKEN` | *(empty)* | Bearer token for the TTS endpoint |
 | `DCSMANAGER_SRS_TTS_MODEL` | `kokoro` | TTS model name |
-| `DCSMANAGER_SRS_TTS_VOICE` | `ff_siwis` | Kokoro voice; defaults to `am_adam` when `SRS_LANG` is not French |
+| `DCSMANAGER_SRS_TTS_VOICE` | by language | Kokoro voice; see the language list below |
 | `DCSMANAGER_SRS_TTS_FORMAT` | `wav` | Audio format requested from Kokoro |
 | `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | TTS request timeout (seconds) |
 | `DCSMANAGER_SRS_LLM_URL` | *(empty)* | LiteLLM `/v1` endpoint for AI comments |
@@ -206,6 +206,23 @@ explicitly it overrides the stored value.
 
 Auto-detection looks in `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
 `%ProgramFiles(x86)%` and `%LOCALAPPDATA%\Programs`, for the usual folder names.
+
+### Kokoro voices
+
+The Settings tab lists the common Kokoro voices and also accepts a custom ID.
+The voice determines the spoken language:
+
+| Language | Default voice | Other examples |
+|---|---|---|
+| French | `ff_siwis` | — |
+| English (US) | `am_adam` | `af_heart`, `af_bella`, `am_michael` |
+| English (UK) | `bm_george` | `bf_emma`, `bf_isabella`, `bm_lewis` |
+| Spanish | `ef_dora` | `em_alex` |
+| Italian | `if_sara` | `im_nicola` |
+| Portuguese | `pf_dora` | `pm_alex` |
+| Japanese | `jf_alpha` | `jm_kumo` |
+| Chinese | `zf_xiaoxiao` | `zm_yunxi` |
+| Hindi | `hf_alpha` | `hm_omega` |
 
 ### Announcement pipeline
 

@@ -5,6 +5,7 @@
   import {
     srsSettings, srsStatus, srsSaving, srsError, srsSaved,
     loadSRSSettings, saveSRSSettings, testSRSAnnouncement, simulateRange,
+    KOKORO_VOICES,
   } from './srs.js';
 
   let form = null;
@@ -157,10 +158,19 @@
           </select>
         </label>
         <label><span>{$t('srs.ttsModel')}</span><input bind:value={form.ttsModel} /></label>
-        <label><span>{$t('srs.ttsVoice')}</span><input bind:value={form.ttsVoice} /></label>
+        <label>
+          <span>{$t('srs.ttsVoice')}</span>
+          <input list="kokoro-voices" bind:value={form.ttsVoice} placeholder="ff_siwis" />
+          <datalist id="kokoro-voices">
+            {#each KOKORO_VOICES as voice}
+              <option value={voice.id}>{voice.label}</option>
+            {/each}
+          </datalist>
+        </label>
         <label><span>{$t('srs.ttsFormat')}</span><input bind:value={form.ttsFormat} /></label>
         <label class="wide"><span>{$t('srs.ttsUrl')}</span><input bind:value={form.ttsUrl} placeholder="http://<IP_KELLERFLIX>:8880/v1/audio/speech" /></label>
         <label class="wide"><span>{$t('srs.ttsToken')}</span><input type="password" bind:value={form.ttsToken} /></label>
+        <p class="hint wide">{$t('srs.voiceHint')}</p>
       </div>
     </section>
 
@@ -275,6 +285,7 @@
   .ok { color: #3fb950; font-size: 0.8rem; }
   .card { background: var(--panel, var(--bg)); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 0.75rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.5rem; }
+  .grid .hint { grid-column: 1 / -1; margin: 0; }
   label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.72rem; color: var(--muted); }
   label.wide { grid-column: 1 / -1; }
   .checks { display: flex; gap: 1rem; margin-bottom: 0.5rem; }

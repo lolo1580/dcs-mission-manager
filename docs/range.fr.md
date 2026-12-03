@@ -185,7 +185,7 @@ enregistrée.
 | `DCSMANAGER_SRS_TTS_URL` | *(vide)* | URL Kokoro `/v1/audio/speech` (mode `http`) |
 | `DCSMANAGER_SRS_TTS_TOKEN` | *(vide)* | Jeton Bearer du TTS |
 | `DCSMANAGER_SRS_TTS_MODEL` | `kokoro` | Modèle TTS |
-| `DCSMANAGER_SRS_TTS_VOICE` | `ff_siwis` | Voix Kokoro ; `am_adam` si `SRS_LANG` n'est pas français |
+| `DCSMANAGER_SRS_TTS_VOICE` | selon la langue | Voix Kokoro ; voir la liste ci-dessous |
 | `DCSMANAGER_SRS_TTS_FORMAT` | `wav` | Format audio demandé |
 | `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | Timeout TTS (secondes) |
 | `DCSMANAGER_SRS_LLM_URL` | *(vide)* | Endpoint LiteLLM `/v1` pour les commentaires IA |
@@ -205,6 +205,23 @@ enregistrée.
 
 L'auto-détection cherche dans `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
 `%ProgramFiles(x86)%` et `%LOCALAPPDATA%\Programs`.
+
+### Voix Kokoro
+
+L'onglet Paramètres liste les voix Kokoro courantes et accepte aussi un ID
+personnalisé. La voix détermine la langue parlée :
+
+| Langue | Voix par défaut | Autres exemples |
+|---|---|---|
+| Français | `ff_siwis` | — |
+| Anglais (US) | `am_adam` | `af_heart`, `af_bella`, `am_michael` |
+| Anglais (UK) | `bm_george` | `bf_emma`, `bf_isabella`, `bm_lewis` |
+| Espagnol | `ef_dora` | `em_alex` |
+| Italien | `if_sara` | `im_nicola` |
+| Portugais | `pf_dora` | `pm_alex` |
+| Japonais | `jf_alpha` | `jm_kumo` |
+| Chinois | `zf_xiaoxiao` | `zm_yunxi` |
+| Hindi | `hf_alpha` | `hm_omega` |
 
 ### Chaîne d'annonce
 
