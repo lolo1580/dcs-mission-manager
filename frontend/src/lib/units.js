@@ -5,6 +5,7 @@
  */
 import { writable, get } from 'svelte/store';
 import { pushDebugLine } from './debug.js';
+import { noteRangePass } from './range.js';
 
 /** All units as received from the backend. */
 export const units = writable([]);
@@ -43,6 +44,12 @@ export function connect() {
       // A debug line, when debug logging is on.
       if (msg.type === 'log' && msg.line) {
         pushDebugLine(msg.line);
+        return;
+      }
+
+      // A scored pass: the Range page refreshes when it is visible.
+      if (msg.type === 'range_pass') {
+        noteRangePass();
         return;
       }
 

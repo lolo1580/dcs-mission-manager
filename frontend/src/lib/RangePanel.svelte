@@ -3,6 +3,7 @@
   import { t, lang } from './i18n.js';
   import {
     rangeAircraft, rangeWeapon, rangePilot, rangeDays,
+    rangeAutoRefresh, rangeRevision,
     rangeOverview, rangeGroups, rangePasses, rangeSessions, rangeBias,
     rangeEnabled, rangeLoading, rangeError,
     srsStatus, srsError, srsTesting,
@@ -12,6 +13,28 @@
   let debrief = null;
   let debriefLoading = false;
   let debriefError = '';
+
+  // Auto-refresh: one debounced reload after a pass event (a rocket salvo emits
+  // many events), a 30-second fallback poll, and a reload when the tab becomes
+  // visible again. The checkbox turns all three off.
+  let refreshTimer = null;
+  let srsTimer = null;
+  let pollTimer = null;
+  let lastRevision = 0;
+
+  function scheduleRefresh() {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      loadRange();
+      // The radio announcement may still be speaking when the pass is stored.
+      if (srsTimer) clearTimeout(srsTimer);
+      srsTimer = setTimeout(() => {
+        srsTimer = null;
+        loadSRS();
+      }, 2500);
+    }, 600);
+  }
 
   const GRADES = ['excellent', 'good', 'fair', 'poor', 'miss'];
   const QUALITY_KEY = {
@@ -30,7 +53,28 @@
   onMount(() => {
     loadRange();
     loadSRS();
+    pollTimer = setInterval(() => {
+      if ($rangeAutoRefresh && !document.hidden) loadRange();
+    }, 30000);
+    const onVisible = () => {
+      if ($rangeAutoRefresh && !document.hidden) {
+        loadRange();
+        loadSRS();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      if (pollTimer) clearInterval(pollTimer);
+      if (refreshTimer) clearTimeout(refreshTimer);
+      if (srsTimer) clearTimeout(srsTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
+
+  $: if ($rangeAutoRefresh && $rangeRevision !== lastRevision) {
+    lastRevision = $rangeRevision;
+    scheduleRefresh();
+  }
 
   async function generate() {
     debriefLoading = true;
@@ -78,6 +122,14 @@
       <p class="muted">{$t('range.subtitle')}</p>
     </div>
     <div class="actions">
+      <label class="auto" title={$t('range.autoHint')}>
+        <input
+          type="checkbox"
+          bind:checked={$rangeAutoRefresh}
+          on:change={() => { if ($rangeAutoRefresh) { loadRange(); loadSRS(); } }}
+        />
+        {$t('range.auto')}
+      </label>
       <button class="refresh" on:click={() => loadRange()} disabled={$rangeLoading}>
         {$rangeLoading ? $t('range.loading') : $t('range.refresh')}
       </button>
@@ -344,6 +396,13 @@
   .error { color: var(--red, #e06c75); font-size: 0.8rem; }
   .empty { color: var(--muted); padding: 1rem; text-align: center; }
   .hint { color: var(--muted); font-size: 0.76rem; margin: 0.2rem 0 0; }
+
+  .actions { display: flex; align-items: center; gap: 0.55rem; }
+  .auto {
+    display: flex; align-items: center; gap: 0.3rem;
+    font-size: 0.74rem; color: var(--muted); cursor: pointer;
+  }
+  .auto input { accent-color: var(--blue); }
 
   .refresh, .link {
     padding: 0.28rem 0.6rem;

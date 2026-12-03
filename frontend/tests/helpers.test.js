@@ -12,6 +12,13 @@ import {
   formatClock,
 } from '../src/lib/replay.js';
 import { persisted } from '../src/lib/prefs.js';
+import { rangeRevision, noteRangePass } from '../src/lib/range.js';
+
+test('noteRangePass bumps the range revision', () => {
+  const before = get(rangeRevision);
+  noteRangePass();
+  assert.equal(get(rangeRevision), before + 1);
+});
 
 test('scoreMatch prefers an exact substring', () => {
   assert.ok(scoreMatch('f16', 'F-16C Viper') > 0);

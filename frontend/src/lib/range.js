@@ -12,6 +12,15 @@ export const rangeAircraft = persisted('range.aircraft', '');
 export const rangeWeapon = persisted('range.weapon', '');
 export const rangePilot = persisted('range.pilot', '');
 export const rangeDays = persisted('range.days', 30);
+export const rangeAutoRefresh = persisted('range.auto', true);
+
+// Incremented by the SSE stream for every ingested pass. The panel uses it to
+// refresh once after a salvo instead of firing one request per rocket.
+export const rangeRevision = writable(0);
+
+export function noteRangePass() {
+  rangeRevision.update((n) => n + 1);
+}
 
 export const rangeOverview = writable(null);
 export const rangeGroups = writable([]);
