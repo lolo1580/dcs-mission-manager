@@ -100,6 +100,19 @@ type Store interface {
 	UpsertChecklistRunFromSync(ownerID int64, admin bool, ownerName string, r checklist.Run) (checklist.Run, bool, error)
 	SyncChecklistRuns(since int64, ownerID int64, admin bool, limit int) ([]checklist.Run, error)
 
+	// Training range.
+	SaveRangeSession(s model.RangeSession) (model.RangeSession, error)
+	RangeSessionByUID(uid string) (model.RangeSession, error)
+	RangeSessions(limit, offset int) ([]model.RangeSession, error)
+	SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePass, error)
+	RangePasses(filter RangeFilter) ([]model.RangePass, error)
+	RangePassesForSession(sessionID int64, limit int) ([]model.RangePass, error)
+	LatestRangeSession() (model.RangeSession, error)
+	PurgeSimulatedRangeSessions() (PurgeRangeResult, error)
+	UpdateRangePassAI(passID int64, comment, modelName string, tokensIn, tokensOut, latencyMs int, errText string) error
+	SaveRangeAICall(passID int64, modelName string, promptTokens, completionTokens, latencyMs int, ok bool, errText string) error
+	RangeAIUsage(since int64) (AIUsage, error)
+
 	// Querier lets the statistics package run its own read queries. It is on the
 	// interface (rather than exposing the raw *sql.DB) so a non-SQLite
 	// implementation can rebind placeholders to its own dialect.

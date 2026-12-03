@@ -63,7 +63,7 @@ func TestScriptAutoInstallerPreservesUserFilesAndRefreshesStatus(t *testing.T) {
 		t.Fatal("repeat installation not idempotent")
 	}
 	status := s.scriptStatusNow()
-	if len(status.Managed) != 3 {
+	if len(status.Managed) != len(install.DefaultTargets()) {
 		t.Fatal("stale script status")
 	}
 	for _, st := range status.Managed {

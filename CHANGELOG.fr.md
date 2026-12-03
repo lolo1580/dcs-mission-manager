@@ -7,6 +7,73 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère
 au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2.3.0] - 2026-12-03
+
+### Ajouté
+
+- **Camp de tir** (desktop) : les passes MOOSE `RANGE` sont ingérées en UDP
+  (`7781`), validées, stockées en SQLite et affichées dans une nouvelle page
+  **Camp de tir** avec CEP, répartition des notes, biais systématique
+  (court/long, gauche/droite) et débrief instructeur déterministe. Le listener
+  utilise une file bornée et un seul worker : une salve de roquettes ne bloque
+  jamais DCS.
+- **Hook DCS global** `Hooks/dcsmanager-range.lua` et
+  `Config/dcsmanager-range.cfg` : le hook injecte un bootstrap MOOSE dans l'état
+  mission, sans éditer chaque mission. Cibles de bombardement, centre/rayon du
+  camp et fosses de strafing optionnelles se configurent par coordonnées.
+- **Annonces radio SRS** (desktop, opt-in) : un annonceur série appelle
+  `DCS-SR-ExternalAudio.exe` avec une phraséologie militaire, la voix Windows
+  native ou une commande TTS externe, une reformulation LLM courte optionnelle,
+  l'agrégation des salves et un écart minimum. Une carte de statut en lecture
+  seule et un bouton de test sont sur la page Camp de tir.
+- **Commentaire IA par passe** : un appel LiteLLM (compatible OpenAI) produit
+  une phrase d'instructeur, persistée avec la passe et auditée dans
+  `range_ai_calls` (tokens entrée/sortie, latence, échecs). Le listener UDP
+  n'attend jamais le modèle ; un échec retombe sur la phrase déterministe.
+- **Onglet Paramètres Radio SRS & IA** : activer SRS, les commentaires IA,
+  LiteLLM, Kokoro et l'agent Windows depuis Paramètres. La configuration est
+  stockée dans `settings.json` et appliquée à chaud, sans variable
+  d'environnement ni redémarrage.
+- **TTS Kokoro** : `DCSMANAGER_SRS_TTS=http` appelle `/v1/audio/speech`, écrit un
+  WAV et le passe à SRS avec `-i`. Voix par défaut `ff_siwis` en français,
+  `am_adam` sinon.
+- **Agent SRS Windows** : `dcsmanager srs-agent` permet à un backend Linux
+  d'envoyer le texte ou l'audio base64 au PC Windows qui possède SRS.
+- **Script mission autonome** `Missions/dcsmanager-range.lua` avec les
+  signatures MOOSE exactes, capture du piqué via `S_EVENT_SHOT` et drapeau
+  `valid` pour les passes canon.
+- **Outils MCP** pour un agent IA : `range_overview`, `range_cep`,
+  `range_recent_passes`, `range_bias_analysis`, `range_debrief`,
+  `get_recent_range_passes`, `analyze_weapon_accuracy`, `debrief_last_session`
+  et `range_ai_usage`, en stdio (`dcsmanager mcp`) et HTTP (`POST /api/mcp`).
+- CEP exposé en médiane (`cep50M`) et en rayon 90 % (`cep90M`).
+- **Auto-test / bypass DCS** : `POST /api/range/simulate` injecte une passe
+  bombe, roquette ou canon via le vrai listener UDP, attend la ligne en base,
+  puis exécute LiteLLM, Kokoro/TTS natif et SRS. L'onglet Paramètres affiche
+  chaque étape avec sa latence et ses erreurs, et joue le WAV localement avec
+  `bypassSrs=true`. Les sessions simulées `sim-*` sont exclues de l'historique,
+  du CEP et des requêtes MCP, purgées après chaque test (avec leurs lignes
+  d'audit IA) et nettoyées au démarrage. Le tableau sépare la position horaire
+  de la précision canon.
+- **Voix Kokoro anglaises uniquement** : le sélecteur propose des voix US/UK
+  femmes et hommes avec une description du timbre (et un ID personnalisé) ;
+  choisir une voix conserve le message en anglais.
+- **Vue d'ensemble remaniée** : appareils principaux, graphique d'activité,
+  missions récentes, résumé du camp de tir et actions rapides remplissent la
+  page. La durée du dernier vol est explicite (`17 min 52 s`, plus `17:52`).
+- **Robustesse SRS** : les chemins d'exécutable sont nettoyés des guillemets,
+  un modèle LiteLLM vide retombe sur `nemotron-mini:4b`, le timeout LLM passe à
+  25 s pour le chargement à froid d'un 4B, et le corps des erreurs des
+  fournisseurs est remonté dans les logs et le détail Auto-test.
+- `docs/range.md` et `docs/range.fr.md`.
+
+### Modifié
+
+- L'installateur Lua gère aussi le hook du camp de tir et crée la configuration
+  une seule fois, en préservant les éditions ultérieures.
+- Les variables `DCSMANAGER_SRS_*` et `DCSMANAGER_RANGE_*` sont documentées ;
+  les deux fonctions sont désactivées en mode serveur.
+
 ## [2.2.0] - 2026-12-02
 
 ### Ajouté

@@ -3,7 +3,6 @@
   import { t } from './i18n.js';
   import { navigate } from './router.js';
   import { connected, feedStatus, mission } from './units.js';
-  import { fmtTime } from './debriefs.js';
   import { checklists, loadChecklists } from './checklists.js';
   import Card from './ui/Card.svelte';
   import StatCard from './ui/StatCard.svelte';
@@ -17,6 +16,8 @@
   let debriefs = [];
   let modules = { installed: 0, total: 0 };
   let health = null;
+  let trend = [];
+  let range = null;
   let loading = true;
   let error = '';
 
@@ -26,17 +27,27 @@
     return response.json();
   }
 
+  async function optional(path) {
+    try {
+      return await getJSON(path);
+    } catch {
+      return null;
+    }
+  }
+
   async function load() {
     loading = true;
     error = '';
     try {
-      const [ov, ca, mi, de, mo, he] = await Promise.all([
+      const [ov, ca, mi, de, mo, he, tr, ra] = await Promise.all([
         getJSON('/api/stats/overview'),
         getJSON('/api/career'),
         getJSON('/api/history/missions?limit=50'),
         getJSON('/api/debriefs'),
         getJSON('/api/modules'),
         getJSON('/api/health'),
+        optional('/api/stats/trend?limit=14'),
+        optional('/api/range/overview?days=30'),
       ]);
       overview = ov?.enabled === false ? null : ov;
       career = ca;
@@ -44,6 +55,8 @@
       debriefs = (de.debriefs ?? []).slice().sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
       modules = { installed: mo.installed ?? 0, total: mo.total ?? 0 };
       health = he;
+      trend = tr?.missions ?? [];
+      range = ra?.enabled === false ? null : ra?.overview ?? null;
     } catch (err) {
       error = err.message;
     } finally {
@@ -72,6 +85,25 @@
   $: latestTheatre = latestMission?.theatre || latestDebrief?.theatre || '';
   $: latestDate = latestMission?.startedAt || latestDebrief?.createdAt || 0;
   $: recentChecklists = $checklists.slice(0, 3);
+  $: topAircraft = (player?.aircraft ?? []).filter((a) => a.flightHours > 0).slice(0, 5);
+  $: maxAircraftHours = Math.max(1, ...topAircraft.map((a) => a.flightHours));
+  $: recentMissions = missions.slice(0, 5);
+  $: trendMax = Math.max(1, ...trend.map((p) => (p.kills ?? 0) + (p.landings ?? 0)));
+
+  function durationText(seconds) {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return '—';
+    const total = Math.round(seconds);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return `${h} h ${String(m).padStart(2, '0')} min`;
+    return `${m} min ${String(s).padStart(2, '0')} s`;
+  }
+
+  function shortDate(ms) {
+    if (!ms) return '—';
+    return new Date(ms).toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+  }
 
   function dateOf(ms) {
     if (!ms) return '—';
@@ -110,30 +142,32 @@
       <StatCard label={$t('overview.kd')} value={kd} hint={$t('overview.kdHint', { deaths })} tone="amber" icon="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </section>
 
-    <div class="grid">
-      <Card title={$t('overview.lastFlight')}>
-        {#if latest}
-          <div class="last">
-            <div class="last-head">
-              <strong>{latestMission?.name || latestDebrief?.mission || $t('debriefs.label', { id: latestDebrief?.id ?? '' })}</strong>
-              {#if latestTheatre}<Badge tone="blue">{latestTheatre}</Badge>{/if}
-            </div>
-            <p class="meta">{dateOf(latestDate)}</p>
-            {#if latestDebrief}
-              <div class="last-stats">
-                <span><b>{summary(latestDebrief).kills ?? 0}</b>{$t('debriefs.kills')}</span>
-                <span><b>{summary(latestDebrief).landings ?? 0}</b>{$t('debriefs.landings')}</span>
-                <span><b>{fmtTime(latestDebrief.parsed?.missionTime ?? 0)}</b>{$t('debriefs.duration')}</span>
+    <div class="dashboard">
+      <div class="span-2">
+        <Card title={$t('overview.lastFlight')}>
+          {#if latest}
+            <div class="last">
+              <div class="last-head">
+                <strong>{latestMission?.name || latestDebrief?.mission || $t('debriefs.label', { id: latestDebrief?.id ?? '' })}</strong>
+                {#if latestTheatre}<Badge tone="blue">{latestTheatre}</Badge>{/if}
               </div>
-            {:else}
-              <p class="meta">{$t('flights.noDebrief')}</p>
-            {/if}
-            <button class="btn" on:click={() => navigate('flights')}>{$t('overview.viewFlights')}</button>
-          </div>
-        {:else}
-          <EmptyState title={$t('overview.noFlight')} message="" icon="M3 12h18M12 3v18" />
-        {/if}
-      </Card>
+              <p class="meta">{dateOf(latestDate)}</p>
+              {#if latestDebrief}
+                <div class="last-stats">
+                  <span><b>{summary(latestDebrief).kills ?? 0}</b>{$t('debriefs.kills')}</span>
+                  <span><b>{summary(latestDebrief).landings ?? 0}</b>{$t('debriefs.landings')}</span>
+                  <span><b>{durationText(latestDebrief.parsed?.missionTime ?? 0)}</b>{$t('debriefs.duration')}</span>
+                </div>
+              {:else}
+                <p class="meta">{$t('flights.noDebrief')}</p>
+              {/if}
+              <button class="btn" on:click={() => navigate('flights')}>{$t('overview.viewFlights')}</button>
+            </div>
+          {:else}
+            <EmptyState title={$t('overview.noFlight')} message="" icon="M3 12h18M12 3v18" />
+          {/if}
+        </Card>
+      </div>
 
       <Card title={$t('overview.dcsStatus')}>
         <div class="status-list">
@@ -150,6 +184,74 @@
         </div>
       </Card>
 
+      <Card title={$t('overview.topAircraft')} subtitle={$t('overview.topAircraftHint')}>
+        {#if topAircraft.length}
+          <ul class="aircraft-list">
+            {#each topAircraft as aircraft (aircraft.type)}
+              <li>
+                <div class="aircraft-head">
+                  <span>{aircraft.type}</span>
+                  <b>{aircraft.flightHours.toFixed(1)} h</b>
+                </div>
+                <div class="bar"><span style={`width:${Math.max(3, (aircraft.flightHours / maxAircraftHours) * 100)}%`}></span></div>
+                <small>{aircraft.landings} {$t('debriefs.landings')}</small>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="meta">{$t('overview.noAircraft')}</p>
+        {/if}
+      </Card>
+
+      <div class="span-2">
+        <Card title={$t('overview.activity')} subtitle={$t('overview.activityHint')}>
+          {#if trend.length}
+            <div class="activity">
+              {#each trend as point}
+                <div class="activity-col" title={`${point.name} — ${point.kills} ${$t('debriefs.kills')}, ${point.landings} ${$t('debriefs.landings')}`}>
+                  <div class="activity-bar" style={`height:${Math.max(4, ((point.kills + point.landings) / trendMax) * 100)}%`}></div>
+                  <small>{shortDate(point.startedAt)}</small>
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <p class="meta">{$t('overview.noActivity')}</p>
+          {/if}
+        </Card>
+      </div>
+
+      <Card title={$t('overview.recentMissions')}>
+        {#if recentMissions.length}
+          <ul class="mission-list">
+            {#each recentMissions as item (item.id)}
+              <li>
+                <div>
+                  <strong>{item.name}</strong>
+                  <small>{item.theatre || '—'} · {shortDate(item.startedAt)}</small>
+                </div>
+                {#if item.abandoned}<Badge tone="amber">!</Badge>{/if}
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="meta">{$t('overview.noMissions')}</p>
+        {/if}
+      </Card>
+
+      <Card title={$t('overview.rangeSummary')} subtitle={$t('overview.rangeHint')}>
+        {#if range}
+          <div class="range-kpis">
+            <div><b>{range.passes}</b><small>{$t('overview.rangePasses')}</small></div>
+            <div><b>{Math.round(range.cep50M ?? range.cepM ?? 0)} m</b><small>CEP 50</small></div>
+            <div><b>{Math.round(range.gunPct ?? 0)} %</b><small>{$t('overview.rangeGun')}</small></div>
+          </div>
+          <button class="btn ghost" on:click={() => navigate('range')}>{$t('overview.openRange')}</button>
+        {:else}
+          <p class="meta">{$t('overview.noRange')}</p>
+          <button class="btn ghost" on:click={() => navigate('range')}>{$t('overview.openRange')}</button>
+        {/if}
+      </Card>
+
       <Card title={$t('overview.quickChecklist')} subtitle={$t('overview.quickChecklistHint')}>
         <button slot="actions" class="btn ghost" on:click={() => navigate('checklists')}>{$t('overview.openChecklists')}</button>
         {#if recentChecklists.length === 0}
@@ -164,6 +266,15 @@
             {/each}
           </ul>
         {/if}
+      </Card>
+
+      <Card title={$t('overview.quickActions')}>
+        <div class="quick-actions">
+          <button class="btn ghost" on:click={() => navigate('range')}>{$t('overview.openRange')}</button>
+          <button class="btn ghost" on:click={() => navigate('replay')}>{$t('overview.openReplay')}</button>
+          <button class="btn ghost" on:click={() => navigate('stats')}>{$t('overview.openStats')}</button>
+          <button class="btn ghost" on:click={() => navigate('flights')}>{$t('overview.viewFlights')}</button>
+        </div>
       </Card>
 
       <Card title={$t('overview.storage')}>
@@ -201,11 +312,176 @@
     border-radius: var(--radius-lg);
   }
 
-  .grid {
+  .dashboard {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.6rem;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .dashboard > .span-2 {
+    grid-column: span 2;
+    min-width: 0;
+  }
+
+  .dashboard > :global(.card),
+  .dashboard > .span-2 > :global(.card) {
+    height: 100%;
+  }
+
+  .aircraft-list,
+  .mission-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .aircraft-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+  }
+
+  .aircraft-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.76rem;
+  }
+
+  .aircraft-head span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .aircraft-head b {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .aircraft-list .bar {
+    height: 6px;
+    background: var(--bg-elevated);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .aircraft-list .bar span {
+    display: block;
+    height: 100%;
+    background: var(--blue);
+    border-radius: 999px;
+  }
+
+  .aircraft-list small {
+    color: var(--muted);
+    font-size: 0.66rem;
+  }
+
+  .activity {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.35rem;
+    height: 170px;
+    padding-top: 0.4rem;
+  }
+
+  .activity-col {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .activity-bar {
+    width: 100%;
+    max-width: 30px;
+    min-height: 4px;
+    border-radius: 4px 4px 0 0;
+    background: linear-gradient(180deg, var(--blue), var(--blue-soft));
+    transition: height 0.25s ease;
+  }
+
+  .activity-col small {
+    font-size: 0.58rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .mission-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mission-list li:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .mission-list div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+  }
+
+  .mission-list strong {
+    font-size: 0.78rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mission-list small {
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+
+  .range-kpis {
+    display: flex;
+    gap: 1.1rem;
+    margin: 0.1rem 0 0.7rem;
+  }
+
+  .range-kpis div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+  }
+
+  .range-kpis b {
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .range-kpis small {
+    color: var(--muted);
+    font-size: 0.68rem;
+  }
+
+  .quick-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  @media (max-width: 1100px) {
+    .dashboard {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .last {
@@ -319,6 +595,12 @@
   @media (max-width: 700px) {
     .overview {
       padding: 0.7rem;
+    }
+    .dashboard {
+      grid-template-columns: 1fr;
+    }
+    .dashboard > .span-2 {
+      grid-column: span 1;
     }
   }
 </style>

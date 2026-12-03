@@ -363,6 +363,89 @@ CREATE TABLE IF NOT EXISTS school_revisions (
 );
 CREATE INDEX IF NOT EXISTS idx_school_revisions_item ON school_revisions(item_uid, status);
 
+-- Training range: sessions and individual bombing/rocket/gun passes scored by
+-- the MOOSE RANGE script. Stored on the desktop; never uploaded in this phase.
+CREATE TABLE IF NOT EXISTS range_sessions (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	uid           TEXT NOT NULL UNIQUE,
+	mission_id    INTEGER REFERENCES missions(id),
+	name          TEXT NOT NULL DEFAULT '',
+	theatre       TEXT NOT NULL DEFAULT '',
+	aircraft      TEXT NOT NULL DEFAULT '',
+	pilot_name    TEXT NOT NULL DEFAULT '',
+	callsign      TEXT NOT NULL DEFAULT '',
+	started_at    INTEGER NOT NULL,
+	ended_at      INTEGER,
+	notes         TEXT NOT NULL DEFAULT '',
+	owner_id      INTEGER,
+	client_id     TEXT NOT NULL DEFAULT '',
+	deleted_at    INTEGER,
+	sync_revision INTEGER NOT NULL DEFAULT 0,
+	dirty         INTEGER NOT NULL DEFAULT 1,
+	created_at    INTEGER NOT NULL,
+	updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_range_sessions_started ON range_sessions(started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_range_sessions_owner ON range_sessions(owner_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS range_passes (
+	id              INTEGER PRIMARY KEY AUTOINCREMENT,
+	session_id      INTEGER NOT NULL REFERENCES range_sessions(id),
+	seq             INTEGER NOT NULL DEFAULT 0,
+	weapon_kind     TEXT NOT NULL,
+	weapon_name     TEXT NOT NULL DEFAULT '',
+	aircraft        TEXT NOT NULL DEFAULT '',
+	pilot_name      TEXT NOT NULL DEFAULT '',
+	callsign        TEXT NOT NULL DEFAULT '',
+	range_name      TEXT NOT NULL DEFAULT '',
+	target_name     TEXT NOT NULL DEFAULT '',
+	target_lat      REAL,
+	target_lng      REAL,
+	impact_lat      REAL,
+	impact_lng      REAL,
+	distance_m      REAL NOT NULL DEFAULT 0,
+	bearing_deg     REAL NOT NULL DEFAULT 0,
+	heading_deg     REAL NOT NULL DEFAULT 0,
+	dive_angle_deg  REAL NOT NULL DEFAULT 0,
+	alt_release_m   REAL NOT NULL DEFAULT 0,
+	ias_release_ms  REAL NOT NULL DEFAULT 0,
+	quality         TEXT NOT NULL DEFAULT '',
+	rounds_fired    INTEGER NOT NULL DEFAULT 0,
+	rounds_hit      INTEGER NOT NULL DEFAULT 0,
+	hit_pct         REAL NOT NULL DEFAULT 0,
+	valid           INTEGER NOT NULL DEFAULT 1,
+	ai_comment      TEXT NOT NULL DEFAULT '',
+	ai_model        TEXT NOT NULL DEFAULT '',
+	ai_tokens_in    INTEGER NOT NULL DEFAULT 0,
+	ai_tokens_out   INTEGER NOT NULL DEFAULT 0,
+	ai_latency_ms   INTEGER NOT NULL DEFAULT 0,
+	ai_error        TEXT NOT NULL DEFAULT '',
+	mission_time_s  REAL NOT NULL DEFAULT 0,
+	real_ts         INTEGER NOT NULL,
+	created_at      INTEGER NOT NULL,
+	UNIQUE(session_id, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_range_passes_session ON range_passes(session_id, seq);
+CREATE INDEX IF NOT EXISTS idx_range_passes_filters ON range_passes(aircraft, weapon_kind, pilot_name, real_ts);
+CREATE INDEX IF NOT EXISTS idx_range_passes_ts ON range_passes(real_ts DESC);
+
+-- One row per LLM call, so token usage and latency can be audited without
+-- widening the pass table further.
+CREATE TABLE IF NOT EXISTS range_ai_calls (
+	id                INTEGER PRIMARY KEY AUTOINCREMENT,
+	pass_id           INTEGER NOT NULL REFERENCES range_passes(id),
+	model             TEXT NOT NULL DEFAULT '',
+	prompt_tokens     INTEGER NOT NULL DEFAULT 0,
+	completion_tokens INTEGER NOT NULL DEFAULT 0,
+	total_tokens      INTEGER NOT NULL DEFAULT 0,
+	latency_ms        INTEGER NOT NULL DEFAULT 0,
+	ok                INTEGER NOT NULL DEFAULT 1,
+	error             TEXT NOT NULL DEFAULT '',
+	created_at        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_range_ai_calls_pass ON range_ai_calls(pass_id);
+CREATE INDEX IF NOT EXISTS idx_range_ai_calls_created ON range_ai_calls(created_at DESC);
+
 -- Server-wide revision counter for document synchronisation.
 CREATE TABLE IF NOT EXISTS server_meta (
 	key   TEXT PRIMARY KEY,
@@ -637,6 +720,29 @@ func (d *DB) migrations() error {
 	if err := d.repairMissionDurations(); err != nil {
 		return err
 	}
+	// Training-range AI columns were added after the first 2.3 development
+	// build. The table may not exist at all on an older database; ensureColumn
+	// simply reports the missing table, so guard on existence first.
+	if d.tableExists("range_sessions") {
+		if err := d.ensureColumn("range_sessions", "callsign", "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+	}
+	if d.tableExists("range_passes") {
+		for _, column := range []struct{ name, def string }{
+			{"valid", "INTEGER NOT NULL DEFAULT 1"},
+			{"ai_comment", "TEXT NOT NULL DEFAULT ''"},
+			{"ai_model", "TEXT NOT NULL DEFAULT ''"},
+			{"ai_tokens_in", "INTEGER NOT NULL DEFAULT 0"},
+			{"ai_tokens_out", "INTEGER NOT NULL DEFAULT 0"},
+			{"ai_latency_ms", "INTEGER NOT NULL DEFAULT 0"},
+			{"ai_error", "TEXT NOT NULL DEFAULT ''"},
+		} {
+			if err := d.ensureColumn("range_passes", column.name, column.def); err != nil {
+				return err
+			}
+		}
+	}
 	return d.backfillFlightPlanUIDs()
 }
 
@@ -723,6 +829,18 @@ func (d *DB) backfillFlightPlanUIDs() error {
 		}
 	}
 	return nil
+}
+
+// tableExists reports whether a table is present. It keeps additive migrations
+// from touching a table that a very old database never created.
+func (d *DB) tableExists(name string) bool {
+	var n int
+	if err := d.sql.QueryRow(
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name,
+	).Scan(&n); err != nil {
+		return false
+	}
+	return n > 0
 }
 
 // ensureColumn adds a column to a table when it is missing. It is a no-op on

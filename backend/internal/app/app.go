@@ -40,12 +40,15 @@ import (
 	"dcsmanager/internal/ingest"
 	"dcsmanager/internal/install"
 	"dcsmanager/internal/live"
+	"dcsmanager/internal/llm"
 	"dcsmanager/internal/model"
 	"dcsmanager/internal/source"
+	"dcsmanager/internal/srs"
 	"dcsmanager/internal/state"
 	"dcsmanager/internal/stats"
 	"dcsmanager/internal/tcp"
 	"dcsmanager/internal/tracker"
+	"dcsmanager/internal/training"
 	"dcsmanager/internal/udp"
 )
 
@@ -129,6 +132,14 @@ func Run(onReady func(addr string)) error {
 			// Saved Games; recover it before the sync goroutine can upload a
 			// mission without statistics.
 			importLastDebrief(database, cfg)
+			// Auto-test sessions are diagnostic only. Remove leftovers from a
+			// previous crash or from the old behaviour where they were kept.
+			if purged, err := database.PurgeSimulatedRangeSessions(); err != nil {
+				log.Printf("range: purge simulated sessions: %v", err)
+			} else if purged.Sessions > 0 {
+				log.Printf("range: purged %d simulated session(s), %d pass(es), %d AI call(s)",
+					purged.Sessions, purged.Passes, purged.AICalls)
+			}
 			// If the player configured a server, catch up in the background and
 			// retry periodically; each call is a no-op until sync is configured.
 			if concrete, ok := database.(*db.DB); ok {
@@ -364,6 +375,82 @@ func Run(onReady func(addr string)) error {
 	defer cancel()
 
 	go srv.RunBroadcast(ctx, time.Second)
+
+	// ---- Training range: MOOSE RANGE passes and radio announcements --------
+	// The desktop manager receives one JSON envelope per scored pass. The
+	// listener owns a bounded queue and a single worker, so a rocket salvo can
+	// never block DCS or the database. The SRS announcer is a second serial
+	// worker: only one process speaks at a time.
+	radio := srs.NewSwitcher(ctx)
+	radioStatus := radio.Configure(srs.Config{
+		Enabled:          cfg.SRSEnabled,
+		ExePath:          cfg.SRSExe,
+		Freq:             cfg.SRSFreq,
+		Modulation:       cfg.SRSModulation,
+		Coalition:        cfg.SRSCoalition,
+		Port:             cfg.SRSPort,
+		Name:             cfg.SRSName,
+		Volume:           cfg.SRSVolume,
+		Speed:            cfg.SRSSpeed,
+		Lang:             cfg.SRSLang,
+		Gender:           cfg.SRSGender,
+		Voice:            cfg.SRSVoice,
+		TTS:              cfg.SRSTTS,
+		TTSCommand:       cfg.SRSTTSCommand,
+		TTSURL:           cfg.SRSTTSURL,
+		TTSToken:         cfg.SRSTTSToken,
+		TTSModel:         cfg.SRSTTSModel,
+		TTSVoice:         cfg.SRSTTSVoice,
+		TTSFormat:        cfg.SRSTTSFormat,
+		TTSTimeout:       cfg.SRSTTSTimeout,
+		LLMURL:           cfg.SRSLLMURL,
+		LLMToken:         cfg.SRSLLMToken,
+		LLMModel:         cfg.SRSLLMModel,
+		AgentURL:         cfg.SRSAgentURL,
+		AgentToken:       cfg.SRSAgentToken,
+		Coalesce:         cfg.SRSCoalesce,
+		MinGap:           cfg.SRSMinGap,
+		AggregateWindow:  cfg.SRSAggregateWindow,
+		Timeout:          cfg.SRSTimeout,
+		TransmitAtTarget: cfg.SRSTransmitAtTarget,
+		Announce:         cfg.SRSAnnounce,
+	})
+	srv.SetSRS(radio)
+	log.Printf("srs: enabled=%v, %s %s (coalition %d), exe found=%v",
+		cfg.SRSEnabled, cfg.SRSFreq, cfg.SRSModulation, cfg.SRSCoalition, radioStatus.ExeFound)
+	if cfg.Mode != "server" && cfg.RangeUDPEnabled {
+		rangeConn, err := training.Listen(cfg.RangeUDPAddr)
+		if err != nil {
+			log.Printf("range: disabled, listen on %s: %v", cfg.RangeUDPAddr, err)
+		} else {
+			rangeListener := training.NewListener(database)
+			rangeListener.SetAnnouncer(radio)
+			if cfg.RangeAIComment && cfg.SRSLLMURL != "" {
+				commenter := training.NewLLMCommenter(llm.New(llm.Config{
+					BaseURL:   cfg.SRSLLMURL,
+					Token:     cfg.SRSLLMToken,
+					Model:     cfg.SRSLLMModel,
+					Timeout:   cfg.SRSLLMTimeout,
+					MaxTokens: cfg.SRSLLMMaxTokens,
+				}), cfg.SRSLang)
+				rangeListener.SetCommenter(commenter)
+				rangeListener.SetOnAIPass(func(pass model.RangePass) {
+					srv.BroadcastMessage(map[string]any{"type": "range_pass_ai", "pass": pass})
+				})
+				log.Printf("range: AI comments via %s (model %s)", cfg.SRSLLMURL, cfg.SRSLLMModel)
+			}
+			rangeListener.SetOnPass(func(session model.RangeSession, pass model.RangePass) {
+				srv.BroadcastMessage(map[string]any{
+					"type":    "range_pass",
+					"session": session,
+					"pass":    pass,
+				})
+			})
+			srv.SetRange(rangeListener)
+			go rangeListener.Serve(ctx, rangeConn)
+			log.Printf("range: listening on %s", cfg.RangeUDPAddr)
+		}
+	}
 
 	// ---- Tracking: positions and losses ------------------------------------
 	track := tracker.New(database, store, tracker.Options{

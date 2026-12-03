@@ -37,6 +37,9 @@ type Target struct {
 	// NeedsBlock is true when the file is merged into an existing file rather
 	// than copied wholesale (Export.lua).
 	NeedsBlock bool
+	// PreserveIfExists keeps a user-edited configuration file: an existing
+	// destination is reported as skipped instead of being overwritten.
+	PreserveIfExists bool
 }
 
 // DefaultTargets is the set of files the manager installs.
@@ -44,7 +47,9 @@ func DefaultTargets() []Target {
 	return []Target{
 		{Source: "Export.lua", DestRel: filepath.Join("Scripts", "Export.lua"), NeedsBlock: true},
 		{Source: filepath.Join("Hooks", "dcsmanager.lua"), DestRel: filepath.Join("Scripts", "Hooks", "dcsmanager.lua"), NeedsBlock: false},
+		{Source: filepath.Join("Hooks", "dcsmanager-range.lua"), DestRel: filepath.Join("Scripts", "Hooks", "dcsmanager-range.lua"), NeedsBlock: false},
 		{Source: filepath.Join("Config", "dcsmanager.cfg"), DestRel: filepath.Join("Config", "dcsmanager.cfg"), NeedsBlock: false},
+		{Source: filepath.Join("Config", "dcsmanager-range.cfg"), DestRel: filepath.Join("Config", "dcsmanager-range.cfg"), PreserveIfExists: true},
 	}
 }
 
@@ -142,6 +147,17 @@ func (in *Installer) Install(targets []Target) ([]Result, error) {
 
 func (in *Installer) installOne(t Target) (Result, error) {
 	dest := filepath.Join(in.SavedGames, t.DestRel)
+
+	if t.PreserveIfExists {
+		if existing, err := os.ReadFile(dest); err == nil {
+			// An untouched default is reported as unchanged; a user-edited file
+			// is kept as-is and reported as skipped.
+			if source, rerr := in.readSource(t.Source); rerr == nil && string(existing) == string(source) {
+				return Result{DestRel: t.DestRel, Action: "unchanged"}, nil
+			}
+			return Result{DestRel: t.DestRel, Action: "skipped", Note: "existing configuration kept"}, nil
+		}
+	}
 
 	content, err := in.readSource(t.Source)
 	if err != nil {
@@ -502,6 +518,13 @@ func (in *Installer) Status(targets []Target) []Result {
 		case destErr != nil:
 			res.Action = "unknown"
 			res.Note = destErr.Error()
+		case t.PreserveIfExists:
+			// A user-edited configuration is intentionally kept, so it is still
+			// "installed"; only the default copy is byte-identical.
+			res.Action = "installed"
+			if string(destContent) != string(srcContent) {
+				res.Note = "existing configuration kept"
+			}
 		case t.NeedsBlock:
 			installedBlock := extractBlock(string(destContent))
 			if installedBlock == "" {

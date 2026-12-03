@@ -7,6 +7,71 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [semantic versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-03
+
+### Added
+
+- **Training range** (desktop): MOOSE `RANGE` passes are ingested over UDP
+  (`7781`), validated, stored in SQLite and shown in a new **Range** page with
+  CEP, grade distribution, systematic bias (long/short, left/right) and
+  deterministic instructor debrief. The listener uses a bounded queue and a
+  single worker, so a rocket salvo never blocks DCS.
+- **Global DCS hook** `Hooks/dcsmanager-range.lua` plus
+  `Config/dcsmanager-range.cfg`: the hook injects a MOOSE bootstrap into the
+  mission state, so it works without editing each mission. Bombing targets,
+  range centre/radius and optional strafe pits are configured by coordinates.
+- **SRS radio announcements** (desktop, opt-in): a serial announcer calls
+  `DCS-SR-ExternalAudio.exe` with military phraseology, native Windows TTS or an
+  external TTS command, optional short LLM rephrase, salvo aggregation and a
+  minimum gap. A read-only status card and a test button live on the Range page.
+- **AI comment per pass**: an optional LiteLLM (OpenAI-compatible) call produces
+  one instructor sentence, persisted with the pass and audited in
+  `range_ai_calls` (prompt/completion tokens, latency, failures). The UDP
+  listener never waits for the model; a failure falls back to the deterministic
+  phrase.
+- **SRS radio & AI settings tab**: enable SRS, AI comments, LiteLLM, Kokoro and
+  the Windows agent from Settings. The configuration is stored in
+  `settings.json` and applied live, without environment variables or restart.
+- **Kokoro TTS**: `DCSMANAGER_SRS_TTS=http` calls `/v1/audio/speech`, writes a
+  WAV and passes it to SRS with `-i`. The default voice is `ff_siwis` for French
+  and `am_adam` otherwise.
+- **Windows SRS agent**: `dcsmanager srs-agent` lets a Linux backend send text or
+  base64 audio to the Windows PC that owns SRS.
+- **Standalone mission script** `Missions/dcsmanager-range.lua` with the exact
+  MOOSE handler signatures, dive-angle capture from `S_EVENT_SHOT`, and the
+  `valid` flag for strafing passes.
+- **MCP tools** for an AI agent: `range_overview`, `range_cep`,
+  `range_recent_passes`, `range_bias_analysis`, `range_debrief`,
+  `get_recent_range_passes`, `analyze_weapon_accuracy`, `debrief_last_session`
+  and `range_ai_usage`, over stdio (`dcsmanager mcp`) and HTTP (`POST /api/mcp`).
+- CEP exposed as both the median (`cep50M`) and the 90% radius (`cep90M`).
+- **Auto-test / DCS bypass**: `POST /api/range/simulate` injects a bomb, rocket
+  or gun pass through the real UDP listener, waits for the database row, then
+  runs LiteLLM, Kokoro/native TTS and SRS. The Settings tab shows each stage
+  with latency and errors, and plays the generated WAV locally with
+  `bypassSrs=true`. Simulated `sim-*` sessions are excluded from the normal
+  history, CEP and MCP queries, purged after each test (with their AI audit
+  rows) and cleaned at startup. The pass table now separates clock position
+  from gun precision.
+- **English-only Kokoro voices**: the Settings selector lists US/UK female and
+  male voices with tone descriptions (plus a custom ID); selecting one keeps
+  the spoken message in English.
+- **Overview dashboard**: top aircraft, recent activity chart, recent missions,
+  training-range summary and quick actions fill the page. The last-flight
+  duration is now explicit (`17 min 52 s`, not `17:52`).
+- **SRS robustness**: executable paths are trimmed of surrounding quotes,
+  empty LiteLLM model falls back to `nemotron-mini:4b`, the LLM timeout is 25 s
+  for cold 4B loads, and provider error bodies are surfaced in logs and in the
+  Auto-test stage details.
+- `docs/range.md` and `docs/range.fr.md`.
+
+### Changed
+
+- The Lua installer now also manages the range hook and creates the range
+  configuration once, preserving later edits.
+- `DCSMANAGER_SRS_*` and `DCSMANAGER_RANGE_*` variables are documented; both
+  features are disabled in server mode.
+
 ## [2.2.0] - 2026-12-02
 
 ### Added
