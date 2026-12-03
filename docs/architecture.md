@@ -91,6 +91,9 @@ dcsmanager version
 | `internal/backup` | Profile/mapping archives, restore filters, schedule and retention |
 | `internal/idgen` | Short random identifiers for stored documents |
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
+| `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
+| `internal/srs` | Serial SRS announcer (queue, phraseology, TTS, optional LLM rephrase) |
+| `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |
 | `internal/syncer` | Optional desktop → server mission, checklist, preference and run sync |
 
 Checklist favourites/order live in `checklist_prefs` and follow the same
@@ -100,6 +103,13 @@ schedule is stored in `settings.json` so the scheduler can read it before the
 database is opened. `track_positions` remains the source for Replay and is
 pruned after `DCSMANAGER_TRACK_RETENTION`.
 
+Training-range data lives in `range_sessions` and `range_passes` (desktop only).
+The UDP listener `internal/training` copies each datagram into a bounded queue
+and a single worker validates and persists it, so a salvo never blocks DCS. The
+same data feeds the REST API, the MCP tools and the optional SRS announcer
+(`internal/srs`), which serialises every call to `DCS-SR-ExternalAudio.exe`.
+See `docs/range.md` for configuration and the Lua hook.
+
 ## Frontend
 
 Svelte + Vite. The build is written to `backend/internal/api/dist/` (not
@@ -108,9 +118,10 @@ executable** contains the backend and the interface. If the frontend has not bee
 built, a fallback page is served automatically.
 
 The UI is organised in addressable pages: **Overview**, **Flights** (missions
-and debriefs), **Replay** (desktop only), **Career**, **Statistics**,
-**Checklists**, **Mods & skins**, **Airfields** (reference data, frequencies and
-charts) and **Settings**, which groups the installed modules, the DCS-side
+and debriefs), **Replay** (desktop only), **Career**, **Statistics**, **Range**
+(desktop only: MOOSE RANGE passes, CEP, bias and SRS status), **Checklists**,
+**Mods & skins**, **Airfields** (reference data, frequencies and charts) and
+**Settings**, which groups the installed modules, the DCS-side
 install (scripts and mods), the profile backup and the debug log as sub-tabs. A
 small history router uses `history.pushState`; the Go handler already falls back
 to `index.html`, so a reload on `/checklists` works. A `Ctrl`/`Cmd`+`K` command

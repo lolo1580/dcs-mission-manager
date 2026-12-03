@@ -91,6 +91,38 @@ type Config struct {
 	PublicURL string
 	// PasswordResetTTL is how long a reset link remains valid.
 	PasswordResetTTL time.Duration
+
+	// RangeUDPAddr is the UDP address that receives MOOSE RANGE passes from the
+	// DCS hook. It is desktop-only: the server profile never ingests telemetry.
+	RangeUDPAddr string
+	// RangeUDPEnabled toggles the training-range listener.
+	RangeUDPEnabled bool
+
+	// SRS radio announcements. The executable is the DCS-SR-ExternalAudio.exe
+	// shipped with DCS-SimpleRadio-Standalone; announcements are desktop-only.
+	SRSEnabled          bool
+	SRSExe              string
+	SRSFreq             string
+	SRSModulation       string
+	SRSCoalition        int
+	SRSPort             int
+	SRSName             string
+	SRSVolume           float64
+	SRSSpeed            float64
+	SRSLang             string
+	SRSGender           string
+	SRSVoice            string
+	SRSTTS              string
+	SRSTTSCommand       string
+	SRSLLMURL           string
+	SRSLLMToken         string
+	SRSLLMModel         string
+	SRSCoalesce         string
+	SRSMinGap           time.Duration
+	SRSAggregateWindow  time.Duration
+	SRSTimeout          time.Duration
+	SRSTransmitAtTarget bool
+	SRSAnnounce         string
 }
 
 // EmailRecovery reports whether password-reset emails can be sent.
@@ -148,6 +180,31 @@ func envDuration(key string, def time.Duration) time.Duration {
 	return def
 }
 
+// envFloat reads a decimal setting, falling back to def when it is absent or
+// malformed (a typo must not make the process fail to start).
+func envFloat(key string, def float64) float64 {
+	if v := os.Getenv(key); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
+		}
+	}
+	return def
+}
+
+// coalitionValue maps the friendly coalition names to SRS's 0/1/2 encoding.
+func coalitionValue(v string) int {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "0", "spectator", "spectators":
+		return 0
+	case "1", "red":
+		return 1
+	case "2", "blue":
+		return 2
+	default:
+		return 2
+	}
+}
+
 func envBool(key string, def bool) bool {
 	if v := os.Getenv(key); v != "" {
 		switch strings.ToLower(v) {
@@ -192,6 +249,39 @@ func Load() Config {
 		SMTPFrom:         env("DCSMANAGER_SMTP_FROM", "no-reply@localhost"),
 		PublicURL:        env("DCSMANAGER_PUBLIC_URL", "http://localhost:8080"),
 		PasswordResetTTL: envDuration("DCSMANAGER_PASSWORD_RESET_TTL", 30*time.Minute),
+
+		RangeUDPAddr:    env("DCSMANAGER_RANGE_UDP_ADDR", "127.0.0.1:7781"),
+		RangeUDPEnabled: envBool("DCSMANAGER_RANGE_UDP_ENABLED", true),
+
+		SRSEnabled:          envBool("DCSMANAGER_SRS_ENABLED", false),
+		SRSExe:              env("DCSMANAGER_SRS_EXE", ""),
+		SRSFreq:             env("DCSMANAGER_SRS_FREQ", "251.0"),
+		SRSModulation:       strings.ToUpper(env("DCSMANAGER_SRS_MODULATION", "AM")),
+		SRSCoalition:        coalitionValue(env("DCSMANAGER_SRS_COALITION", "blue")),
+		SRSPort:             envInt("DCSMANAGER_SRS_PORT", 5002),
+		SRSName:             env("DCSMANAGER_SRS_NAME", "DCS Manager Range"),
+		SRSVolume:           envFloat("DCSMANAGER_SRS_VOLUME", 1.0),
+		SRSSpeed:            envFloat("DCSMANAGER_SRS_SPEED", 1.0),
+		SRSLang:             env("DCSMANAGER_SRS_LANG", "fr-FR"),
+		SRSGender:           env("DCSMANAGER_SRS_GENDER", ""),
+		SRSVoice:            env("DCSMANAGER_SRS_VOICE", ""),
+		SRSTTS:              strings.ToLower(env("DCSMANAGER_SRS_TTS", "native")),
+		SRSTTSCommand:       env("DCSMANAGER_SRS_TTS_CMD", ""),
+		SRSLLMURL:           env("DCSMANAGER_SRS_LLM_URL", ""),
+		SRSLLMToken:         env("DCSMANAGER_SRS_LLM_TOKEN", ""),
+		SRSLLMModel:         env("DCSMANAGER_SRS_LLM_MODEL", ""),
+		SRSCoalesce:         strings.ToLower(env("DCSMANAGER_SRS_COALESCE", "aggregate")),
+		SRSMinGap:           envDuration("DCSMANAGER_SRS_MIN_GAP", 4*time.Second),
+		SRSAggregateWindow:  envDuration("DCSMANAGER_SRS_AGGREGATE_WINDOW", 2*time.Second),
+		SRSTimeout:          envDuration("DCSMANAGER_SRS_TIMEOUT", 30*time.Second),
+		SRSTransmitAtTarget: envBool("DCSMANAGER_SRS_TRANSMIT_AT_TARGET", true),
+		SRSAnnounce:         strings.ToLower(env("DCSMANAGER_SRS_ANNOUNCE", "all")),
+	}
+	if cfg.Mode == "server" {
+		// The server container never receives DCS telemetry and has no sound
+		// card: range ingestion and radio announcements are desktop-only.
+		cfg.RangeUDPEnabled = false
+		cfg.SRSEnabled = false
 	}
 	if executable, err := os.Executable(); err == nil {
 		if root, err := UserDataRoot(); err == nil {

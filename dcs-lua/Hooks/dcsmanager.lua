@@ -640,6 +640,10 @@ do
       pcall(readCommands)
       nextCommandAt = t + commandInterval
     end
+    -- Optional training-range bridge. Hooks have no timer API, so the range
+    -- hook exposes a polling function and this frame callback drives it. The
+    -- function throttles itself; a missing hook is a no-op.
+    if DCSM_RANGE_POLL then pcall(DCSM_RANGE_POLL) end
   end
 
   Sim.setUserCallbacks(dcsmanager)

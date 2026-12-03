@@ -1,0 +1,258 @@
+package db
+
+import (
+	"time"
+
+	"dcsmanager/internal/model"
+)
+
+// RangeFilter selects passes for the API and the statistics service.
+type RangeFilter struct {
+	SessionID  int64
+	SessionUID string
+	Aircraft   string
+	WeaponKind string
+	Pilot      string
+	From       int64
+	Before     int64
+	Limit      int
+}
+
+// SaveRangeSession upserts one session by uid. Repeated passes keep the
+// earliest start and the latest end.
+func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) {
+	now := time.Now().UnixMilli()
+	if s.StartedAt <= 0 {
+		s.StartedAt = now
+	}
+	if s.CreatedAt <= 0 {
+		s.CreatedAt = now
+	}
+	s.UpdatedAt = now
+
+	_, err := d.sql.Exec(
+		`INSERT INTO range_sessions(uid, mission_id, name, theatre, aircraft, pilot_name,
+		   started_at, ended_at, notes, owner_id, client_id, created_at, updated_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(uid) DO UPDATE SET
+		   mission_id = COALESCE(excluded.mission_id, range_sessions.mission_id),
+		   name = CASE WHEN excluded.name = '' THEN range_sessions.name ELSE excluded.name END,
+		   theatre = CASE WHEN excluded.theatre = '' THEN range_sessions.theatre ELSE excluded.theatre END,
+		   aircraft = CASE WHEN excluded.aircraft = '' THEN range_sessions.aircraft ELSE excluded.aircraft END,
+		   pilot_name = CASE WHEN excluded.pilot_name = '' THEN range_sessions.pilot_name ELSE excluded.pilot_name END,
+		   started_at = CASE WHEN range_sessions.started_at = 0 OR excluded.started_at < range_sessions.started_at
+		                     THEN excluded.started_at ELSE range_sessions.started_at END,
+		   ended_at = CASE WHEN COALESCE(excluded.ended_at,0) > 0
+		                   THEN MAX(COALESCE(range_sessions.ended_at,0), excluded.ended_at)
+		                   ELSE range_sessions.ended_at END,
+		   notes = CASE WHEN excluded.notes = '' THEN range_sessions.notes ELSE excluded.notes END,
+		   owner_id = CASE WHEN range_sessions.owner_id IS NULL OR range_sessions.owner_id = 0
+		                   THEN excluded.owner_id ELSE range_sessions.owner_id END,
+		   client_id = CASE WHEN excluded.client_id = '' THEN range_sessions.client_id ELSE excluded.client_id END,
+		   updated_at = excluded.updated_at`,
+		s.UID, nullInt(s.MissionID), s.Name, s.Theatre, s.Aircraft,
+		s.PilotName, s.StartedAt, nullInt(s.EndedAt), s.Notes,
+		nullID(s.OwnerID), s.ClientID, s.CreatedAt, s.UpdatedAt,
+	)
+	if err != nil {
+		return s, err
+	}
+	return d.RangeSessionByUID(s.UID)
+}
+
+// RangeSessionByUID returns one session, or sql.ErrNoRows.
+func (d *DB) RangeSessionByUID(uid string) (model.RangeSession, error) {
+	return scanRangeSession(d.sql.QueryRow(
+		`SELECT id, uid, COALESCE(mission_id,0), COALESCE(name,''), COALESCE(theatre,''),
+		        COALESCE(aircraft,''), COALESCE(pilot_name,''), started_at, COALESCE(ended_at,0),
+		        COALESCE(notes,''), COALESCE(owner_id,0), COALESCE(client_id,''),
+		        created_at, updated_at
+		 FROM range_sessions WHERE uid = ? AND deleted_at IS NULL`, uid))
+}
+
+// RangeSessions lists recent sessions with their pass count.
+func (d *DB) RangeSessions(limit, offset int) ([]model.RangeSession, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	rows, err := d.sql.Query(
+		`SELECT s.id, s.uid, COALESCE(s.mission_id,0), COALESCE(s.name,''), COALESCE(s.theatre,''),
+		        COALESCE(s.aircraft,''), COALESCE(s.pilot_name,''), s.started_at, COALESCE(s.ended_at,0),
+		        COALESCE(s.notes,''), COALESCE(s.owner_id,0), COALESCE(s.client_id,''),
+		        s.created_at, s.updated_at, COUNT(p.id)
+		 FROM range_sessions s
+		 LEFT JOIN range_passes p ON p.session_id = s.id
+		 WHERE s.deleted_at IS NULL
+		 GROUP BY s.id
+		 ORDER BY s.started_at DESC, s.id DESC LIMIT ? OFFSET ?`, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.RangeSession
+	for rows.Next() {
+		var s model.RangeSession
+		if err := rows.Scan(&s.ID, &s.UID, &s.MissionID, &s.Name, &s.Theatre, &s.Aircraft,
+			&s.PilotName, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
+			&s.CreatedAt, &s.UpdatedAt, &s.PassCount); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// SaveRangePass inserts one pass. A zero seq is assigned the next free number;
+// an existing (session, seq) is returned unchanged, making retries safe.
+func (d *DB) SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePass, error) {
+	now := time.Now().UnixMilli()
+	if pass.RealTS <= 0 {
+		pass.RealTS = now
+	}
+	if pass.CreatedAt <= 0 {
+		pass.CreatedAt = now
+	}
+	if pass.Seq <= 0 {
+		if err := d.sql.QueryRow(
+			`SELECT COALESCE(MAX(seq),0) + 1 FROM range_passes WHERE session_id = ?`,
+			sessionID,
+		).Scan(&pass.Seq); err != nil {
+			return pass, err
+		}
+	}
+	_, err := d.sql.Exec(
+		`INSERT INTO range_passes(session_id, seq, weapon_kind, weapon_name, aircraft, pilot_name,
+		   callsign, range_name, target_name, target_lat, target_lng, impact_lat, impact_lng,
+		   distance_m, bearing_deg, heading_deg, dive_angle_deg, alt_release_m, ias_release_ms,
+		   quality, rounds_fired, rounds_hit, hit_pct, mission_time_s, real_ts, created_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(session_id, seq) DO NOTHING`,
+		sessionID, pass.Seq, pass.WeaponKind, pass.WeaponName, pass.Aircraft,
+		pass.PilotName, pass.Callsign, pass.RangeName, pass.TargetName,
+		pass.TargetLat, pass.TargetLng, pass.ImpactLat, pass.ImpactLng,
+		pass.DistanceM, pass.BearingDeg, pass.HeadingDeg, pass.DiveAngleDeg,
+		pass.AltReleaseM, pass.IASReleaseMs, pass.Quality,
+		pass.RoundsFired, pass.RoundsHit, pass.HitPct, pass.MissionTimeS, pass.RealTS, pass.CreatedAt,
+	)
+	if err != nil {
+		return pass, err
+	}
+	return d.rangePassBySeq(sessionID, pass.Seq)
+}
+
+// RangePasses lists passes matching the filter, newest first.
+func (d *DB) RangePasses(filter RangeFilter) ([]model.RangePass, error) {
+	limit := filter.Limit
+	if limit <= 0 || limit > 5000 {
+		limit = 2000
+	}
+	query := `SELECT p.id, p.session_id, p.seq, p.weapon_kind, COALESCE(p.weapon_name,''),
+	                 COALESCE(p.aircraft,''), COALESCE(p.pilot_name,''), COALESCE(p.callsign,''),
+	                 COALESCE(p.range_name,''), COALESCE(p.target_name,''),
+	                 p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
+	                 p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
+	                 p.alt_release_m, p.ias_release_ms, COALESCE(p.quality,''),
+	                 p.rounds_fired, p.rounds_hit, p.hit_pct, p.mission_time_s, p.real_ts, p.created_at
+	          FROM range_passes p JOIN range_sessions s ON s.id = p.session_id
+	          WHERE s.deleted_at IS NULL`
+	args := []any{}
+	if filter.SessionID > 0 {
+		query += ` AND p.session_id = ?`
+		args = append(args, filter.SessionID)
+	}
+	if filter.SessionUID != "" {
+		query += ` AND s.uid = ?`
+		args = append(args, filter.SessionUID)
+	}
+	if filter.Aircraft != "" {
+		query += ` AND p.aircraft = ?`
+		args = append(args, filter.Aircraft)
+	}
+	if filter.WeaponKind != "" {
+		query += ` AND p.weapon_kind = ?`
+		args = append(args, filter.WeaponKind)
+	}
+	if filter.Pilot != "" {
+		query += ` AND p.pilot_name = ?`
+		args = append(args, filter.Pilot)
+	}
+	if filter.From > 0 {
+		query += ` AND p.real_ts >= ?`
+		args = append(args, filter.From)
+	}
+	if filter.Before > 0 {
+		query += ` AND p.real_ts < ?`
+		args = append(args, filter.Before)
+	}
+	query += ` ORDER BY p.real_ts DESC, p.id DESC LIMIT ?`
+	args = append(args, limit)
+	return d.queryRangePasses(query, args...)
+}
+
+// RangePassesForSession is the session detail query, oldest first.
+func (d *DB) RangePassesForSession(sessionID int64, limit int) ([]model.RangePass, error) {
+	if limit <= 0 || limit > 2000 {
+		limit = 1000
+	}
+	return d.queryRangePasses(
+		`SELECT p.id, p.session_id, p.seq, p.weapon_kind, COALESCE(p.weapon_name,''),
+		        COALESCE(p.aircraft,''), COALESCE(p.pilot_name,''), COALESCE(p.callsign,''),
+		        COALESCE(p.range_name,''), COALESCE(p.target_name,''),
+		        p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
+		        p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
+		        p.alt_release_m, p.ias_release_ms, COALESCE(p.quality,''),
+		        p.rounds_fired, p.rounds_hit, p.hit_pct, p.mission_time_s, p.real_ts, p.created_at
+		 FROM range_passes p WHERE p.session_id = ?
+		 ORDER BY p.seq ASC, p.id ASC LIMIT ?`, sessionID, limit)
+}
+
+func (d *DB) rangePassBySeq(sessionID int64, seq int) (model.RangePass, error) {
+	return scanRangePass(d.sql.QueryRow(
+		`SELECT p.id, p.session_id, p.seq, p.weapon_kind, COALESCE(p.weapon_name,''),
+		        COALESCE(p.aircraft,''), COALESCE(p.pilot_name,''), COALESCE(p.callsign,''),
+		        COALESCE(p.range_name,''), COALESCE(p.target_name,''),
+		        p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
+		        p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
+		        p.alt_release_m, p.ias_release_ms, COALESCE(p.quality,''),
+		        p.rounds_fired, p.rounds_hit, p.hit_pct, p.mission_time_s, p.real_ts, p.created_at
+		 FROM range_passes p WHERE p.session_id = ? AND p.seq = ?`, sessionID, seq))
+}
+
+func (d *DB) queryRangePasses(query string, args ...any) ([]model.RangePass, error) {
+	rows, err := d.sql.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.RangePass
+	for rows.Next() {
+		p, err := scanRangePass(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func scanRangeSession(row interface{ Scan(...any) error }) (model.RangeSession, error) {
+	var s model.RangeSession
+	err := row.Scan(&s.ID, &s.UID, &s.MissionID, &s.Name, &s.Theatre, &s.Aircraft,
+		&s.PilotName, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
+		&s.CreatedAt, &s.UpdatedAt)
+	return s, err
+}
+
+func scanRangePass(row interface{ Scan(...any) error }) (model.RangePass, error) {
+	var p model.RangePass
+	err := row.Scan(&p.ID, &p.SessionID, &p.Seq, &p.WeaponKind, &p.WeaponName,
+		&p.Aircraft, &p.PilotName, &p.Callsign, &p.RangeName, &p.TargetName,
+		&p.TargetLat, &p.TargetLng, &p.ImpactLat, &p.ImpactLng,
+		&p.DistanceM, &p.BearingDeg, &p.HeadingDeg, &p.DiveAngleDeg,
+		&p.AltReleaseM, &p.IASReleaseMs, &p.Quality,
+		&p.RoundsFired, &p.RoundsHit, &p.HitPct, &p.MissionTimeS, &p.RealTS, &p.CreatedAt)
+	return p, err
+}

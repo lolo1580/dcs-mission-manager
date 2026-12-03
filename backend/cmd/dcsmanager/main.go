@@ -20,9 +20,11 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +35,7 @@ import (
 	"dcsmanager/internal/db"
 	"dcsmanager/internal/desktop"
 	"dcsmanager/internal/install"
+	"dcsmanager/internal/mcp"
 )
 
 // Version is set at build time with -ldflags "-X main.Version=...".
@@ -99,6 +102,8 @@ func main() {
 			os.Exit(runBackupCommand(os.Args[2:]))
 		case "restore":
 			os.Exit(runRestoreCommand(os.Args[2:]))
+		case "mcp":
+			os.Exit(runMCPCommand())
 		case "version", "--version", "-v":
 			fmt.Printf("dcsmanager %s\n", Version)
 			return
@@ -130,6 +135,7 @@ Usage:
   dcsmanager purge           Delete recorded sessions (destructive; see options)
   dcsmanager backup          Save a DCS player profile to a portable archive
   dcsmanager restore         Restore a profile archive into Saved Games
+  dcsmanager mcp             Run the MCP server on stdio (for OpenCode, Claude, Cursor)
   dcsmanager version         Print the version
 
 Options for install-lua / uninstall-lua / status:
@@ -156,6 +162,33 @@ Options for purge (exactly one is required):
 
 Server configuration: DCSMANAGER_* environment variables (see README).
 `)
+}
+
+// runMCPCommand serves the Model Context Protocol on stdio. The manager must
+// already be running: the tools query its local REST API.
+func runMCPCommand() int {
+	cfg := config.Load()
+	base := strings.TrimSpace(os.Getenv("DCSMANAGER_MCP_API_URL"))
+	if base == "" {
+		host, port, err := net.SplitHostPort(cfg.HTTPAddr)
+		if err != nil {
+			host, port = "127.0.0.1", "8080"
+		}
+		if host == "" || host == "0.0.0.0" || host == "::" {
+			host = "127.0.0.1"
+		}
+		base = "http://" + net.JoinHostPort(host, port)
+	}
+	srv := mcp.NewServer(mcp.Options{
+		BaseURL: base,
+		Token:   cfg.APIToken,
+		Version: Version,
+	})
+	if err := srv.ServeStdio(context.Background(), os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "dcsmanager mcp: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 // runLuaCommand implements install-lua / uninstall-lua / status.

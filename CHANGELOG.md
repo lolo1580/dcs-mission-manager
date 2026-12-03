@@ -7,6 +7,35 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [semantic versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-03
+
+### Added
+
+- **Training range** (desktop): MOOSE `RANGE` passes are ingested over UDP
+  (`7781`), validated, stored in SQLite and shown in a new **Range** page with
+  CEP, grade distribution, systematic bias (long/short, left/right) and
+  deterministic instructor debrief. The listener uses a bounded queue and a
+  single worker, so a rocket salvo never blocks DCS.
+- **Global DCS hook** `Hooks/dcsmanager-range.lua` plus
+  `Config/dcsmanager-range.cfg`: the hook injects a MOOSE bootstrap into the
+  mission state, so it works without editing each mission. Bombing targets,
+  range centre/radius and optional strafe pits are configured by coordinates.
+- **SRS radio announcements** (desktop, opt-in): a serial announcer calls
+  `DCS-SR-ExternalAudio.exe` with military phraseology, native Windows TTS or an
+  external TTS command, optional short LLM rephrase, salvo aggregation and a
+  minimum gap. A read-only status card and a test button live on the Range page.
+- **MCP tools** for an AI agent: `range_overview`, `range_cep`,
+  `range_recent_passes`, `range_bias_analysis` and `range_debrief`, over stdio
+  (`dcsmanager mcp`) and HTTP (`POST /api/mcp`).
+- `docs/range.md` and `docs/range.fr.md`.
+
+### Changed
+
+- The Lua installer now also manages the range hook and creates the range
+  configuration once, preserving later edits.
+- `DCSMANAGER_SRS_*` and `DCSMANAGER_RANGE_*` variables are documented; both
+  features are disabled in server mode.
+
 ## [2.2.0] - 2026-12-02
 
 ### Added

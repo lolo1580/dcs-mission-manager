@@ -24,9 +24,11 @@ import (
 	"dcsmanager/internal/dcsdata"
 	"dcsmanager/internal/debuglog"
 	"dcsmanager/internal/live"
+	"dcsmanager/internal/srs"
 	"dcsmanager/internal/state"
 	"dcsmanager/internal/stats"
 	"dcsmanager/internal/theatre"
+	"dcsmanager/internal/training"
 	"dcsmanager/internal/updatecheck"
 )
 
@@ -100,6 +102,8 @@ type Server struct {
 	mods            []dcsdata.InstalledMod
 	scripts         dcsdata.ScriptStatus
 	content         *content.Service
+	rangeIngest     *training.Listener
+	srs             *srs.Announcer
 	scriptInstallMu sync.Mutex
 	dcsRunning      func() (bool, error)
 	commander       Commander
@@ -419,6 +423,18 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/maintenance/purge", s.handlePurge)
 	mux.HandleFunc("/api/modules", s.handleModules)
 	mux.HandleFunc("/api/career", s.handleCareer)
+	mux.HandleFunc("/api/range/overview", s.handleRangeOverview)
+	mux.HandleFunc("/api/range/cep", s.handleRangeCEP)
+	mux.HandleFunc("/api/range/sessions", s.handleRangeSessions)
+	mux.HandleFunc("/api/range/sessions/", s.handleRangeSession)
+	mux.HandleFunc("/api/range/passes", s.handleRangePasses)
+	mux.HandleFunc("/api/range/bias", s.handleRangeBias)
+	mux.HandleFunc("/api/range/debrief", s.handleRangeDebrief)
+	mux.HandleFunc("/api/range/status", s.handleRangeStatus)
+	mux.HandleFunc("/api/range/ingest", s.handleRangeIngest)
+	mux.HandleFunc("/api/srs/status", s.handleSRSStatus)
+	mux.HandleFunc("/api/srs/test", s.handleSRSTest)
+	mux.HandleFunc("/api/mcp", s.handleMCP)
 	mux.HandleFunc("/api/backup", s.handleBackup)
 	mux.HandleFunc("/api/backup/categories", s.handleBackupCategories)
 	mux.HandleFunc("/api/backup/settings", s.handleBackupSettings)

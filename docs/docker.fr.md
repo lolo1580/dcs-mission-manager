@@ -46,7 +46,7 @@ Pour un NAS, construis les deux architectures avec Buildx :
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  --build-arg VERSION=2.2.0 -t ghcr.io/lolo1580/dcs-mission-manager:2.2.0 --push .
+  --build-arg VERSION=2.3.0 -t ghcr.io/lolo1580/dcs-mission-manager:2.3.0 --push .
 ```
 
 L’image tourne avec l’UID 10001 et le volume nommé est créé avec le bon

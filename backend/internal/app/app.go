@@ -42,10 +42,12 @@ import (
 	"dcsmanager/internal/live"
 	"dcsmanager/internal/model"
 	"dcsmanager/internal/source"
+	"dcsmanager/internal/srs"
 	"dcsmanager/internal/state"
 	"dcsmanager/internal/stats"
 	"dcsmanager/internal/tcp"
 	"dcsmanager/internal/tracker"
+	"dcsmanager/internal/training"
 	"dcsmanager/internal/udp"
 )
 
@@ -364,6 +366,66 @@ func Run(onReady func(addr string)) error {
 	defer cancel()
 
 	go srv.RunBroadcast(ctx, time.Second)
+
+	// ---- Training range: MOOSE RANGE passes and radio announcements --------
+	// The desktop manager receives one JSON envelope per scored pass. The
+	// listener owns a bounded queue and a single worker, so a rocket salvo can
+	// never block DCS or the database. The SRS announcer is a second serial
+	// worker: only one process speaks at a time.
+	var radio *srs.Announcer
+	if cfg.SRSEnabled {
+		radio = srs.New(srs.Config{
+			Enabled:          cfg.SRSEnabled,
+			ExePath:          cfg.SRSExe,
+			Freq:             cfg.SRSFreq,
+			Modulation:       cfg.SRSModulation,
+			Coalition:        cfg.SRSCoalition,
+			Port:             cfg.SRSPort,
+			Name:             cfg.SRSName,
+			Volume:           cfg.SRSVolume,
+			Speed:            cfg.SRSSpeed,
+			Lang:             cfg.SRSLang,
+			Gender:           cfg.SRSGender,
+			Voice:            cfg.SRSVoice,
+			TTS:              cfg.SRSTTS,
+			TTSCommand:       cfg.SRSTTSCommand,
+			LLMURL:           cfg.SRSLLMURL,
+			LLMToken:         cfg.SRSLLMToken,
+			LLMModel:         cfg.SRSLLMModel,
+			Coalesce:         cfg.SRSCoalesce,
+			MinGap:           cfg.SRSMinGap,
+			AggregateWindow:  cfg.SRSAggregateWindow,
+			Timeout:          cfg.SRSTimeout,
+			TransmitAtTarget: cfg.SRSTransmitAtTarget,
+			Announce:         cfg.SRSAnnounce,
+		})
+		go radio.Run(ctx)
+		srv.SetSRS(radio)
+		status := radio.Status()
+		log.Printf("srs: announcements on %s %s (coalition %d), exe found=%v",
+			cfg.SRSFreq, cfg.SRSModulation, cfg.SRSCoalition, status.ExeFound)
+	}
+	if cfg.Mode != "server" && cfg.RangeUDPEnabled {
+		rangeConn, err := training.Listen(cfg.RangeUDPAddr)
+		if err != nil {
+			log.Printf("range: disabled, listen on %s: %v", cfg.RangeUDPAddr, err)
+		} else {
+			rangeListener := training.NewListener(database)
+			if radio != nil {
+				rangeListener.SetAnnouncer(radio)
+			}
+			rangeListener.SetOnPass(func(session model.RangeSession, pass model.RangePass) {
+				srv.BroadcastMessage(map[string]any{
+					"type":    "range_pass",
+					"session": session,
+					"pass":    pass,
+				})
+			})
+			srv.SetRange(rangeListener)
+			go rangeListener.Serve(ctx, rangeConn)
+			log.Printf("range: listening on %s", cfg.RangeUDPAddr)
+		}
+	}
 
 	// ---- Tracking: positions and losses ------------------------------------
 	track := tracker.New(database, store, tracker.Options{

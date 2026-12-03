@@ -48,7 +48,7 @@ if (!luaparse) {
   process.exit(0);
 }
 
-const files = ['dcs-lua/Export.lua', 'dcs-lua/Hooks/dcsmanager.lua'];
+const files = ['dcs-lua/Export.lua', 'dcs-lua/Hooks/dcsmanager.lua', 'dcs-lua/Hooks/dcsmanager-range.lua'];
 let failed = false;
 
 for (const rel of files) {
@@ -84,6 +84,25 @@ if (fs.existsSync(cfgPath)) {
     console.log(`  ERREUR    dcs-lua/Config/dcsmanager.cfg: ${e.message}`);
   }
   for (const key of ['dcsmanager_host', 'dcsmanager_udp_port', 'dcsmanager_tcp_port', 'dcsmanager_enabled']) {
+    if (!cfg.includes(key)) {
+      console.log(`  cfg sans ${key}`);
+      failed = true;
+    }
+  }
+}
+
+// The training-range configuration is Lua too. It is installed once and then
+// edited by the user, so a syntax error here would silently disable the hook.
+const rangeCfgPath = path.join(root, 'dcs-lua/Config/dcsmanager-range.cfg');
+if (fs.existsSync(rangeCfgPath)) {
+  const cfg = fs.readFileSync(rangeCfgPath, 'utf8');
+  try {
+    luaparse.parse(cfg, { luaVersion: '5.1', comments: false, scope: false });
+  } catch (e) {
+    failed = true;
+    console.log(`  ERREUR    dcs-lua/Config/dcsmanager-range.cfg: ${e.message}`);
+  }
+  for (const key of ['dcsmanager_range_enabled', 'dcsmanager_range_udp_port', 'dcsmanager_range']) {
     if (!cfg.includes(key)) {
       console.log(`  cfg sans ${key}`);
       failed = true;

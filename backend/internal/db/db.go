@@ -363,6 +363,64 @@ CREATE TABLE IF NOT EXISTS school_revisions (
 );
 CREATE INDEX IF NOT EXISTS idx_school_revisions_item ON school_revisions(item_uid, status);
 
+-- Training range: sessions and individual bombing/rocket/gun passes scored by
+-- the MOOSE RANGE script. Stored on the desktop; never uploaded in this phase.
+CREATE TABLE IF NOT EXISTS range_sessions (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	uid           TEXT NOT NULL UNIQUE,
+	mission_id    INTEGER REFERENCES missions(id),
+	name          TEXT NOT NULL DEFAULT '',
+	theatre       TEXT NOT NULL DEFAULT '',
+	aircraft      TEXT NOT NULL DEFAULT '',
+	pilot_name    TEXT NOT NULL DEFAULT '',
+	started_at    INTEGER NOT NULL,
+	ended_at      INTEGER,
+	notes         TEXT NOT NULL DEFAULT '',
+	owner_id      INTEGER,
+	client_id     TEXT NOT NULL DEFAULT '',
+	deleted_at    INTEGER,
+	sync_revision INTEGER NOT NULL DEFAULT 0,
+	dirty         INTEGER NOT NULL DEFAULT 1,
+	created_at    INTEGER NOT NULL,
+	updated_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_range_sessions_started ON range_sessions(started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_range_sessions_owner ON range_sessions(owner_id, started_at DESC);
+
+CREATE TABLE IF NOT EXISTS range_passes (
+	id              INTEGER PRIMARY KEY AUTOINCREMENT,
+	session_id      INTEGER NOT NULL REFERENCES range_sessions(id),
+	seq             INTEGER NOT NULL DEFAULT 0,
+	weapon_kind     TEXT NOT NULL,
+	weapon_name     TEXT NOT NULL DEFAULT '',
+	aircraft        TEXT NOT NULL DEFAULT '',
+	pilot_name      TEXT NOT NULL DEFAULT '',
+	callsign        TEXT NOT NULL DEFAULT '',
+	range_name      TEXT NOT NULL DEFAULT '',
+	target_name     TEXT NOT NULL DEFAULT '',
+	target_lat      REAL,
+	target_lng      REAL,
+	impact_lat      REAL,
+	impact_lng      REAL,
+	distance_m      REAL NOT NULL DEFAULT 0,
+	bearing_deg     REAL NOT NULL DEFAULT 0,
+	heading_deg     REAL NOT NULL DEFAULT 0,
+	dive_angle_deg  REAL NOT NULL DEFAULT 0,
+	alt_release_m   REAL NOT NULL DEFAULT 0,
+	ias_release_ms  REAL NOT NULL DEFAULT 0,
+	quality         TEXT NOT NULL DEFAULT '',
+	rounds_fired    INTEGER NOT NULL DEFAULT 0,
+	rounds_hit      INTEGER NOT NULL DEFAULT 0,
+	hit_pct         REAL NOT NULL DEFAULT 0,
+	mission_time_s  REAL NOT NULL DEFAULT 0,
+	real_ts         INTEGER NOT NULL,
+	created_at      INTEGER NOT NULL,
+	UNIQUE(session_id, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_range_passes_session ON range_passes(session_id, seq);
+CREATE INDEX IF NOT EXISTS idx_range_passes_filters ON range_passes(aircraft, weapon_kind, pilot_name, real_ts);
+CREATE INDEX IF NOT EXISTS idx_range_passes_ts ON range_passes(real_ts DESC);
+
 -- Server-wide revision counter for document synchronisation.
 CREATE TABLE IF NOT EXISTS server_meta (
 	key   TEXT PRIMARY KEY,

@@ -1,0 +1,266 @@
+# Training range - scoring and radio announcements
+
+The training range turns MOOSE `RANGE` results into a persistent training log:
+one row per bomb, rocket or strafing pass, with CEP, systematic bias, an
+instructor debrief, MCP tools for an AI agent, and optional real-time radio
+announcements through DCS-SimpleRadio-Standalone (SRS).
+
+This feature is **desktop only**. The DCS side sends UDP to the manager running
+on the same Windows machine; nothing is uploaded to the server profile.
+
+## Data flow
+
+```
+DCS mission (MOOSE RANGE)
+        │  net.dostring_in("gui", …)
+        ▼
+Hooks/dcsmanager-range.lua  ── UDP/JSON :7781 ──►  internal/training
+                                                        │
+                                          SQLite range_sessions / range_passes
+                                                        │
+                         ┌──────────────────────────────┼──────────────────────────┐
+                         ▼                              ▼                          ▼
+                  /api/range/*                    MCP tools                  internal/srs
+                  (Svelte panel)             (dcsmanager mcp, /api/mcp)   DCS-SR-ExternalAudio.exe
+```
+
+Ports: `7776/udp` telemetry, `7779/tcp` events, `7781/udp` range passes.
+`7778` belongs to DCS-BIOS and is never used by the manager.
+
+## DCS side
+
+`dcsmanager install-lua` installs:
+
+- `Scripts/Hooks/dcsmanager-range.lua`
+- `Config/dcsmanager-range.cfg` (created once; later edits are preserved)
+
+Then edit `Saved Games\DCS\Config\dcsmanager-range.cfg`:
+
+```lua
+dcsmanager_range_enabled = true
+dcsmanager_range_host = "127.0.0.1"
+dcsmanager_range_udp_port = 7781
+
+dcsmanager_range = {
+  name = "Practice Range",
+  center = { lat = 42.300000, lng = 41.700000 },
+  radius = 3000, -- metres (converted to kilometres for MOOSE)
+  goodHitM = 50,
+  scoreDistanceM = 1000,
+  trackRockets = true,
+  targets = {
+    { name = "Target 1", lat = 42.301000, lng = 41.701000 },
+  },
+  strafePits = {
+    -- { targets = { "Strafe Target 1" }, boxLength = 1000, boxWidth = 300,
+    --   heading = 0, inverseHeading = false, goodPass = 20, foulLine = 100 },
+  },
+}
+```
+
+The hook is loaded by DCS for every mission. MOOSE lives in the mission state,
+so the hook injects a bootstrap with `net.dostring_in("mission", …)` until MOOSE
+and `RANGE` are available. Hooks have no timer API: the manager's own
+`Hooks/dcsmanager.lua` calls `DCSM_RANGE_POLL` from its `onSimulationFrame`
+callback, and the range hook throttles that to one attempt every 15 seconds.
+The mission state builds the JSON; the hook owns the LuaSocket UDP socket. If a
+DCS build forbids that bridge, copy the bootstrap from
+`Hooks/dcsmanager-range.lua` into the mission as a DO SCRIPT (the code between
+`local CFG = __CFG__` and `return "ok"`), with the configuration table inlined.
+
+Quality mapping: `SHACK`/`EXCELLENT` → excellent, `GOOD` → good,
+`INEFFECTIVE` → fair, `POOR` → poor. A strafing pass marked invalid is a miss;
+otherwise its grade is derived from the hit percentage.
+
+## Payload
+
+One JSON object per datagram (maximum 64 KiB):
+
+```json
+{
+  "type": "range_pass",
+  "session": {
+    "uid": "range-1796243824-Practice_Range",
+    "name": "Weapon Practice",
+    "theatre": "Caucasus",
+    "aircraft": "FA-18C_hornet",
+    "pilot": "Cellar"
+  },
+  "pass": {
+    "seq": 12,
+    "weaponKind": "bomb",
+    "weaponName": "Mk 118",
+    "aircraft": "FA-18C_hornet",
+    "pilot": "Cellar",
+    "callsign": "Cellar",
+    "rangeName": "Practice Range",
+    "targetName": "Target 1",
+    "targetLat": 42.301,
+    "targetLng": 41.701,
+    "impactLat": 42.3011,
+    "impactLng": 41.7012,
+    "distanceM": 96.4,
+    "bearingDeg": 178,
+    "headingDeg": 271,
+    "altReleaseM": 1150,
+    "iasReleaseMs": 148,
+    "quality": "fair",
+    "missionTimeS": 812.5
+  }
+}
+```
+
+Validation is shared by UDP and `POST /api/range/ingest`: one pass per
+datagram, `weaponKind` in `bomb|rocket|gun`, bounded coordinates, distances,
+altitudes and speeds, gun `roundsHit <= roundsFired`, and server-side
+recomputation of the hit percentage. Invalid payloads are counted and logged,
+never crash the listener.
+
+The session is upserted by `uid`; the pass is unique on `(session_id, seq)`, so
+retransmissions are idempotent.
+
+## Backend configuration
+
+| Variable | Default | Role |
+|---|---|---|
+| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:7781` | Range ingestion address |
+| `DCSMANAGER_RANGE_UDP_ENABLED` | `true` | Enable the listener (forced off in server mode) |
+| `DCSMANAGER_SRS_ENABLED` | `false` | Enable radio announcements |
+| `DCSMANAGER_SRS_EXE` | auto-detected | Path to `DCS-SR-ExternalAudio.exe` |
+| `DCSMANAGER_SRS_FREQ` | `251.0` | Radio frequency (MHz) |
+| `DCSMANAGER_SRS_MODULATION` | `AM` | `AM` or `FM` |
+| `DCSMANAGER_SRS_COALITION` | `blue` | `blue` (2), `red` (1) or `spectators` (0) |
+| `DCSMANAGER_SRS_PORT` | `5002` | Local SRS server port |
+| `DCSMANAGER_SRS_NAME` | `DCS Manager Range` | Transmitter name |
+| `DCSMANAGER_SRS_VOLUME` | `1.0` | Volume, `0` to `1` (not percent) |
+| `DCSMANAGER_SRS_SPEED` | `1.0` | Speech speed |
+| `DCSMANAGER_SRS_LANG` | `fr-FR` | Windows TTS culture |
+| `DCSMANAGER_SRS_GENDER` | *(empty)* | Optional `male`/`female` |
+| `DCSMANAGER_SRS_VOICE` | *(empty)* | Optional exact Windows voice (wins over language/gender) |
+| `DCSMANAGER_SRS_TTS` | `native` | `native`, `external` or `off` |
+| `DCSMANAGER_SRS_TTS_CMD` | *(empty)* | External TTS template with `{text}` and `{out}` |
+| `DCSMANAGER_SRS_LLM_URL` | *(empty)* | OpenAI-compatible endpoint for a short rephrase |
+| `DCSMANAGER_SRS_LLM_TOKEN` | *(empty)* | Bearer token for that endpoint |
+| `DCSMANAGER_SRS_LLM_MODEL` | *(empty)* | Model name (default `gpt-4o-mini`) |
+| `DCSMANAGER_SRS_COALESCE` | `aggregate` | `off`, `latest` or `aggregate` |
+| `DCSMANAGER_SRS_MIN_GAP` | `4` | Minimum seconds between two calls for one pilot |
+| `DCSMANAGER_SRS_AGGREGATE_WINDOW` | `2` | Seconds used to collect a salvo |
+| `DCSMANAGER_SRS_TRANSMIT_AT_TARGET` | `true` | Add `-L/-O/-A` at the impact point |
+| `DCSMANAGER_SRS_TIMEOUT` | `30` | Timeout of one external audio call (seconds) |
+| `DCSMANAGER_SRS_ANNOUNCE` | `all` | `all`, `scored` or `poor` |
+
+Auto-detection looks in `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
+`%ProgramFiles(x86)%` and `%LOCALAPPDATA%\Programs`, for the usual folder names.
+
+### Announcement pipeline
+
+`internal/srs` owns a bounded queue (64) and a single worker, so two
+announcements never overlap. A full queue drops the announcement and increments
+a counter; ingestion is never blocked. In `aggregate` mode, passes from the same
+pilot inside the aggregation window become one call ("salvo of 6 passes, average
+distance 87 metres"). `latest` keeps only the newest pass per pilot; `off` speaks
+each pass.
+
+The deterministic phrase is used by default:
+
+```
+Cellar, impact à 96 mètres, 2 heures, passe excellente.
+Cellar, rafale, 12 coups sur 30, précision 40 pour cent, passe moyenne.
+```
+
+If `DCSMANAGER_SRS_LLM_URL` is set, a short completion (3-second timeout,
+60 tokens) may rephrase it. Any error silently falls back to the deterministic
+phrase. `DCSMANAGER_SRS_TTS=external` runs the configured template and passes
+the resulting audio file with `-i`; otherwise the native Windows voice is used
+with `-t`. The command line follows the DCS-SimpleTextToSpeech reference:
+`-f -m -c -p -n -h`, then `-V` or `-l/-g`, `-s`, `-v`, optional `-L/-O/-A`, and
+finally `-t` or `-i`.
+
+## REST API
+
+| Method | Route | Role |
+|---|---|---|
+| GET | `/api/range/overview` | Sessions, passes, CEP, mean distance, grades |
+| GET | `/api/range/cep?groupBy=aircraft\|weapon\|pilot` | CEP breakdown |
+| GET | `/api/range/sessions` | Recent sessions with pass count |
+| GET | `/api/range/sessions/{uid}` | One session and its passes |
+| GET | `/api/range/passes` | Pass history |
+| GET | `/api/range/bias` | Long/short, left/right, by dive and speed |
+| GET | `/api/range/debrief?lang=fr` | Deterministic instructor debrief |
+| GET | `/api/range/status` | Listener counters |
+| POST | `/api/range/ingest` | Test/fallback ingestion (desktop only) |
+| GET | `/api/srs/status` | Announcer configuration and counters |
+| POST | `/api/srs/test` | Speak a test sentence (desktop only) |
+
+Filters: `aircraft`, `weapon` (`bomb|rocket|gun`), `pilot`, `days`, `from`,
+`before` (Unix milliseconds or RFC 3339), `limit`.
+
+CEP is the median miss distance. Bias decomposes each miss into along-track and
+cross-track components using the attack heading; nothing is stored, so changing
+a filter recomputes it.
+
+## MCP
+
+Two transports share the same tools:
+
+- **stdio**: `dcsmanager mcp` (the manager must be running). Point OpenCode,
+  Claude Desktop or Cursor at the executable:
+
+```json
+{
+  "mcpServers": {
+    "dcs-range": {
+      "command": "dcsmanager",
+      "args": ["mcp"],
+      "env": { "DCSMANAGER_MCP_API_URL": "http://127.0.0.1:8080" }
+    }
+  }
+}
+```
+
+- **HTTP**: `POST http://<host>:8080/api/mcp` with one JSON-RPC message. On a
+  desktop exposed beyond loopback, send
+  `Authorization: Bearer <DCSMANAGER_API_TOKEN>`. The endpoint is hidden in
+  server mode, like every other desktop-only route.
+
+Tools: `range_overview`, `range_cep`, `range_recent_passes`,
+`range_bias_analysis`, `range_debrief`. Each returns JSON text; the debrief tool
+returns the same structured text as the UI.
+
+## Testing without DCS
+
+The repository ships an emitter that speaks the same envelope as the hook:
+
+```bash
+node tools/send-range.mjs --kind bomb --distance 96
+node tools/send-range.mjs --kind rocket --count 6 --interval 300
+node tools/send-range.mjs --kind gun
+```
+
+It targets `127.0.0.1:7781` by default (`--host`, `--port`, `--count`,
+`--interval`). The HTTP fallback does the same:
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/range/ingest \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"range_pass","session":{"uid":"test-1","pilot":"Cellar"},"pass":{"seq":1,"weaponKind":"bomb","distanceM":96.4,"bearingDeg":90,"quality":"excellent"}}'
+```
+
+## Troubleshooting
+
+- **No passes in the UI**: check `Logs\dcs.log` for `DCSM-RANGE` lines. The
+  hook logs `disabled by Config/...` when the config is off, `no-moose` until
+  MOOSE is loaded, and `no-targets` when the target list is empty. The bootstrap
+  is retried every 15 seconds, so loading MOOSE mid-mission works.
+- **MOOSE is loaded after mission start**: the retry loop handles it. A mission
+  script only works if MOOSE is already loaded when it runs.
+- **Wrong coordinates**: `center` and `targets` are decimal degrees, not the
+  DCS mission-editor X/Y grid. Use the coordinate tool.
+- **SRS silent**: run the settings test button; check `exeFound`. The volume is
+  a ratio (`1.0` = full), not `100`. The SRS client must be connected and tuned
+  to the configured frequency/modulation/coalition.
+- **SRS overlapped or flooded**: keep `aggregate`, increase `SRS_MIN_GAP`, or
+  lower the burst window. The queue drops rather than blocking DCS.
+- **MCP tools fail**: the manager must be running; check
+  `DCSMANAGER_MCP_API_URL`, and the API token if the UI is exposed beyond
+  loopback.

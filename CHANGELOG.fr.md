@@ -7,6 +7,37 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet adhère
 au [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [2.3.0] - 2026-12-03
+
+### Ajouté
+
+- **Camp de tir** (desktop) : les passes MOOSE `RANGE` sont ingérées en UDP
+  (`7781`), validées, stockées en SQLite et affichées dans une nouvelle page
+  **Camp de tir** avec CEP, répartition des notes, biais systématique
+  (court/long, gauche/droite) et débrief instructeur déterministe. Le listener
+  utilise une file bornée et un seul worker : une salve de roquettes ne bloque
+  jamais DCS.
+- **Hook DCS global** `Hooks/dcsmanager-range.lua` et
+  `Config/dcsmanager-range.cfg` : le hook injecte un bootstrap MOOSE dans l'état
+  mission, sans éditer chaque mission. Cibles de bombardement, centre/rayon du
+  camp et fosses de strafing optionnelles se configurent par coordonnées.
+- **Annonces radio SRS** (desktop, opt-in) : un annonceur série appelle
+  `DCS-SR-ExternalAudio.exe` avec une phraséologie militaire, la voix Windows
+  native ou une commande TTS externe, une reformulation LLM courte optionnelle,
+  l'agrégation des salves et un écart minimum. Une carte de statut en lecture
+  seule et un bouton de test sont sur la page Camp de tir.
+- **Outils MCP** pour un agent IA : `range_overview`, `range_cep`,
+  `range_recent_passes`, `range_bias_analysis` et `range_debrief`, en stdio
+  (`dcsmanager mcp`) et HTTP (`POST /api/mcp`).
+- `docs/range.md` et `docs/range.fr.md`.
+
+### Modifié
+
+- L'installateur Lua gère aussi le hook du camp de tir et crée la configuration
+  une seule fois, en préservant les éditions ultérieures.
+- Les variables `DCSMANAGER_SRS_*` et `DCSMANAGER_RANGE_*` sont documentées ;
+  les deux fonctions sont désactivées en mode serveur.
+
 ## [2.2.0] - 2026-12-02
 
 ### Ajouté

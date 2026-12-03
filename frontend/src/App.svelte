@@ -7,6 +7,7 @@
   import ReplayPanel from './lib/ReplayPanel.svelte';
   import CareerPanel from './lib/CareerPanel.svelte';
   import StatsPanel from './lib/StatsPanel.svelte';
+  import RangePanel from './lib/RangePanel.svelte';
   import ChecklistsPanel from './lib/ChecklistsPanel.svelte';
   import AerodromePanel from './lib/AerodromePanel.svelte';
   import ModsPanel from './lib/ModsPanel.svelte';
@@ -257,6 +258,8 @@
         <div class="view"><CareerPanel /></div>
       {:else if $routeID === 'stats'}
         <div class="view"><StatsPanel /></div>
+      {:else if $routeID === 'range'}
+        <div class="view"><RangePanel /></div>
       {:else if $routeID === 'checklists'}
         <div class="view"><ChecklistsPanel /></div>
       {:else if $routeID === 'mods'}
