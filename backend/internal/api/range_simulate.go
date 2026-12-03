@@ -177,7 +177,11 @@ func (s *Server) handleRangeSimulate(w http.ResponseWriter, r *http.Request) {
 			ttsStage.Detail = "no audio produced"
 		}
 		srsStage := simulateStage{Name: "srs", LatencyMs: trace.SRSLatencyMs}
-		if trace.Skipped {
+		if trace.TTSError != "" {
+			// Never report SRS success when the voice stage produced no audio.
+			srsStage.Skipped = true
+			srsStage.Detail = "not attempted: TTS failed"
+		} else if trace.Skipped {
 			srsStage.Skipped = true
 			srsStage.Detail = trace.SRSDetail
 		} else if trace.SRSError != "" {

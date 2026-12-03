@@ -31,7 +31,11 @@
       name: settings.name ?? 'DCS Manager Range',
       volume: settings.volume ?? 1,
       speed: settings.speed ?? 1,
-      lang: englishVoice ? (settings.lang || 'en-US') : 'en-US',
+      lang: englishVoice
+        ? (String(settings.lang || '').toLowerCase().startsWith('en')
+            ? settings.lang
+            : (savedVoice.toLowerCase().startsWith('b') ? 'en-GB' : 'en-US'))
+        : 'en-US',
       tts: settings.tts ?? 'native',
       ttsUrl: settings.ttsUrl ?? '',
       ttsToken: settings.ttsToken ?? '',

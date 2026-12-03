@@ -304,7 +304,14 @@ func (a *Announcer) waitGap(ctx context.Context, key string) bool {
 	}
 }
 
+// radioMu serialises every TTS/SRS call across announcer instances. It matters
+// when Settings replaces the announcer: the old and new workers must never
+// speak over each other during the hand-over.
+var radioMu sync.Mutex
+
 func (a *Announcer) speak(ctx context.Context, text string, ann *Announcement) {
+	radioMu.Lock()
+	defer radioMu.Unlock()
 	if a.cfg.TTS == "off" || strings.TrimSpace(text) == "" {
 		return
 	}

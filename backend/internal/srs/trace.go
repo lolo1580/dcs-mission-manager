@@ -37,6 +37,8 @@ func (a *Announcer) SpeakSync(ctx context.Context, session model.RangeSession, p
 	if a == nil {
 		return Trace{Error: "SRS announcer is not configured"}
 	}
+	radioMu.Lock()
+	defer radioMu.Unlock()
 	trace := Trace{TTS: a.cfg.TTS, Voice: a.cfg.TTSVoice}
 	text := Phrase(Announcement{Session: session, Pass: pass}, a.cfg.Lang)
 	trace.Text = text
