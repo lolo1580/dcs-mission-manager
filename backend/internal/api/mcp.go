@@ -15,6 +15,10 @@ import (
 // Tool calls are proxied to the local REST API through the request's Host, so
 // the agent observes exactly the same data as the UI.
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+	if s.Mode() == "server" {
+		s.handleSchoolMCP(w, r)
+		return
+	}
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
 		return

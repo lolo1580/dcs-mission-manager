@@ -111,6 +111,11 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
 - Une API **Homepage** en lecture seule (`/api/homepage`) avec jetons dédiés
   `homepage:read`, expiration, limitation par jeton et cache de 30 secondes.
   Les jetons à portées séparent désormais sync desktop, Homepage et MCP.
+- Un **endpoint MCP serveur** (`POST /api/mcp`) avec jetons `mcp_` : lire la
+  taxonomie, rechercher et consulter les leçons/fiches/quiz, consulter la
+  progression et le classement, et proposer ou modifier du contenu avec
+  `school:read`/`school:write`. Chaque appel est audité, limité en débit et
+  masqué sur le desktop.
 
 ### Modifié
 

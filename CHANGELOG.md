@@ -107,6 +107,10 @@ to [semantic versioning](https://semver.org/).
 - A read-only **Homepage** summary API (`/api/homepage`) with dedicated
   `homepage:read` tokens, expiry, per-token rate limiting and a 30-second cache.
   Scoped API tokens separate desktop sync, Homepage and MCP audiences.
+- A server **MCP endpoint** (`POST /api/mcp`) with `mcp_` tokens: read the
+  taxonomy, search and read lessons/fact sheets/quizzes, inspect progress and
+  the ranking, and propose or update content with `school:read`/`school:write`.
+  Every call is audited; the endpoint is rate-limited and desktop-hidden.
 
 ### Changed
 

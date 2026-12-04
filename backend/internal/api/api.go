@@ -135,6 +135,7 @@ type Server struct {
 	homepageAt   time.Time
 	homepageBody []byte
 	homepageRate map[int64]*homepageWindow
+	mcpRate      map[int64]*homepageWindow
 }
 
 // SetDebug installs the debug logger. It is optional: the endpoints then just

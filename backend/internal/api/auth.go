@@ -46,7 +46,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		switch path {
-		case "/api/health", "/api/homepage", "/api/auth/login", "/api/auth/logout", "/api/auth/session",
+		case "/api/health", "/api/homepage", "/api/mcp", "/api/auth/login", "/api/auth/logout", "/api/auth/session",
 			"/api/auth/forgot", "/api/auth/reset":
 			next.ServeHTTP(w, r)
 			return
@@ -110,7 +110,6 @@ func (s *Server) desktopGuard(next http.Handler) http.Handler {
 		"/api/landing/status":    true,
 		"/api/srs/status":        true,
 		"/api/srs/test":          true,
-		"/api/mcp":               true,
 	}
 	blockedPrefixes := []string{
 		"/api/units/",

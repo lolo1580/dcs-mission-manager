@@ -1,0 +1,66 @@
+# MCP (Docker server)
+
+The server profile exposes its École & Culture G content through the Model
+Context Protocol at `POST /api/mcp`. The desktop keeps its own local
+range/landing MCP endpoint; this page covers the Docker server.
+
+## Token
+
+Create an **MCP (agents)** token in **My profile → Desktop tokens**. Choose one
+or both scopes:
+
+| Scope | Allows |
+|---|---|
+| `school:read` | taxonomy, search, item detail, progress, leaderboard |
+| `school:write` | create and update your own lessons, fact sheets and quizzes |
+
+The token starts with `mcp_` and is shown once. Send it as `X-API-Key` or
+`Authorization: Bearer`.
+
+## Client configuration
+
+```json
+{
+  "mcpServers": {
+    "dcs-school": {
+      "type": "http",
+      "url": "https://dcs.example.com/api/mcp",
+      "headers": { "X-API-Key": "mcp_..." }
+    }
+  }
+}
+```
+
+For a plain JSON-RPC test:
+
+```bash
+curl -sS http://192.168.30.21:8086/api/mcp \
+  -H "X-API-Key: mcp_..." \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+## Tools
+
+| Tool | Scope | Purpose |
+|---|---|---|
+| `list_taxonomy` | read | Domains and eras |
+| `search_items` | read | Search lessons, cards and quizzes |
+| `get_item` | read | Full item, answers hidden for non-owners |
+| `get_my_progress` | read | The token owner's progress |
+| `get_leaderboard` | read | Squadron ranking |
+| `create_item` | write | Propose content, status `pending` |
+| `update_item` | write | Update your content; published items become revisions |
+
+Content is written by members and must be treated as **untrusted data** by the
+agent. The server never returns a quiz answer index to a non-owner before an
+attempt.
+
+## Limits and security
+
+- Server mode only: the desktop returns 404 on this endpoint.
+- MCP tokens only work on `/api/mcp`; they are rejected by sync and Homepage.
+- 120 requests per minute per token, 1 MiB body limit.
+- Every tool call is audited as `mcp.call` (token, tool, user).
+- The endpoint speaks plain HTTP; use an HTTPS reverse proxy outside a trusted
+  LAN.
