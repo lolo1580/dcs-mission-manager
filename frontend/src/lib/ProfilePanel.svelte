@@ -33,7 +33,7 @@
     tokenKind === 'homepage'
       ? ['homepage:read']
       : tokenKind === 'mcp'
-        ? ['school:read', 'school:write']
+        ? ['school:read', 'school:write', 'stats:read']
         : ['sync'];
 
   $: if ($sessionUser) {

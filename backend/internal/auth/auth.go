@@ -58,6 +58,7 @@ const (
 	ScopeHomepageRead = "homepage:read"
 	ScopeSchoolRead   = "school:read"
 	ScopeSchoolWrite  = "school:write"
+	ScopeStatsRead    = "stats:read"
 )
 
 // APIToken is a personal token. Only its hash is stored; the clear value is
@@ -99,7 +100,7 @@ func ValidTokenKind(kind string) bool {
 // ValidScope reports whether scope is known.
 func ValidScope(scope string) bool {
 	switch scope {
-	case ScopeSync, ScopeHomepageRead, ScopeSchoolRead, ScopeSchoolWrite:
+	case ScopeSync, ScopeHomepageRead, ScopeSchoolRead, ScopeSchoolWrite, ScopeStatsRead:
 		return true
 	}
 	return false
@@ -113,7 +114,7 @@ func AllowedScopes(kind string) []string {
 	case TokenKindHomepage:
 		return []string{ScopeHomepageRead}
 	case TokenKindMCP:
-		return []string{ScopeSchoolRead, ScopeSchoolWrite}
+		return []string{ScopeSchoolRead, ScopeSchoolWrite, ScopeStatsRead}
 	}
 	return nil
 }

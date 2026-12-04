@@ -13,6 +13,7 @@ or both scopes:
 |---|---|
 | `school:read` | taxonomy, search, item detail, progress, leaderboard |
 | `school:write` | create and update your own lessons, fact sheets and quizzes |
+| `stats:read` | career overview, recent flights and per-mission statistics |
 
 The token starts with `mcp_` and is shown once. Send it as `X-API-Key` or
 `Authorization: Bearer`.
@@ -49,6 +50,9 @@ curl -sS http://192.168.30.21:8086/api/mcp \
 | `get_item` | read | Full item, answers hidden for non-owners |
 | `get_my_progress` | read | The token owner's progress |
 | `get_leaderboard` | read | Squadron ranking |
+| `server_overview` | stats | Career missions, pilots, events, kills, deaths and flight time |
+| `recent_flights` | stats | Recent missions with data, duration and interrupted flag |
+| `mission_overview` | stats | Statistics for one mission id |
 | `create_item` | write | Propose content, status `pending` |
 | `update_item` | write | Update your content; published items become revisions |
 

@@ -115,7 +115,8 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   taxonomie, rechercher et consulter les leçons/fiches/quiz, consulter la
   progression et le classement, et proposer ou modifier du contenu avec
   `school:read`/`school:write`. Chaque appel est audité, limité en débit et
-  masqué sur le desktop.
+  masqué sur le desktop. Un scope `stats:read` ajoute la vue carrière, les vols
+  récents et les statistiques d'une mission.
 - **Aperçu des révisions** dans la modération École : l'administrateur compare
   la version publiée et la modification proposée côte à côte avant d'approuver
   ou de rejeter.

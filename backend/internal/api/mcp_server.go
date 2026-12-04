@@ -13,6 +13,7 @@ import (
 	"dcsmanager/internal/db"
 	"dcsmanager/internal/mcp"
 	"dcsmanager/internal/school"
+	"dcsmanager/internal/stats"
 )
 
 const mcpPerMin = 120
@@ -38,7 +39,8 @@ func (s *Server) mcpPrincipal(w http.ResponseWriter, r *http.Request) (auth.Toke
 		return auth.TokenPrincipal{}, false
 	}
 	_ = s.auth.TouchAPIToken(hash)
-	if principal.Kind != auth.TokenKindMCP || !principal.HasScope(auth.ScopeSchoolRead) {
+	if principal.Kind != auth.TokenKindMCP ||
+		(!principal.HasScope(auth.ScopeSchoolRead) && !principal.HasScope(auth.ScopeStatsRead)) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "this token cannot use the MCP endpoint"})
 		return auth.TokenPrincipal{}, false
 	}
@@ -129,7 +131,7 @@ func (s *Server) dispatchSchoolMCP(ctx context.Context, principal auth.TokenPrin
 		}
 		_ = s.auth.Audit(principal.User.ID, "mcp.call",
 			fmt.Sprintf("token=%d tool=%s", principal.TokenID, params.Name))
-		result, err := callSchoolTool(ctx, s.auth, principal, params.Name, params.Arguments)
+		result, err := callMCPTool(ctx, s, principal, params.Name, params.Arguments)
 		if err != nil {
 			return mcpOK(req.ID, map[string]any{
 				"content": []map[string]string{{"type": "text", "text": "error: " + err.Error()}},
@@ -181,6 +183,13 @@ func schoolToolDefinitions() []map[string]any {
 		read("get_my_progress", "Return the calling member's lesson and fact-sheet progress.", nil),
 		read("get_leaderboard", "Return the squadron École ranking.", map[string]any{
 			"limit": propSchema("integer", "Maximum entries, default 10, maximum 50."),
+		}),
+		read("server_overview", "Career overview for the squadron: missions with data, pilots, events, kills, deaths, crashes, ejections and flight time.", nil),
+		read("recent_flights", "Most recent missions with real data, including duration, theatre, uploader and interrupted-session flag.", map[string]any{
+			"limit": propSchema("integer", "Number of flights, default 10, maximum 50."),
+		}),
+		read("mission_overview", "Career or per-mission statistics for one mission id.", map[string]any{
+			"missionId": propSchema("integer", "Mission id from recent_flights."),
 		}),
 		{
 			"name":        "create_item",
@@ -237,9 +246,20 @@ func propSchema(kind, description string) map[string]any {
 	return map[string]any{"type": kind, "description": description}
 }
 
-func callSchoolTool(ctx context.Context, store *db.DB, principal auth.TokenPrincipal, name string, args map[string]any) (string, error) {
+func callMCPTool(ctx context.Context, s *Server, principal auth.TokenPrincipal, name string, args map[string]any) (string, error) {
+	store := s.auth
 	admin := principal.User.Role == auth.RoleAdmin
 	viewer := principal.User.ID
+	switch name {
+	case "server_overview", "recent_flights", "mission_overview":
+		if !principal.HasScope(auth.ScopeStatsRead) {
+			return "", errors.New("the stats:read scope is required")
+		}
+		return callStatsTool(s, name, args)
+	}
+	if !principal.HasScope(auth.ScopeSchoolRead) {
+		return "", errors.New("the school:read scope is required")
+	}
 	switch name {
 	case "list_taxonomy":
 		list, err := store.SchoolTaxonomy()
@@ -333,6 +353,92 @@ func callSchoolTool(ctx context.Context, store *db.DB, principal auth.TokenPrinc
 	default:
 		return "", fmt.Errorf("tool %q not found", name)
 	}
+}
+
+type mcpFlight struct {
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	Theatre         string `json:"theatre,omitempty"`
+	Source          string `json:"source,omitempty"`
+	Uploader        string `json:"uploader,omitempty"`
+	Winner          string `json:"winner,omitempty"`
+	StartedAt       int64  `json:"startedAt"`
+	EndedAt         int64  `json:"endedAt,omitempty"`
+	DurationSeconds int64  `json:"durationSeconds"`
+	Abandoned       bool   `json:"abandoned,omitempty"`
+}
+
+func callStatsTool(s *Server, name string, args map[string]any) (string, error) {
+	if s.stats == nil {
+		return "", errors.New("statistics are unavailable")
+	}
+	switch name {
+	case "server_overview":
+		overview, err := s.stats.Overview(stats.Scope{Mode: "career"})
+		if err != nil {
+			return "", err
+		}
+		return jsonText(overview)
+	case "recent_flights":
+		limit := mcpInt(args, "limit", 10, 50)
+		list, err := s.auth.MissionsWithData(db.SourceLive, limit)
+		if err != nil {
+			return "", err
+		}
+		flights := make([]mcpFlight, 0, len(list))
+		for _, mission := range list {
+			end := mission.EndedAt
+			if end == 0 {
+				end = mission.LastActivityAt
+			}
+			if end == 0 {
+				end = mission.StartedAt
+			}
+			duration := int64(0)
+			if end > mission.StartedAt {
+				duration = (end - mission.StartedAt) / 1000
+			}
+			flights = append(flights, mcpFlight{
+				ID: mission.ID, Name: mission.Name, Theatre: mission.Theatre,
+				Source: mission.Source, Uploader: mission.Uploader, Winner: mission.Winner,
+				StartedAt: mission.StartedAt, EndedAt: mission.EndedAt,
+				DurationSeconds: duration, Abandoned: mission.Abandoned,
+			})
+		}
+		return jsonText(map[string]any{"count": len(flights), "flights": flights})
+	case "mission_overview":
+		id := mcpInt64(args, "missionId", 0)
+		if id <= 0 {
+			return "", errors.New("missionId is required")
+		}
+		overview, err := s.stats.Overview(stats.Scope{Mode: "mission", MissionID: id})
+		if err != nil {
+			return "", err
+		}
+		return jsonText(overview)
+	default:
+		return "", fmt.Errorf("tool %q not found", name)
+	}
+}
+
+func mcpInt(args map[string]any, key string, def, max int) int {
+	value, ok := args[key].(float64)
+	if !ok || value <= 0 {
+		return def
+	}
+	n := int(value)
+	if n > max {
+		return max
+	}
+	return n
+}
+
+func mcpInt64(args map[string]any, key string, def int64) int64 {
+	value, ok := args[key].(float64)
+	if !ok {
+		return def
+	}
+	return int64(value)
 }
 
 func decodeMCPArgs(args map[string]any, dst any) error {

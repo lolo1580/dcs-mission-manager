@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"dcsmanager/internal/auth"
+	"dcsmanager/internal/category"
 	"dcsmanager/internal/mcp"
 	"dcsmanager/internal/school"
+	"dcsmanager/internal/stats"
 )
 
 func createMCPToken(t *testing.T, s *Server, userID int64, plain string, scopes []string) {
@@ -151,6 +153,36 @@ func TestSchoolMCPWriteScope(t *testing.T) {
 	}
 	if text := mcpText(t, result); !bytes.Contains([]byte(text), []byte("school:write")) {
 		t.Fatalf("error text = %s", text)
+	}
+}
+
+func TestSchoolMCPStatsTools(t *testing.T) {
+	s, database, _, member, _ := openSchoolServer(t)
+	s.stats = stats.New(database, category.New(""))
+	token := "mcp_stats"
+	createMCPToken(t, s, member.ID, token, []string{auth.ScopeStatsRead})
+
+	overview := mcpText(t, mcpCall(s, token, "server_overview", nil))
+	if !bytes.Contains([]byte(overview), []byte("missions")) {
+		t.Fatalf("overview = %s", overview)
+	}
+	flights := mcpText(t, mcpCall(s, token, "recent_flights", map[string]any{"limit": 5}))
+	if !bytes.Contains([]byte(flights), []byte("flights")) {
+		t.Fatalf("flights = %s", flights)
+	}
+
+	// A stats-only token cannot write school content.
+	result := mcpCall(s, token, "create_item", map[string]any{"kind": "card", "title": "Nope"})
+	if result["isError"] != true {
+		t.Fatalf("stats token created content: %#v", result)
+	}
+
+	// A school-only token cannot read statistics.
+	schoolToken := "mcp_school_only"
+	createMCPToken(t, s, member.ID, schoolToken, []string{auth.ScopeSchoolRead})
+	result = mcpCall(s, schoolToken, "recent_flights", map[string]any{})
+	if result["isError"] != true {
+		t.Fatalf("school token read stats: %#v", result)
 	}
 }
 
