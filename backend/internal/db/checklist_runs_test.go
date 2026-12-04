@@ -57,7 +57,16 @@ func TestChecklistPrefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(prefs) != 2 || prefs[0].UID != checklistA.UID || prefs[0].Favorite {
+	if len(prefs) != 2 {
+		t.Fatalf("prefs after update = %+v", prefs)
+	}
+	// A and B may share the same millisecond and position: select by uid rather
+	// than relying on the tie order.
+	byUID := map[string]checklist.Pref{}
+	for _, pref := range prefs {
+		byUID[pref.UID] = pref
+	}
+	if byUID[checklistA.UID].Favorite || byUID[checklistA.UID].Position != 0 {
 		t.Fatalf("prefs after update = %+v", prefs)
 	}
 }

@@ -13,7 +13,7 @@ func (d *DB) ChecklistPrefs(ownerID int64) ([]checklist.Pref, error) {
 	rows, err := d.sql.Query(
 		`SELECT uid, favorite, position, updated_at, dirty, sync_revision
 		 FROM checklist_prefs WHERE owner_id = ?
-		 ORDER BY position ASC, updated_at DESC`, ownerID)
+		 ORDER BY position ASC, updated_at DESC, uid ASC`, ownerID)
 	if err != nil {
 		return nil, err
 	}
