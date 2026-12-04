@@ -208,6 +208,7 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_TCP_ADDR` | `127.0.0.1:7779` | TCP listening address (events + commands) |
 | `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | UDP listening address for MOOSE `RANGE` passes (desktop only) |
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | UDP listening address for `S_EVENT_LAND` touchdowns (desktop only) |
+| `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the landing listener (forced off in server mode) |
 | `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM sentence per pass |
 | `DCSMANAGER_SRS_ENABLED` | `false` | Radio announcements through `DCS-SR-ExternalAudio.exe` (desktop only; full list in [docs/range.md](docs/range.md)) |
 | `DCSMANAGER_SRS_AGENT_URL` | *(empty)* | Windows SRS agent for a Linux backend (`dcsmanager srs-agent`) |

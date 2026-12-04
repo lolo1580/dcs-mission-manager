@@ -104,6 +104,8 @@ func (s *Server) desktopGuard(next http.Handler) http.Handler {
 		"/api/maintenance":       true,
 		"/api/range/ingest":      true,
 		"/api/range/simulate":    true,
+		"/api/landing/overview":  true,
+		"/api/landing/recent":    true,
 		"/api/landing/simulate":  true,
 		"/api/landing/status":    true,
 		"/api/srs/status":        true,

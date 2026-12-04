@@ -90,9 +90,10 @@ positive downwards, derived from the vertical velocity at the event. Roll and
 pitch are degrees; speed is ground speed in metres per second. `airfield` is
 the `placeDisplayName` reported by DCS (land airfield or carrier).
 
-The hook marks `bounced` when two `S_EVENT_LAND` events occur within five
-seconds. It is a heuristic: a go-around followed by a very quick touchdown can
-be flagged, and a long float is not.
+The hook marks `bounced` when the same aircraft fires two `S_EVENT_LAND`
+events within five seconds. It is a heuristic: a go-around followed by a very
+quick touchdown can be flagged, and a long float is not. Bounce detection is
+per aircraft, so a formation landing does not flag the second pilot.
 
 Validation bounds: `sinkMps` 0-50, roll and pitch -90..90, `speedMps` 0-1000,
 short strings, required landing UID. Invalid datagrams are counted and logged,
@@ -151,9 +152,9 @@ With `DCSMANAGER_SRS_LANG=fr`:
 Colt 1-1, atterrissage, 236 pieds par minute, roulis 2 degrés, Kutaisi, excellent atterrissage.
 ```
 
-A bounced landing appends `, with a bounce.` The call uses the same queue,
-Kokoro/SAPI voice, Windows agent and coalescing settings as the range
-announcer; see [range.md](range.md).
+A bounced landing appends `, with a bounce.` The call uses the same serial
+queue, Kokoro/SAPI voice and Windows agent settings as the range announcer; see
+[range.md](range.md).
 
 ## Backend configuration
 
@@ -222,7 +223,9 @@ curl -X POST http://127.0.0.1:8080/api/landing/simulate \
 
 - **No landings in the UI**: check `Logs\dcs.log` for `DCSM-RANGE` lines. The
   hook logs `range and landings disabled` when both keys are false. It logs
-  `injection failed` when the mission state bridge is unavailable.
+  `injection failed` when the mission state bridge is unavailable,
+  `LuaSocket not found` when the hook cannot send, and `landing UDP connect
+  failed` when port `5006` is wrong or already used.
 - **Hook missing**: run `dcsmanager install-lua` again. An existing
   `Config/dcsmanager-range.cfg` is preserved; landing defaults still apply.
 - **Rows appear but the panel is empty**: simulated rows are purged by design;

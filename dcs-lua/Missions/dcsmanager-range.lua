@@ -325,8 +325,8 @@ do
 
   -- Landing scores (S_EVENT_LAND).
   local landingSeq = 0
-  local lastLandingAt = 0
-  if world and world.addEventHandler then
+  local lastLandingAt = {}
+  if world and world.addEventHandler and world.event and world.event.S_EVENT_LAND then
     world.addEventHandler({
       onEvent = function(e)
         if not e or e.id ~= world.event.S_EVENT_LAND or not e.initiator then return end
@@ -345,17 +345,42 @@ do
         local sink = 0
         if v and v.y then sink = -v.y end
         local roll, pitch, speed = 0, 0, 0
+        local oriented = false
         if u then
           roll = u:GetRoll() or 0
           pitch = u:GetPitch() or 0
           speed = u:GetVelocityMPS() or 0
+          oriented = true
+        end
+        if not oriented then
+          -- Raw DCS orientation when the MOOSE wrapper is unavailable.
+          local pos = nil
+          pcall(function() pos = e.initiator:getPosition() end)
+          if pos and pos.x and pos.z then
+            pitch = math.deg(math.asin(math.max(-1, math.min(1, pos.x.y or 0))))
+            local cp = { x = -pos.x.z, y = 0, z = pos.x.x }
+            local dot = cp.x * pos.z.x + cp.z * pos.z.z
+            local norm = math.sqrt(cp.x * cp.x + cp.z * cp.z) *
+              math.sqrt(pos.z.x * pos.z.x + pos.z.y * pos.z.y + pos.z.z * pos.z.z)
+            if norm > 0 then
+              roll = math.deg(math.acos(math.max(-1, math.min(1, dot / norm))))
+              if pos.z.y > 0 then roll = -roll end
+            end
+          end
+          if v then
+            speed = math.sqrt((v.x or 0) ^ 2 + (v.y or 0) ^ 2 + (v.z or 0) ^ 2)
+          end
         end
         local aircraft = ""
         pcall(function() aircraft = e.initiator:getTypeName() end)
         local airfield = e.placeDisplayName or e.place or ""
+        if type(airfield) ~= "string" then airfield = tostring(airfield) end
         local now = timer.getAbsTime()
-        local bounced = (lastLandingAt > 0) and ((now - lastLandingAt) <= 5)
-        lastLandingAt = now
+        -- Bounce detection is per aircraft, not per mission.
+        local landingKey = unitName or player
+        local previous = lastLandingAt[landingKey]
+        local bounced = previous and ((now - previous) <= 5) or false
+        lastLandingAt[landingKey] = now
         landingSeq = landingSeq + 1
         sendJson({
           type = "landing",

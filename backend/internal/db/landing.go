@@ -16,8 +16,9 @@ type LandingFilter struct {
 	Limit    int
 }
 
-// SaveLanding inserts one touchdown. A repeated uid returns the stored row.
-func (d *DB) SaveLanding(l model.Landing) (model.Landing, error) {
+// SaveLanding inserts one touchdown. A repeated uid returns the stored row and
+// created=false, so the caller can skip notifications.
+func (d *DB) SaveLanding(l model.Landing) (model.Landing, bool, error) {
 	now := time.Now().UnixMilli()
 	if l.RealTS <= 0 {
 		l.RealTS = now
@@ -25,7 +26,7 @@ func (d *DB) SaveLanding(l model.Landing) (model.Landing, error) {
 	if l.CreatedAt <= 0 {
 		l.CreatedAt = now
 	}
-	_, err := d.sql.Exec(
+	result, err := d.sql.Exec(
 		`INSERT INTO landing_scores(uid, mission_id, session_uid, aircraft, pilot_name,
 		   callsign, airfield, runway, sink_mps, sink_fpm, roll_deg, pitch_deg, speed_mps,
 		   score, grade, bounced, real_ts, created_at)
@@ -37,9 +38,14 @@ func (d *DB) SaveLanding(l model.Landing) (model.Landing, error) {
 		l.RealTS, l.CreatedAt,
 	)
 	if err != nil {
-		return l, err
+		return l, false, err
 	}
-	return d.LandingByUID(l.UID)
+	created, err := result.RowsAffected()
+	if err != nil {
+		return l, false, err
+	}
+	saved, err := d.LandingByUID(l.UID)
+	return saved, created > 0, err
 }
 
 // LandingByUID returns one touchdown, or sql.ErrNoRows.
@@ -50,8 +56,11 @@ func (d *DB) LandingByUID(uid string) (model.Landing, error) {
 // Landings lists touchdowns newest first.
 func (d *DB) Landings(filter LandingFilter) ([]model.Landing, error) {
 	limit := filter.Limit
-	if limit <= 0 || limit > 2000 {
+	if limit <= 0 {
 		limit = 100
+	}
+	if limit > 2000 {
+		limit = 2000
 	}
 	query := landingSelect + ` WHERE session_uid NOT LIKE 'sim-%'`
 	args := []any{}
@@ -60,11 +69,11 @@ func (d *DB) Landings(filter LandingFilter) ([]model.Landing, error) {
 		args = append(args, filter.Aircraft)
 	}
 	if filter.Pilot != "" {
-		query += ` AND pilot_name = ?`
+		query += ` AND pilot_name COLLATE NOCASE = ?`
 		args = append(args, filter.Pilot)
 	}
 	if filter.Airfield != "" {
-		query += ` AND airfield = ?`
+		query += ` AND airfield COLLATE NOCASE = ?`
 		args = append(args, filter.Airfield)
 	}
 	if filter.From > 0 {
@@ -83,7 +92,7 @@ func (d *DB) Landings(filter LandingFilter) ([]model.Landing, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []model.Landing
+	out := make([]model.Landing, 0)
 	for rows.Next() {
 		l, err := scanLanding(rows)
 		if err != nil {

@@ -208,9 +208,9 @@ end
 -- Landing scores: S_EVENT_LAND fires on touchdown. This runs even when the
 -- range is disabled or MOOSE is absent; MOOSE only improves roll/pitch/speed.
 if CFG.landingEnabled ~= false and not _G.DCSM_LANDING_READY
-  and world and world.addEventHandler then
+  and world and world.addEventHandler and world.event and world.event.S_EVENT_LAND then
   local landingSeq = 0
-  local lastLandingAt = 0
+  local lastLandingAt = {}
   world.addEventHandler({
     onEvent = function(e)
       if not e or e.id ~= world.event.S_EVENT_LAND or not e.initiator then return end
@@ -262,9 +262,14 @@ if CFG.landingEnabled ~= false and not _G.DCSM_LANDING_READY
       local aircraft = ""
       pcall(function() aircraft = e.initiator:getTypeName() end)
       local airfield = e.placeDisplayName or e.place or ""
+      if type(airfield) ~= "string" then airfield = tostring(airfield) end
       local now = timer.getAbsTime()
-      local bounced = (lastLandingAt > 0) and ((now - lastLandingAt) <= 5)
-      lastLandingAt = now
+      -- Bounce detection is per aircraft: a formation landing must not mark
+      -- the second pilot as bounced.
+      local landingKey = unitName or player
+      local previous = lastLandingAt[landingKey]
+      local bounced = previous and ((now - previous) <= 5) or false
+      lastLandingAt[landingKey] = now
       landingSeq = landingSeq + 1
       send({
         type = "landing",

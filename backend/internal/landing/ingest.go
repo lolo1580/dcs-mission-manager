@@ -14,23 +14,25 @@ import (
 )
 
 type Store interface {
-	SaveLanding(model.Landing) (model.Landing, error)
+	// SaveLanding reports whether the row was inserted; a repeated UID returns
+	// the stored row with created=false so callers can skip side effects.
+	SaveLanding(model.Landing) (model.Landing, bool, error)
 }
 
 type Listener struct {
 	store Store
 	queue chan []byte
 
-	addr      string
-	conn      *net.UDPConn
-	listening atomic.Bool
-	received  atomic.Uint64
-	accepted  atomic.Uint64
-	invalid   atomic.Uint64
-	dropped   atomic.Uint64
-	persisted atomic.Uint64
+	listening  atomic.Bool
+	received   atomic.Uint64
+	accepted   atomic.Uint64
+	invalid    atomic.Uint64
+	dropped    atomic.Uint64
+	persisted  atomic.Uint64
+	duplicates atomic.Uint64
 
 	mu        sync.Mutex
+	addr      string
 	lastError string
 	lastAt    atomic.Int64
 
@@ -47,6 +49,7 @@ type Stats struct {
 	Invalid    uint64 `json:"invalid"`
 	Dropped    uint64 `json:"dropped"`
 	Persisted  uint64 `json:"persisted"`
+	Duplicates uint64 `json:"duplicates"`
 	LastAt     int64  `json:"lastAt,omitempty"`
 	LastError  string `json:"lastError,omitempty"`
 }
@@ -55,7 +58,11 @@ func NewListener(store Store) *Listener {
 	return &Listener{store: store, queue: make(chan []byte, 256)}
 }
 
-func (l *Listener) SetOnLanding(fn func(model.Landing)) { l.onLanding = fn }
+func (l *Listener) SetOnLanding(fn func(model.Landing)) {
+	l.mu.Lock()
+	l.onLanding = fn
+	l.mu.Unlock()
+}
 
 func Listen(addr string) (*net.UDPConn, error) {
 	udpAddr, err := net.ResolveUDPAddr("udp", addr)
@@ -66,8 +73,9 @@ func Listen(addr string) (*net.UDPConn, error) {
 }
 
 func (l *Listener) Serve(ctx context.Context, conn *net.UDPConn) {
-	l.conn = conn
+	l.mu.Lock()
 	l.addr = conn.LocalAddr().String()
+	l.mu.Unlock()
 	l.listening.Store(true)
 	defer l.listening.Store(false)
 
@@ -133,29 +141,38 @@ func (l *Listener) Ingest(payload []byte) (model.Landing, error) {
 	}
 	item := env.ToLanding(0)
 	if l.store != nil {
-		saved, err := l.store.SaveLanding(item)
+		saved, created, err := l.store.SaveLanding(item)
 		if err != nil {
 			return model.Landing{}, err
 		}
 		item = saved
+		if !created {
+			// A retransmitted datagram must not trigger a second radio call.
+			l.duplicates.Add(1)
+			l.clearError()
+			return item, nil
+		}
 		l.persisted.Add(1)
 	}
 	l.accepted.Add(1)
 	l.lastAt.Store(time.Now().UnixMilli())
 	l.clearError()
-	if l.onLanding != nil {
-		l.onLanding(item)
+	l.mu.Lock()
+	onLanding := l.onLanding
+	l.mu.Unlock()
+	if onLanding != nil {
+		onLanding(item)
 	}
 	return item, nil
 }
 
 func (l *Listener) Stats() Stats {
 	l.mu.Lock()
-	lastErr := l.lastError
+	addr, lastErr := l.addr, l.lastError
 	l.mu.Unlock()
 	return Stats{
 		Listening:  l.listening.Load(),
-		Addr:       l.addr,
+		Addr:       addr,
 		QueueDepth: len(l.queue),
 		QueueSize:  cap(l.queue),
 		Received:   l.received.Load(),
@@ -163,6 +180,7 @@ func (l *Listener) Stats() Stats {
 		Invalid:    l.invalid.Load(),
 		Dropped:    l.dropped.Load(),
 		Persisted:  l.persisted.Load(),
+		Duplicates: l.duplicates.Load(),
 		LastAt:     l.lastAt.Load(),
 		LastError:  lastErr,
 	}

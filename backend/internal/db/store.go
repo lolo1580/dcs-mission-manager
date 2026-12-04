@@ -112,7 +112,7 @@ type Store interface {
 	UpdateRangePassAI(passID int64, comment, modelName string, tokensIn, tokensOut, latencyMs int, errText string) error
 
 	// Landing scores.
-	SaveLanding(l model.Landing) (model.Landing, error)
+	SaveLanding(l model.Landing) (model.Landing, bool, error)
 	LandingByUID(uid string) (model.Landing, error)
 	Landings(filter LandingFilter) ([]model.Landing, error)
 	LatestLanding() (model.Landing, error)

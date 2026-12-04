@@ -36,17 +36,20 @@ func landingFilterFrom(r *http.Request) db.LandingFilter {
 	if n, err := strconv.Atoi(q.Get("limit")); err == nil {
 		f.Limit = n
 	}
-	if v := q.Get("from"); v != "" {
+	parseTime := func(v string) int64 {
 		if ms, err := strconv.ParseInt(v, 10, 64); err == nil {
-			f.From = ms
-		} else if ts, err := time.Parse(time.RFC3339, v); err == nil {
-			f.From = ts.UnixMilli()
+			return ms
 		}
+		if ts, err := time.Parse(time.RFC3339, v); err == nil {
+			return ts.UnixMilli()
+		}
+		return 0
+	}
+	if v := q.Get("from"); v != "" {
+		f.From = parseTime(v)
 	}
 	if v := q.Get("before"); v != "" {
-		if ms, err := strconv.ParseInt(v, 10, 64); err == nil {
-			f.Before = ms
-		}
+		f.Before = parseTime(v)
 	}
 	if days, err := strconv.Atoi(q.Get("days")); err == nil && days > 0 {
 		f.From = time.Now().Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
@@ -85,10 +88,12 @@ func (s *Server) handleLandingRecent(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	latest, _ := s.db.LatestLanding()
+	// The history is newest first, so the first row is the latest touchdown for
+	// the same filters. An unfiltered query would show a Kutaisi landing while
+	// the user filters on Batumi.
 	var latestValue any
-	if latest.ID > 0 {
-		latestValue = latest
+	if len(items) > 0 {
+		latestValue = items[0]
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "landings": items, "latest": latestValue})
 }

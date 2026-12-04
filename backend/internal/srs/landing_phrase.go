@@ -18,7 +18,11 @@ func LandingPhrase(l model.Landing, lang string) string {
 	}
 	airfield := l.Airfield
 	if airfield == "" {
-		airfield = "the airfield"
+		if hasPrefixFold(lang, "fr") {
+			airfield = "l'aérodrome"
+		} else {
+			airfield = "the airfield"
+		}
 	}
 	fpm := math.Round(l.SinkFpm)
 	roll := math.Round(math.Abs(l.RollDeg))

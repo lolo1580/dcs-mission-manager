@@ -25,7 +25,7 @@ func landingTestServer(t *testing.T) (*Server, *db.DB) {
 	return s, database
 }
 
-func landingPayload(uid string, sink float64) []byte {
+func landingPayload(uid, airfield string, sink float64) []byte {
 	body, _ := json.Marshal(landing.Envelope{
 		Type: "landing",
 		Session: landing.SessionPayload{
@@ -42,7 +42,7 @@ func landingPayload(uid string, sink float64) []byte {
 			Aircraft: "FA-18C_hornet",
 			Pilot:    "Cellar",
 			Callsign: "Colt 1-1",
-			Airfield: "Kutaisi",
+			Airfield: airfield,
 			SinkMps:  sink,
 			RollDeg:  2,
 			PitchDeg: 8,
@@ -87,14 +87,18 @@ func TestLandingSimulateIsPurged(t *testing.T) {
 func TestLandingOverviewAndRecent(t *testing.T) {
 	s, _ := landingTestServer(t)
 	for _, uid := range []string{"landing-a", "landing-b"} {
-		if _, err := s.landingIngest.Ingest(landingPayload(uid, 1.2)); err != nil {
+		if _, err := s.landingIngest.Ingest(landingPayload(uid, "Kutaisi", 1.2)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// A newer Batumi touchdown must not become the "latest" of a Kutaisi view.
+	if _, err := s.landingIngest.Ingest(landingPayload("landing-c", "Batumi", 2.0)); err != nil {
+		t.Fatal(err)
 	}
 
 	// limit only applies to the history page; the overview aggregates the period.
 	rec := httptest.NewRecorder()
-	s.handleLandingOverview(rec, httptest.NewRequest(http.MethodGet, "/api/landing/overview?limit=1", nil))
+	s.handleLandingOverview(rec, httptest.NewRequest(http.MethodGet, "/api/landing/overview?limit=1&airfield=Kutaisi", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("overview status = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -110,7 +114,7 @@ func TestLandingOverviewAndRecent(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	s.handleLandingRecent(rec, httptest.NewRequest(http.MethodGet, "/api/landing/recent?limit=1", nil))
+	s.handleLandingRecent(rec, httptest.NewRequest(http.MethodGet, "/api/landing/recent?limit=1&airfield=Kutaisi", nil))
 	var recent struct {
 		Landings []model.Landing `json:"landings"`
 		Latest   *model.Landing  `json:"latest"`

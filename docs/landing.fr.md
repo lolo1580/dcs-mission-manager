@@ -92,9 +92,11 @@ positif vers le bas, déduit de la vitesse verticale au moment de l'événement.
 Roulis et assiette sont en degrés ; la vitesse est la vitesse sol en m/s.
 `airfield` vient du `placeDisplayName` de DCS (piste ou porte-avions).
 
-Le hook marque `bounced` quand deux `S_EVENT_LAND` surviennent en moins de cinq
-secondes. C'est une heuristique : une remise de gaz suivie d'un touché très
-rapide peut être signalée, et un long flottement ne l'est pas.
+Le hook marque `bounced` quand le même avion déclenche deux `S_EVENT_LAND` en
+moins de cinq secondes. C'est une heuristique : une remise de gaz suivie d'un
+touché très rapide peut être signalée, et un long flottement ne l'est pas. La
+détection est par avion : un atterrissage en formation ne marque pas le second
+pilote.
 
 Bornes de validation : `sinkMps` 0-50, roulis et assiette -90..90, `speedMps`
 0-1000, chaînes courtes, UID obligatoire. Les datagrammes invalides sont
@@ -154,9 +156,9 @@ Avec `DCSMANAGER_SRS_LANG=fr` :
 Colt 1-1, atterrissage, 236 pieds par minute, roulis 2 degrés, Kutaisi, excellent atterrissage.
 ```
 
-Un rebond ajoute `, avec rebond.`. L'appel utilise la même file, la même voix
-Kokoro/SAPI, le même agent Windows et les mêmes réglages de regroupement que
-l'annonceur du camp de tir ; voir [range.fr.md](range.fr.md).
+Un rebond ajoute `, avec rebond.`. L'appel utilise la même file sérialisée, la
+même voix Kokoro/SAPI et le même agent Windows que l'annonceur du camp de tir ;
+voir [range.fr.md](range.fr.md).
 
 ## Configuration du backend
 
@@ -226,8 +228,9 @@ curl -X POST http://127.0.0.1:8080/api/landing/simulate \
 
 - **Aucun atterrissage dans l'interface** : cherchez les lignes `DCSM-RANGE`
   dans `Logs\dcs.log`. Le hook journalise `range and landings disabled` quand
-  les deux clés sont fausses, et `injection failed` quand le pont vers l'état
-  mission est indisponible.
+  les deux clés sont fausses, `injection failed` quand le pont vers l'état
+  mission est indisponible, `LuaSocket not found` quand il ne peut pas émettre,
+  et `landing UDP connect failed` quand le port `5006` est faux ou déjà pris.
 - **Hook absent** : relancez `dcsmanager install-lua`. Un
   `Config/dcsmanager-range.cfg` existant est préservé ; les défauts
   d'atterrissage s'appliquent quand même.

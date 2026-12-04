@@ -98,7 +98,7 @@
           <h3>{$t('landing.grades')}</h3>
           <ul class="grades">
             {#each GRADES as grade}
-              <li class:empty={!$landingOverview.grades[grade]}>
+              <li class:zero={!$landingOverview.grades[grade]}>
                 <span class={`dot ${grade}`}></span>
                 <span class="name">{$t(gradeKey(grade))}</span>
                 <span class="value">{num($landingOverview.grades[grade])}</span>
@@ -193,7 +193,7 @@
   .last-stats b { color: var(--text); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
   .grades { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
   .grades li { display: grid; grid-template-columns: auto 1fr auto; gap: 0.45rem; align-items: center; font-size: 0.76rem; }
-  .grades li.empty { opacity: 0.45; }
+  .grades li.zero { opacity: 0.45; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
   .dot.excellent { background: #3fb950; } .dot.good { background: #58a6ff; } .dot.fair { background: #d29922; } .dot.poor { background: #db6d28; } .dot.hard { background: #f85149; }
   .simulate .primary { padding: 0.35rem 0.7rem; font-size: 0.78rem; color: #0b0f14; background: var(--blue); border: 1px solid var(--blue); border-radius: 6px; cursor: pointer; }

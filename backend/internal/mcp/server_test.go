@@ -91,6 +91,39 @@ func TestToolCallProxiesAPI(t *testing.T) {
 	}
 }
 
+func TestLandingToolCallProxiesAPI(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/landing/recent" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		if r.URL.Query().Get("airfield") != "Kutaisi" || r.URL.Query().Get("limit") != "5" {
+			t.Errorf("query = %s", r.URL.RawQuery)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"enabled":true,"landings":[{"airfield":"Kutaisi","score":96}]}`))
+	}))
+	defer api.Close()
+
+	srv := NewServer(Options{BaseURL: api.URL})
+	resp := srv.Handle(context.Background(), Request{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage("5"),
+		Method:  "tools/call",
+		Params:  json.RawMessage(`{"name":"get_recent_landings","arguments":{"airfield":"Kutaisi","limit":5}}`),
+	})
+	if resp == nil || resp.Error != nil {
+		t.Fatalf("call: %+v", resp)
+	}
+	result := resp.Result.(map[string]any)
+	if result["isError"] != false {
+		t.Fatalf("isError = %v", result["isError"])
+	}
+	content := result["content"].([]map[string]string)
+	if !strings.Contains(content[0]["text"], `"score": 96`) {
+		t.Fatalf("content = %q", content[0]["text"])
+	}
+}
+
 func TestToolCallReportsAPIError(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)

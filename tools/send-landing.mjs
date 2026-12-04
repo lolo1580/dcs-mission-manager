@@ -59,7 +59,9 @@ socket.on('error', (error) => {
   process.exit(1);
 });
 
-const sessionUID = `landing-test-${Math.floor(Date.now() / 1000)}`;
+// Milliseconds and pid keep two quick invocations from sharing a session and
+// therefore a landing UID, which the backend would correctly treat as a retry.
+const sessionUID = `landing-test-${Date.now()}-${process.pid}`;
 let seq = 0;
 
 function payload() {
