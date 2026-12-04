@@ -19,6 +19,7 @@ do
     enabled = true,
     host = "127.0.0.1",
     port = 5005,
+    landingPort = 5006,
 
     name = "Practice Range",
     center = { lat = 42.300000, lng = 41.700000 },
@@ -67,7 +68,10 @@ do
     return nil
   end
 
-  local function sendJson(payload)
+  local function sendJson(payload, port)
+    local targetPort = port or CONFIG.port
+    local bridge = "DCSM_RANGE_SEND"
+    if targetPort == CONFIG.landingPort then bridge = "DCSM_LANDING_SEND" end
     local ok, json = pcall(net.lua2json, payload)
     if not ok or not json then
       say("net.lua2json unavailable")
@@ -77,7 +81,7 @@ do
       local udp = socket.udp()
       if udp then
         udp:settimeout(0)
-        local connected, cerr = pcall(udp.setpeername, udp, CONFIG.host, CONFIG.port)
+        local connected, cerr = pcall(udp.setpeername, udp, CONFIG.host, targetPort)
         if connected then
           local sent = pcall(udp.send, udp, json)
           pcall(udp.close, udp)
@@ -92,7 +96,7 @@ do
     if net and net.dostring_in then
       local quoted = string.format("%q", json)
       local okBridge, result = pcall(net.dostring_in, "gui",
-        "return DCSM_RANGE_SEND(" .. quoted .. ")")
+        "return " .. bridge .. "(" .. quoted .. ")")
       if okBridge and result == "ok" then return true end
     end
     if not fallbackWarned then
@@ -316,6 +320,68 @@ do
         quality = result.invalid and "miss" or nil,
         missionTimeS = result.time or 0,
       },
+    })
+  end
+
+  -- Landing scores (S_EVENT_LAND).
+  local landingSeq = 0
+  local lastLandingAt = 0
+  if world and world.addEventHandler then
+    world.addEventHandler({
+      onEvent = function(e)
+        if not e or e.id ~= world.event.S_EVENT_LAND or not e.initiator then return end
+        local okPlayer, player = pcall(e.initiator.getPlayerName, e.initiator)
+        if not okPlayer or not player or player == "" then return end
+        local unitName = nil
+        pcall(function() unitName = e.initiator:getName() end)
+        local u = nil
+        if UNIT and unitName then u = UNIT:FindByName(unitName) end
+        local v = nil
+        if u then
+          v = u:GetVelocityVec3()
+        else
+          pcall(function() v = e.initiator:getVelocity() end)
+        end
+        local sink = 0
+        if v and v.y then sink = -v.y end
+        local roll, pitch, speed = 0, 0, 0
+        if u then
+          roll = u:GetRoll() or 0
+          pitch = u:GetPitch() or 0
+          speed = u:GetVelocityMPS() or 0
+        end
+        local aircraft = ""
+        pcall(function() aircraft = e.initiator:getTypeName() end)
+        local airfield = e.placeDisplayName or e.place or ""
+        local now = timer.getAbsTime()
+        local bounced = (lastLandingAt > 0) and ((now - lastLandingAt) <= 5)
+        lastLandingAt = now
+        landingSeq = landingSeq + 1
+        sendJson({
+          type = "landing",
+          session = {
+            uid = sessionUID,
+            name = missionName,
+            theatre = theatre,
+            aircraft = aircraft,
+            pilot = player,
+            callsign = player,
+            startedAt = startedAt,
+          },
+          landing = {
+            uid = "landing-" .. sessionUID .. "-" .. landingSeq,
+            aircraft = aircraft,
+            pilot = player,
+            callsign = player,
+            airfield = airfield,
+            sinkMps = sink,
+            rollDeg = roll,
+            pitchDeg = pitch,
+            speedMps = speed,
+            bounced = bounced,
+          },
+        }, CONFIG.landingPort)
+      end,
     })
   end
 

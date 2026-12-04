@@ -106,6 +106,38 @@ func toolDefinitions() []Tool {
 				"days": prop("integer", "Only include calls from the last N days."),
 			}),
 		},
+		{
+			Name:        "landing_overview",
+			Description: "Landing KPIs: touchdowns, average and best score, average sink rate, average roll and grade distribution.",
+			InputSchema: object(map[string]any{
+				"airfield": prop("string", "Filter by airfield or carrier name."),
+				"aircraft": prop("string", "Filter by DCS aircraft type."),
+				"pilot":    prop("string", "Filter by pilot or callsign."),
+				"days":     prop("integer", "Only include touchdowns from the last N days."),
+			}),
+		},
+		{
+			Name:        "landing_recent",
+			Description: "Most recent touchdowns with sink rate, roll, pitch, speed, airfield and score.",
+			InputSchema: object(map[string]any{
+				"limit":    prop("integer", "Number of touchdowns to return (default 20, maximum 500)."),
+				"airfield": prop("string", "Filter by airfield or carrier name."),
+				"aircraft": prop("string", "Filter by DCS aircraft type."),
+				"pilot":    prop("string", "Filter by pilot or callsign."),
+				"days":     prop("integer", "Only include touchdowns from the last N days."),
+			}),
+		},
+		{
+			Name:        "get_recent_landings",
+			Description: "Most recent touchdowns with sink rate, roll, pitch, speed, airfield and score. Alias of landing_recent.",
+			InputSchema: object(map[string]any{
+				"limit":    prop("integer", "Number of touchdowns to return (default 20, maximum 500)."),
+				"airfield": prop("string", "Filter by airfield or carrier name."),
+				"aircraft": prop("string", "Filter by DCS aircraft type."),
+				"pilot":    prop("string", "Filter by pilot or callsign."),
+				"days":     prop("integer", "Only include touchdowns from the last N days."),
+			}),
+		},
 	}
 }
 
@@ -167,6 +199,16 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		raw, err = s.getJSON(ctx, "/api/range/last-session", q)
 	case "range_ai_usage":
 		raw, err = s.getJSON(ctx, "/api/range/ai/usage", query("days"))
+	case "landing_overview":
+		raw, err = s.getJSON(ctx, "/api/landing/overview", query("aircraft", "pilot", "airfield", "days"))
+	case "landing_recent", "get_recent_landings":
+		q := query("aircraft", "pilot", "airfield", "days")
+		limit := argString(args, "limit")
+		if limit == "" {
+			limit = "20"
+		}
+		q["limit"] = limit
+		raw, err = s.getJSON(ctx, "/api/landing/recent", q)
 	default:
 		return "", fmt.Errorf("unknown tool %q", name)
 	}

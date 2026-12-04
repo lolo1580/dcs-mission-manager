@@ -92,6 +92,7 @@ dcsmanager version
 | `internal/idgen` | Short random identifiers for stored documents |
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
 | `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
+| `internal/landing` | `S_EVENT_LAND` ingestion, touchdown scoring and history |
 | `internal/srs` | Serial SRS announcer (queue, phraseology, TTS, optional LLM rephrase) |
 | `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |
 | `internal/llm` | OpenAI-compatible LiteLLM client (AI comment, token usage) |
@@ -111,6 +112,11 @@ and a single worker validates and persists it, so a salvo never blocks DCS. The
 same data feeds the REST API, the MCP tools and the optional SRS announcer
 (`internal/srs`), which serialises every call to `DCS-SR-ExternalAudio.exe`.
 See `docs/range.md` for configuration and the Lua hook.
+
+Landing scores live in `landing_scores` (desktop only). The same hook reports
+`S_EVENT_LAND` on a second UDP port; `internal/landing` validates and scores
+each touchdown, then feeds the API, SRS and MCP tools. See
+`docs/landing.md`.
 
 ## Frontend
 

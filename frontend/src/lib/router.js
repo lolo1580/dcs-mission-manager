@@ -18,6 +18,7 @@ export const NAV_GROUPS = [
       { id: 'career', path: '/career', label: 'tab.career', subtitle: 'sub.career', icon: 'M12 3l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z' },
       { id: 'stats', path: '/stats', label: 'tab.stats', subtitle: 'sub.stats', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
       { id: 'range', path: '/range', label: 'tab.range', subtitle: 'sub.range', icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
+      { id: 'landings', path: '/landings', label: 'tab.landings', subtitle: 'sub.landings', icon: 'M3 17l6-6 3 3 5-5 4 4M3 21h18' },
     ],
   },
   {

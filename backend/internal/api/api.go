@@ -23,6 +23,7 @@ import (
 	"dcsmanager/internal/db"
 	"dcsmanager/internal/dcsdata"
 	"dcsmanager/internal/debuglog"
+	"dcsmanager/internal/landing"
 	"dcsmanager/internal/live"
 	"dcsmanager/internal/srs"
 	"dcsmanager/internal/state"
@@ -103,6 +104,7 @@ type Server struct {
 	scripts         dcsdata.ScriptStatus
 	content         *content.Service
 	rangeIngest     *training.Listener
+	landingIngest   *landing.Listener
 	srs             *srs.Switcher
 	scriptInstallMu sync.Mutex
 	dcsRunning      func() (bool, error)
@@ -435,6 +437,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/range/status", s.handleRangeStatus)
 	mux.HandleFunc("/api/range/ingest", s.handleRangeIngest)
 	mux.HandleFunc("/api/range/simulate", s.handleRangeSimulate)
+	mux.HandleFunc("/api/landing/overview", s.handleLandingOverview)
+	mux.HandleFunc("/api/landing/recent", s.handleLandingRecent)
+	mux.HandleFunc("/api/landing/status", s.handleLandingStatus)
+	mux.HandleFunc("/api/landing/simulate", s.handleLandingSimulate)
 	mux.HandleFunc("/api/srs/status", s.handleSRSStatus)
 	mux.HandleFunc("/api/srs/settings", s.handleSRSSettings)
 	mux.HandleFunc("/api/srs/test", s.handleSRSTest)

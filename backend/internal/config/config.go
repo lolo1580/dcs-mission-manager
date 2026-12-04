@@ -99,6 +99,10 @@ type Config struct {
 	RangeUDPEnabled bool
 	// RangeAIComment enables one persisted LLM sentence per pass.
 	RangeAIComment bool
+	// LandingUDPAddr receives S_EVENT_LAND touchdown scores.
+	LandingUDPAddr string
+	// LandingUDPEnabled toggles the landing listener.
+	LandingUDPEnabled bool
 
 	// SRS radio announcements. The executable is the DCS-SR-ExternalAudio.exe
 	// shipped with DCS-SimpleRadio-Standalone; announcements are desktop-only.
@@ -263,9 +267,11 @@ func Load() Config {
 		PublicURL:        env("DCSMANAGER_PUBLIC_URL", "http://localhost:8080"),
 		PasswordResetTTL: envDuration("DCSMANAGER_PASSWORD_RESET_TTL", 30*time.Minute),
 
-		RangeUDPAddr:    env("DCSMANAGER_RANGE_UDP_ADDR", "127.0.0.1:5005"),
-		RangeUDPEnabled: envBool("DCSMANAGER_RANGE_UDP_ENABLED", true),
-		RangeAIComment:  envBool("DCSMANAGER_RANGE_AI_COMMENT", true),
+		RangeUDPAddr:      env("DCSMANAGER_RANGE_UDP_ADDR", "127.0.0.1:5005"),
+		RangeUDPEnabled:   envBool("DCSMANAGER_RANGE_UDP_ENABLED", true),
+		RangeAIComment:    envBool("DCSMANAGER_RANGE_AI_COMMENT", true),
+		LandingUDPAddr:    env("DCSMANAGER_LANDING_UDP_ADDR", "127.0.0.1:5006"),
+		LandingUDPEnabled: envBool("DCSMANAGER_LANDING_UDP_ENABLED", true),
 
 		SRSEnabled:          envBool("DCSMANAGER_SRS_ENABLED", false),
 		SRSExe:              env("DCSMANAGER_SRS_EXE", ""),
@@ -306,6 +312,7 @@ func Load() Config {
 		// The server container never receives DCS telemetry and has no sound
 		// card: range ingestion and radio announcements are desktop-only.
 		cfg.RangeUDPEnabled = false
+		cfg.LandingUDPEnabled = false
 		cfg.SRSEnabled = false
 	}
 	if executable, err := os.Executable(); err == nil {

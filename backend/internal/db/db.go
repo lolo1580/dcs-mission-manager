@@ -446,6 +446,31 @@ CREATE TABLE IF NOT EXISTS range_ai_calls (
 CREATE INDEX IF NOT EXISTS idx_range_ai_calls_pass ON range_ai_calls(pass_id);
 CREATE INDEX IF NOT EXISTS idx_range_ai_calls_created ON range_ai_calls(created_at DESC);
 
+-- Touchdown scores captured by the landing hook (S_EVENT_LAND).
+CREATE TABLE IF NOT EXISTS landing_scores (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT,
+	uid         TEXT NOT NULL UNIQUE,
+	mission_id  INTEGER REFERENCES missions(id),
+	session_uid TEXT NOT NULL DEFAULT '',
+	aircraft    TEXT NOT NULL DEFAULT '',
+	pilot_name  TEXT NOT NULL DEFAULT '',
+	callsign    TEXT NOT NULL DEFAULT '',
+	airfield    TEXT NOT NULL DEFAULT '',
+	runway      TEXT NOT NULL DEFAULT '',
+	sink_mps    REAL NOT NULL DEFAULT 0,
+	sink_fpm    REAL NOT NULL DEFAULT 0,
+	roll_deg    REAL NOT NULL DEFAULT 0,
+	pitch_deg   REAL NOT NULL DEFAULT 0,
+	speed_mps   REAL NOT NULL DEFAULT 0,
+	score       INTEGER NOT NULL DEFAULT 0,
+	grade       TEXT NOT NULL DEFAULT '',
+	bounced     INTEGER NOT NULL DEFAULT 0,
+	real_ts     INTEGER NOT NULL,
+	created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_landing_scores_ts ON landing_scores(real_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_landing_scores_filters ON landing_scores(aircraft, pilot_name, airfield, real_ts);
+
 -- Server-wide revision counter for document synchronisation.
 CREATE TABLE IF NOT EXISTS server_meta (
 	key   TEXT PRIMARY KEY,

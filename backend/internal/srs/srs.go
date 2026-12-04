@@ -205,7 +205,7 @@ func (a *Announcer) Announce(session model.RangeSession, pass model.RangePass) {
 
 // Say enqueues a free-form announcement (used by the settings test button).
 func (a *Announcer) Say(text string) {
-	if a == nil {
+	if a == nil || !a.cfg.Enabled {
 		return
 	}
 	if strings.TrimSpace(text) == "" {

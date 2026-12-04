@@ -110,6 +110,13 @@ type Store interface {
 	LatestRangeSession() (model.RangeSession, error)
 	PurgeSimulatedRangeSessions() (PurgeRangeResult, error)
 	UpdateRangePassAI(passID int64, comment, modelName string, tokensIn, tokensOut, latencyMs int, errText string) error
+
+	// Landing scores.
+	SaveLanding(l model.Landing) (model.Landing, error)
+	LandingByUID(uid string) (model.Landing, error)
+	Landings(filter LandingFilter) ([]model.Landing, error)
+	LatestLanding() (model.Landing, error)
+	PurgeSimulatedLandings() (int64, error)
 	SaveRangeAICall(passID int64, modelName string, promptTokens, completionTokens, latencyMs int, ok bool, errText string) error
 	RangeAIUsage(since int64) (AIUsage, error)
 
