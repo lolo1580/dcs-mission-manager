@@ -286,6 +286,19 @@ func TestSchoolAdminRevisionPreview(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("member revision preview = %d, want 403", rec.Code)
 	}
+
+	rec = httptest.NewRecorder()
+	s.handleAdminSchool(rec, schoolReq(http.MethodGet, "/api/admin/school/revisions", nil, admin))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("revision history = %d (%s)", rec.Code, rec.Body.String())
+	}
+	var history struct {
+		Revisions []school.Revision `json:"revisions"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &history)
+	if len(history.Revisions) != 1 || history.Revisions[0].Title != "Révisé" {
+		t.Fatalf("history = %#v", history.Revisions)
+	}
 }
 
 func TestSchoolTaxonomyAdmin(t *testing.T) {

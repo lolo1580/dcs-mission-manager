@@ -120,6 +120,8 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
 - **Aperçu des révisions** dans la modération École : l'administrateur compare
   la version publiée et la modification proposée côte à côte avant d'approuver
   ou de rejeter.
+- **Historique des révisions** dans la page de modération École, avec date,
+  auteur, résultat et note de revue pour chaque proposition.
 
 ### Modifié
 

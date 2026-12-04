@@ -329,6 +329,32 @@ func (d *DB) PendingSchoolRevision(itemUID string) (school.Revision, error) {
 	return rev, nil
 }
 
+// SchoolRecentRevisions lists the newest revisions for the admin history.
+func (d *DB) SchoolRecentRevisions(limit int) ([]school.Revision, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := d.sql.Query(
+		`SELECT r.id, r.item_uid, r.title, r.status, r.review_note, r.author_id,
+		        COALESCE(u.username,''), r.created_at, COALESCE(r.reviewed_at,0)
+		 FROM school_revisions r LEFT JOIN users u ON u.id = r.author_id
+		 ORDER BY r.id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []school.Revision
+	for rows.Next() {
+		var rev school.Revision
+		if err := rows.Scan(&rev.ID, &rev.ItemUID, &rev.Title, &rev.Status, &rev.ReviewNote,
+			&rev.AuthorID, &rev.Author, &rev.CreatedAt, &rev.ReviewedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, rev)
+	}
+	return out, rows.Err()
+}
+
 func (d *DB) schoolLinkUIDs(selectCol, whereCol, uid string) ([]string, error) {
 	rows, err := d.sql.Query(
 		`SELECT `+selectCol+` FROM school_links WHERE `+whereCol+` = ? AND relation = ? ORDER BY `+selectCol,

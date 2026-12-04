@@ -115,6 +115,8 @@ to [semantic versioning](https://semver.org/).
   statistics.
 - **Revision preview** in school moderation: administrators compare the published
   version and the proposed edit side by side before approving or rejecting it.
+- **Revision history** for the school moderation page, with date, author,
+  outcome and review note for every proposal.
 
 ### Changed
 

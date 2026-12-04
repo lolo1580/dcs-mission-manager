@@ -11,6 +11,7 @@
 
   let pending = [];
   let taxonomy = [];
+  let revisions = [];
   let loading = true;
   let error = '';
   let saving = false;
@@ -28,13 +29,29 @@
     return $lang === 'fr' ? entry.labelFr : entry.labelEn;
   }
 
+  function statusTone(status) {
+    if (status === 'published') return 'green';
+    if (status === 'rejected') return 'red';
+    if (status === 'pending') return 'amber';
+    return 'neutral';
+  }
+
+  function dateOf(ms) {
+    return ms ? new Date(ms).toLocaleString() : '—';
+  }
+
   async function load() {
     loading = true;
     error = '';
     try {
-      const [queue, tax] = await Promise.all([schoolAPI.pending(), schoolAPI.taxonomy()]);
+      const [queue, tax, history] = await Promise.all([
+        schoolAPI.pending(),
+        schoolAPI.taxonomy(),
+        schoolAPI.revisions(),
+      ]);
       pending = queue.items ?? [];
       taxonomy = tax.taxonomy ?? [];
+      revisions = history.revisions ?? [];
     } catch (err) {
       error = err.message;
     } finally {
@@ -186,6 +203,29 @@
           </ul>
         </div>
       </div>
+    {/if}
+  </Card>
+
+  <Card title={$t('admin.school.history')} subtitle={$t('admin.school.historyHint')}>
+    {#if revisions.length === 0}
+      <EmptyState title={$t('admin.school.noHistory')} message="" />
+    {:else}
+      <table class="history">
+        <thead>
+          <tr><th>{$t('admin.school.date')}</th><th>{$t('admin.school.content')}</th><th>{$t('admin.school.status')}</th><th>{$t('admin.school.author')}</th><th>{$t('admin.school.note')}</th></tr>
+        </thead>
+        <tbody>
+          {#each revisions as revision (revision.id)}
+            <tr>
+              <td>{dateOf(revision.createdAt)}</td>
+              <td><strong>{revision.title}</strong></td>
+              <td><Badge tone={statusTone(revision.status)}>{revision.status}</Badge></td>
+              <td>{revision.author || '—'}</td>
+              <td>{revision.reviewNote || '—'}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     {/if}
   </Card>
 
@@ -375,6 +415,25 @@
   .preview-block .specs li span {
     color: var(--muted);
     margin-right: 0.35rem;
+  }
+  .history {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+  .history th,
+  .history td {
+    text-align: left;
+    padding: 0.35rem 0.45rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .history th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .history td {
+    color: var(--text);
   }
   .error {
     margin: 0;
