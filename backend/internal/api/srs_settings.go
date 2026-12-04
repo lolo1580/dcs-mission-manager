@@ -16,31 +16,33 @@ import (
 // section yet.
 func radioFromConfig(cfg config.Config) config.RadioSettings {
 	ai := cfg.RangeAIComment
+	trainingOnly := cfg.SRSTrainingOnly
 	return config.RadioSettings{
-		Enabled:    cfg.SRSEnabled,
-		AIComment:  &ai,
-		Exe:        cfg.SRSExe,
-		Freq:       cfg.SRSFreq,
-		Modulation: cfg.SRSModulation,
-		Coalition:  coalitionName(cfg.SRSCoalition),
-		Port:       cfg.SRSPort,
-		Name:       cfg.SRSName,
-		Volume:     cfg.SRSVolume,
-		Speed:      cfg.SRSSpeed,
-		Lang:       cfg.SRSLang,
-		TTS:        cfg.SRSTTS,
-		TTSURL:     cfg.SRSTTSURL,
-		TTSToken:   cfg.SRSTTSToken,
-		TTSModel:   cfg.SRSTTSModel,
-		TTSVoice:   cfg.SRSTTSVoice,
-		TTSFormat:  cfg.SRSTTSFormat,
-		LLMURL:     cfg.SRSLLMURL,
-		LLMToken:   cfg.SRSLLMToken,
-		LLMModel:   cfg.SRSLLMModel,
-		AgentURL:   cfg.SRSAgentURL,
-		AgentToken: cfg.SRSAgentToken,
-		Coalesce:   cfg.SRSCoalesce,
-		Announce:   cfg.SRSAnnounce,
+		Enabled:      cfg.SRSEnabled,
+		AIComment:    &ai,
+		Exe:          cfg.SRSExe,
+		Freq:         cfg.SRSFreq,
+		Modulation:   cfg.SRSModulation,
+		Coalition:    coalitionName(cfg.SRSCoalition),
+		Port:         cfg.SRSPort,
+		Name:         cfg.SRSName,
+		Volume:       cfg.SRSVolume,
+		Speed:        cfg.SRSSpeed,
+		Lang:         cfg.SRSLang,
+		TTS:          cfg.SRSTTS,
+		TTSURL:       cfg.SRSTTSURL,
+		TTSToken:     cfg.SRSTTSToken,
+		TTSModel:     cfg.SRSTTSModel,
+		TTSVoice:     cfg.SRSTTSVoice,
+		TTSFormat:    cfg.SRSTTSFormat,
+		LLMURL:       cfg.SRSLLMURL,
+		LLMToken:     cfg.SRSLLMToken,
+		LLMModel:     cfg.SRSLLMModel,
+		AgentURL:     cfg.SRSAgentURL,
+		AgentToken:   cfg.SRSAgentToken,
+		Coalesce:     cfg.SRSCoalesce,
+		Announce:     cfg.SRSAnnounce,
+		TrainingOnly: &trainingOnly,
 	}
 }
 
@@ -57,6 +59,10 @@ func coalitionName(value int) string {
 
 // srsConfig builds the runtime configuration from the editable settings.
 func (s *Server) srsConfig(r config.RadioSettings) srs.Config {
+	trainingOnly := s.cfg.SRSTrainingOnly
+	if r.TrainingOnly != nil {
+		trainingOnly = *r.TrainingOnly
+	}
 	return srs.Config{
 		Enabled:          r.Enabled,
 		ExePath:          r.Exe,
@@ -89,6 +95,7 @@ func (s *Server) srsConfig(r config.RadioSettings) srs.Config {
 		Timeout:          s.cfg.SRSTimeout,
 		TransmitAtTarget: s.cfg.SRSTransmitAtTarget,
 		Announce:         r.Announce,
+		TrainingOnly:     trainingOnly,
 	}
 }
 
@@ -117,6 +124,10 @@ func (s *Server) handleSRSSettings(w http.ResponseWriter, r *http.Request) {
 		settings := user.Radio
 		if !radioConfigured(settings) {
 			settings = radioFromConfig(s.cfg)
+		}
+		if settings.TrainingOnly == nil {
+			value := s.cfg.SRSTrainingOnly
+			settings.TrainingOnly = &value
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"settings": settings,
@@ -206,6 +217,10 @@ func (s *Server) handleSRSSettings(w http.ResponseWriter, r *http.Request) {
 	incoming.Coalition = strings.ToLower(strings.TrimSpace(incoming.Coalition))
 	if incoming.Coalition == "" {
 		incoming.Coalition = "red"
+	}
+	if incoming.TrainingOnly == nil {
+		value := s.cfg.SRSTrainingOnly
+		incoming.TrainingOnly = &value
 	}
 
 	incoming.Configured = true

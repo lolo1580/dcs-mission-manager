@@ -43,6 +43,12 @@ dcsmanager_range_enabled = true
 dcsmanager_range_host = "127.0.0.1"
 dcsmanager_range_udp_port = 5005
 
+-- Training missions: exact names (case-insensitive), * for a prefix.
+dcsmanager_training_missions = {
+  "Training Mission",
+  "Weapons Practice*",
+}
+
 dcsmanager_range = {
   name = "Practice Range",
   center = { lat = 42.300000, lng = 41.700000 },
@@ -67,6 +73,31 @@ and `RANGE` are available. Hooks have no timer API: the manager's own
 callback, and the range hook throttles that to one attempt every 15 seconds.
 The mission state builds the JSON; the hook owns the LuaSocket UDP socket.
 
+### Training missions vs real missions
+
+The range data and SRS are separate concerns. A mission counts as training when
+either condition is true:
+
+1. its mission state sets `DCSM_TRAINING = true`. Add a **MISSION START → DO
+   SCRIPT** trigger with:
+   ```lua
+   DCSM_TRAINING = true
+   ```
+2. its mission name matches `dcsmanager_training_missions` (exact,
+   case-insensitive; a trailing `*` is a prefix match).
+
+The hook sends `"training": true|false` in the session payload. With
+**Settings → SRS radio & AI → Only announce in training missions** (or
+`DCSMANAGER_SRS_TRAINING_ONLY=true`, the default), SRS stays silent for range
+passes and landings outside those missions. The range is still recorded, so the
+history keeps the flights; only the radio is muted. Training sessions show a
+**Training** badge in the session list.
+
+The map/theatre alone cannot distinguish the two: a real mission can use the
+same Caucasus/Syria terrain. Use the flag or the name list. An older config
+without `dcsmanager_training_missions` still supports the `DCSM_TRAINING` flag;
+the hook reads the config once at DCS start.
+
 A standalone mission script is also available:
 `dcs-lua/Missions/dcsmanager-range.lua`. Add it as a MISSION START → DO SCRIPT
 FILE trigger. It uses the exact MOOSE signatures
@@ -74,8 +105,10 @@ FILE trigger. It uses the exact MOOSE signatures
 `function range:OnAfterStrafeResult(From, Event, To, player, result)`, captures
 the dive angle from `S_EVENT_SHOT`, and sends to `127.0.0.1:5005`. Do not run it
 together with the global hook: both would create a RANGE and score each pass
-twice. If neither LuaSocket nor the GUI bridge is available, copy the payload
-builder into a mission script and desanitise LuaSocket.
+twice. The standalone script has its own `CONFIG.trainingMissions` list; set it
+there when you do not use the hook config. If neither LuaSocket nor the GUI
+bridge is available, copy the payload builder into a mission script and
+desanitise LuaSocket.
 
 Quality mapping: `SHACK`/`EXCELLENT` → excellent, `GOOD` → good,
 `INEFFECTIVE` → fair, `POOR` → poor. A strafing pass marked invalid is a miss;
@@ -93,7 +126,8 @@ One JSON object per datagram (maximum 64 KiB):
     "name": "Weapon Practice",
     "theatre": "Caucasus",
     "aircraft": "FA-18C_hornet",
-    "pilot": "Cellar"
+    "pilot": "Cellar",
+    "training": true
   },
   "pass": {
     "seq": 12,
@@ -153,7 +187,8 @@ from a crash or an older build.
 Open **Settings → SRS radio & AI**. Everything is saved in `settings.json` and
 applied immediately: no environment variable, no restart.
 
-- **Enable SRS announcements** and **one AI comment per pass**.
+- **Enable SRS announcements**, **one AI comment per pass**, and **only
+  announce in training missions**.
 - `DCS-SR-ExternalAudio.exe` path, frequency, modulation, coalition
   (`red` = `-c 1`), SRS port, transmitter name and volume.
 - Voice engine (`http` for Kokoro), speech URL, model, voice (`ff_siwis` /
@@ -206,6 +241,7 @@ explicitly it overrides the stored value.
 | `DCSMANAGER_SRS_TRANSMIT_AT_TARGET` | `true` | Add `-L/-O/-A` at the impact point |
 | `DCSMANAGER_SRS_TIMEOUT` | `30` | Timeout of one external audio call (seconds) |
 | `DCSMANAGER_SRS_ANNOUNCE` | `all` | `all`, `scored` or `poor` |
+| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce in missions flagged as training |
 
 Auto-detection looks in `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
 `%ProgramFiles(x86)%` and `%LOCALAPPDATA%\Programs`, for the usual folder names.
@@ -339,10 +375,11 @@ The repository ships an emitter that speaks the same envelope as the hook:
 node tools/send-range.mjs --kind bomb --distance 96
 node tools/send-range.mjs --kind rocket --count 6 --interval 300
 node tools/send-range.mjs --kind gun
+node tools/send-range.mjs --kind bomb --training true
 ```
 
 It targets `127.0.0.1:5005` by default (`--host`, `--port`, `--count`,
-`--interval`). The HTTP fallback does the same:
+`--interval`, `--training`). The HTTP fallback does the same:
 
 ```bash
 curl -X POST http://127.0.0.1:8080/api/range/ingest \

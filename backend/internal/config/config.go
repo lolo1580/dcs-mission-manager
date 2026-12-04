@@ -140,6 +140,9 @@ type Config struct {
 	SRSTimeout          time.Duration
 	SRSTransmitAtTarget bool
 	SRSAnnounce         string
+	// SRSTrainingOnly mutes range and landing calls outside a mission flagged
+	// as training.
+	SRSTrainingOnly bool
 }
 
 // EmailRecovery reports whether password-reset emails can be sent.
@@ -307,6 +310,7 @@ func Load() Config {
 		SRSTimeout:          envDuration("DCSMANAGER_SRS_TIMEOUT", 30*time.Second),
 		SRSTransmitAtTarget: envBool("DCSMANAGER_SRS_TRANSMIT_AT_TARGET", true),
 		SRSAnnounce:         strings.ToLower(env("DCSMANAGER_SRS_ANNOUNCE", "all")),
+		SRSTrainingOnly:     envBool("DCSMANAGER_SRS_TRAINING_ONLY", true),
 	}
 	if cfg.Mode == "server" {
 		// The server container never receives DCS telemetry and has no sound

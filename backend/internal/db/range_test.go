@@ -16,6 +16,7 @@ func TestRangeSessionsAndPasses(t *testing.T) {
 		Theatre:   "Caucasus",
 		Aircraft:  "FA-18C_hornet",
 		PilotName: "Cellar",
+		Training:  true,
 		StartedAt: 1_790_000_000_000,
 	})
 	if err != nil {
@@ -23,6 +24,9 @@ func TestRangeSessionsAndPasses(t *testing.T) {
 	}
 	if session.ID == 0 {
 		t.Fatal("session has no id")
+	}
+	if !session.Training {
+		t.Fatal("training flag was not persisted")
 	}
 
 	first, err := d.SaveRangePass(session.ID, model.RangePass{

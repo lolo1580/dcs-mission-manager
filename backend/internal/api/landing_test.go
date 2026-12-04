@@ -36,6 +36,7 @@ func landingPayload(uid, airfield string, sink float64) []byte {
 			Pilot:     "Cellar",
 			Callsign:  "Colt 1-1",
 			StartedAt: time.Now().UnixMilli(),
+			Training:  true,
 		},
 		Landing: landing.LandingPayload{
 			UID:      uid,
@@ -124,5 +125,8 @@ func TestLandingOverviewAndRecent(t *testing.T) {
 	}
 	if len(recent.Landings) != 1 || recent.Latest == nil || recent.Latest.Airfield != "Kutaisi" {
 		t.Fatalf("recent = %+v", recent)
+	}
+	if !recent.Latest.Training {
+		t.Fatal("training flag missing from the API response")
 	}
 }

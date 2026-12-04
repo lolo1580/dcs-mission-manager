@@ -56,6 +56,9 @@ type Config struct {
 	Timeout          time.Duration
 	TransmitAtTarget bool
 	Announce         string // all, scored, poor
+	// TrainingOnly mutes range and landing calls outside a mission flagged as
+	// training (DCSM_TRAINING or the DCS-side mission name list).
+	TrainingOnly bool
 }
 
 // withDefaults fills every zero value with the documented default.
@@ -197,6 +200,9 @@ func (a *Announcer) Announce(session model.RangeSession, pass model.RangePass) {
 	if a == nil || !a.cfg.Enabled {
 		return
 	}
+	if a.cfg.TrainingOnly && !session.Training {
+		return
+	}
 	if !a.cfg.wants(pass) {
 		return
 	}
@@ -212,6 +218,18 @@ func (a *Announcer) Say(text string) {
 		text = "DCS Manager, test radio, five by five."
 	}
 	a.enqueue(job{text: text})
+}
+
+// SayLanding enqueues the touchdown call, using the announcer's current
+// language and respecting the TrainingOnly setting.
+func (a *Announcer) SayLanding(l model.Landing) {
+	if a == nil || !a.cfg.Enabled {
+		return
+	}
+	if a.cfg.TrainingOnly && !l.Training {
+		return
+	}
+	a.Say(LandingPhrase(l, a.cfg.Lang))
 }
 
 func (a *Announcer) enqueue(j job) {

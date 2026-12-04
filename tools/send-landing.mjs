@@ -7,7 +7,7 @@
 //   node tools/send-landing.mjs [--host 127.0.0.1] [--port 5006]
 //                               [--sink 1.2] [--roll 2] [--pitch 8]
 //                               [--speed 65] [--airfield Kutaisi]
-//                               [--count 1] [--interval 1000]
+//                               [--count 1] [--interval 1000] [--training true]
 //
 // Examples:
 //   node tools/send-landing.mjs --sink 1.2 --roll 2
@@ -39,6 +39,7 @@ const speed = number('speed', 65);
 const airfield = arg('airfield', 'Kutaisi');
 const count = Math.max(1, Number(arg('count', 1)));
 const interval = Math.max(0, Number(arg('interval', 1000)));
+const training = arg('training', 'false') === 'true';
 
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   console.error(`invalid port: ${arg('port', 5006)} (expected 1..65535)`);
@@ -76,6 +77,7 @@ function payload() {
       pilot: 'Test Pilot',
       callsign: 'Colt 1-1',
       startedAt: Date.now(),
+      training,
     },
     landing: {
       uid: `${sessionUID}-${seq}`,

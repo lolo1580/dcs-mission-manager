@@ -1,5 +1,8 @@
 # Landings - touchdown scoring
 
+Rows from a training mission carry a **Training** badge in the latest card and
+history table, so training and live sorties are visible side by side.
+
 The landing log scores every touchdown from the aircraft state at
 `S_EVENT_LAND`: sink rate, roll, pitch and speed, plus the airfield reported by
 DCS. It is stored in SQLite, shown in the **Landings** tab, announced on SRS and
@@ -42,7 +45,18 @@ Landing keys in `Saved Games\DCS\Config\dcsmanager-range.cfg`:
 ```lua
 dcsmanager_landing_enabled = true
 dcsmanager_landing_udp_port = 5006
+
+-- Training missions: exact names (case-insensitive), * for a prefix.
+dcsmanager_training_missions = {
+  "Training Mission",
+  "Weapons Practice*",
+}
 ```
+
+A mission is training when it sets `DCSM_TRAINING = true` (MISSION START → DO
+SCRIPT) or when its name matches the list. The flag is read on every event, so
+it may be set by a mission trigger after DCS starts. An older config without
+the list still supports the flag; the hook reads the config at DCS start.
 
 `dcsmanager_range_enabled` only controls the range scoring. Landings continue
 when it is `false`, as long as `dcsmanager_landing_enabled` is not `false`.
@@ -68,7 +82,8 @@ One JSON object per datagram:
     "aircraft": "FA-18C_hornet",
     "pilot": "Cellar",
     "callsign": "Cellar",
-    "startedAt": 1796243824000
+    "startedAt": 1796243824000,
+    "training": true
   },
   "landing": {
     "uid": "landing-range-1796243824-3",
@@ -140,7 +155,9 @@ from a crash or an older build.
 
 ## SRS
 
-When SRS is enabled, each touchdown is spoken through the existing announcer:
+When SRS is enabled, each touchdown is spoken through the existing announcer.
+With **Only announce in training missions** (default), a touchdown outside a
+training mission is stored but not spoken; the same applies to range passes.
 
 ```
 Colt 1-1, landing, 236 feet per minute, roll 2 degrees, Kutaisi, excellent landing.
@@ -162,6 +179,7 @@ queue, Kokoro/SAPI voice and Windows agent settings as the range announcer; see
 |---|---|---|
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | Landing ingestion address |
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the listener (forced off in server mode) |
+| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce range/landing calls in training missions |
 
 The SRS variables are shared with the range; `DCSMANAGER_SRS_ENABLED` must be
 `true` for spoken calls.
@@ -198,6 +216,7 @@ The repository ships a UDP emitter:
 node tools/send-landing.mjs --sink 1.2 --roll 2 --airfield Kutaisi
 node tools/send-landing.mjs --sink 5.5 --roll 9 --airfield Batumi
 node tools/send-landing.mjs --count 3 --interval 500
+node tools/send-landing.mjs --training true
 ```
 
 It targets `127.0.0.1:5006` (`--host`, `--port`, `--count`, `--interval`).

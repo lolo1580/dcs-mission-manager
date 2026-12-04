@@ -1103,6 +1103,7 @@ const en = {
   'srs.general': 'General',
   'srs.enabled': 'Enable SRS announcements',
   'srs.aiComment': 'One AI comment per pass',
+  'srs.trainingOnly': 'Only announce in training missions',
   'srs.exe': 'DCS-SR-ExternalAudio.exe',
   'srs.radio': 'Radio',
   'srs.freq': 'Frequency (MHz)',
@@ -1196,6 +1197,7 @@ const en = {
   'landing.g.poor': 'Poor',
   'landing.g.hard': 'Hard',
   'landing.g.none': 'Unscored',
+  'training.badge': 'Training',
 };
 
 const fr = {
@@ -2244,6 +2246,7 @@ const fr = {
   'srs.general': 'Général',
   'srs.enabled': 'Activer les annonces SRS',
   'srs.aiComment': 'Un commentaire IA par passe',
+  'srs.trainingOnly': 'Annoncer uniquement en mission d’entraînement',
   'srs.exe': 'DCS-SR-ExternalAudio.exe',
   'srs.radio': 'Radio',
   'srs.freq': 'Fréquence (MHz)',
@@ -2337,6 +2340,7 @@ const fr = {
   'landing.g.poor': 'À reprendre',
   'landing.g.hard': 'Dur',
   'landing.g.none': 'Non noté',
+  'training.badge': 'Entraînement',
 };
 
 const DICTS = { en, fr };

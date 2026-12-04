@@ -418,6 +418,7 @@ func Run(onReady func(addr string)) error {
 		Timeout:          cfg.SRSTimeout,
 		TransmitAtTarget: cfg.SRSTransmitAtTarget,
 		Announce:         cfg.SRSAnnounce,
+		TrainingOnly:     cfg.SRSTrainingOnly,
 	})
 	srv.SetSRS(radio)
 	log.Printf("srs: enabled=%v, %s %s (coalition %d), exe found=%v",
@@ -465,7 +466,7 @@ func Run(onReady func(addr string)) error {
 			landingListener := landing.NewListener(database)
 			landingListener.SetOnLanding(func(item model.Landing) {
 				if radio != nil {
-					radio.Say(srs.LandingPhrase(item, cfg.SRSLang))
+					radio.SayLanding(item)
 				}
 				srv.BroadcastMessage(map[string]any{"type": "landing", "landing": item})
 			})

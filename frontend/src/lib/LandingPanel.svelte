@@ -82,7 +82,10 @@
               <strong>#{$landingLatest.score} · {$t(gradeKey($landingLatest.grade))}</strong>
               <span class={`badge ${$landingLatest.grade}`}>{$t(gradeKey($landingLatest.grade))}</span>
             </div>
-            <p class="meta">{$landingLatest.airfield || '—'} · {$landingLatest.aircraft || '—'} · {moment($landingLatest.realTs)}</p>
+            <p class="meta">
+              {$landingLatest.airfield || '—'} · {$landingLatest.aircraft || '—'} · {moment($landingLatest.realTs)}
+              {#if $landingLatest.training}<span class="badge training">{$t('training.badge')}</span>{/if}
+            </p>
             <div class="last-stats">
               <span><b>{num($landingLatest.sinkFpm)}</b>ft/min</span>
               <span><b>{num(Math.abs($landingLatest.rollDeg), 1)}°</b>{$t('landing.roll')}</span>
@@ -143,7 +146,7 @@
                 {#each $landingRecent as item (item.id)}
                   <tr>
                     <td class="muted">{moment(item.realTs)}</td>
-                    <td>{item.airfield || '—'}</td>
+                    <td>{item.airfield || '—'}{#if item.training}<span class="badge training">{$t('training.badge')}</span>{/if}</td>
                     <td>{item.aircraft || '—'}</td>
                     <td class="right">{num(item.sinkFpm)}</td>
                     <td class="right">{num(Math.abs(item.rollDeg), 1)}°</td>
@@ -204,4 +207,5 @@
   .right { text-align: right; font-variant-numeric: tabular-nums; }
   .badge { padding: 0.05rem 0.35rem; border-radius: 999px; font-size: 0.68rem; color: #0b0f14; }
   .badge.excellent { background: #3fb950; } .badge.good { background: #58a6ff; } .badge.fair { background: #d29922; } .badge.poor { background: #db6d28; } .badge.hard { background: #f85149; }
+  .badge.training { margin-left: 0.35rem; background: var(--border); color: var(--text); font-weight: 500; }
 </style>

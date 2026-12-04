@@ -22,6 +22,8 @@ type Landing struct {
 	Score   int    `json:"score"`
 	Grade   string `json:"grade"`
 	Bounced bool   `json:"bounced,omitempty"`
+	// Training is true when the DCS mission was flagged as training.
+	Training bool `json:"training,omitempty"`
 
 	RealTS    int64 `json:"realTs"`
 	CreatedAt int64 `json:"createdAt,omitempty"`

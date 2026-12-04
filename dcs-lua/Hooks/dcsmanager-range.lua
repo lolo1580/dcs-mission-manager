@@ -35,6 +35,7 @@ do
     udpPort = 5005,
     landingPort = 5006,
     range = nil,
+    trainingMissions = {},
   }
 
   if lfs and lfs.writedir then
@@ -54,6 +55,9 @@ do
           cfg.landingEnabled = env.dcsmanager_landing_enabled
         end
         cfg.range = env.dcsmanager_range or cfg.range
+        local missions = env.dcsmanager_training_missions
+        if type(missions) == "string" then missions = { missions } end
+        if type(missions) == "table" then cfg.trainingMissions = missions end
       else
         say("config error: " .. tostring(err))
       end
@@ -156,6 +160,26 @@ local missionName = (env and env.mission and env.mission.name)
   or (Sim and Sim.getMissionName and Sim.getMissionName()) or "Mission"
 local theatre = (env and env.mission and env.mission.theatre) or ""
 local missionStart = math.floor(timer.getAbsTime())
+
+-- A mission is a training mission when it sets DCSM_TRAINING = true (MISSION
+-- START -> DO SCRIPT) or when its name matches dcsmanager_training_missions.
+-- Exact match is case-insensitive; an entry ending in * is a prefix match.
+local function isTrainingMission()
+  if _G.DCSM_TRAINING == true then return true end
+  local name = string.lower(tostring(missionName or ""))
+  for _, pattern in ipairs(CFG.trainingMissions or {}) do
+    local p = string.lower(tostring(pattern))
+    if p ~= "" then
+      if p:sub(-1) == "*" then
+        if name:sub(1, #p - 1) == p:sub(1, -2) then return true end
+      elseif name == p then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 -- The GUI hook passes a wall-clock UID. Mission time restarts at zero on every
 -- mission, so using it alone made two different missions share a session and
 -- their seq numbers collide.
@@ -281,6 +305,7 @@ if CFG.landingEnabled ~= false and not _G.DCSM_LANDING_READY
           pilot = player,
           callsign = player,
           startedAt = CFG.startedAt,
+          training = isTrainingMission(),
         },
         landing = {
           uid = "landing-" .. sessionUID .. "-" .. landingSeq,
@@ -378,6 +403,7 @@ function range:OnAfterImpact(From, Event, To, result)
       pilot = result.player,
       callsign = result.player,
       startedAt = CFG.startedAt,
+      training = isTrainingMission(),
     },
     pass = {
       seq = seq,
@@ -417,6 +443,7 @@ function range:OnAfterStrafeResult(From, Event, To, player, result)
       pilot = result.player,
       callsign = result.player,
       startedAt = CFG.startedAt,
+      training = isTrainingMission(),
     },
     pass = {
       seq = seq,
@@ -458,6 +485,7 @@ return "ok"
       udpPort = cfg.udpPort,
       landingPort = cfg.landingPort,
       range = cfg.range,
+      trainingMissions = cfg.trainingMissions,
       sessionUid = string.format("range-%d", now),
       startedAt = now * 1000,
     }

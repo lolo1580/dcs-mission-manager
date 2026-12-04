@@ -6,7 +6,7 @@
 // Usage:
 //   node tools/send-range.mjs [--host 127.0.0.1] [--port 5005]
 //                             [--kind bomb|rocket|gun] [--distance 96]
-//                             [--count 1] [--interval 1000]
+//                             [--count 1] [--interval 1000] [--training true]
 //
 // Examples:
 //   node tools/send-range.mjs --kind bomb --distance 96
@@ -26,6 +26,7 @@ const kind = String(arg('kind', 'bomb')).toLowerCase();
 const distance = Number(arg('distance', 96.4));
 const count = Math.max(1, Number(arg('count', 1)));
 const interval = Math.max(0, Number(arg('interval', 1000)));
+const training = arg('training', 'false') === 'true';
 
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   console.error(`invalid port: ${arg('port', 5005)} (expected 1..65535)`);
@@ -84,6 +85,7 @@ function payload() {
       aircraft: 'FA-18C_hornet',
       pilot: 'Test Pilot',
       startedAt,
+      training,
     },
     pass,
   };

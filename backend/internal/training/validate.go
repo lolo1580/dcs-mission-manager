@@ -25,6 +25,9 @@ type SessionPayload struct {
 	Pilot     string `json:"pilot,omitempty"`
 	Callsign  string `json:"callsign,omitempty"`
 	StartedAt int64  `json:"startedAt,omitempty"`
+	// Training marks a mission explicitly flagged with DCSM_TRAINING or matched
+	// by the DCS-side training mission name list.
+	Training bool `json:"training,omitempty"`
 }
 
 type PassPayload struct {
@@ -272,6 +275,7 @@ func (e Envelope) ToSession() model.RangeSession {
 		PilotName: e.Session.Pilot,
 		Callsign:  e.Session.Callsign,
 		StartedAt: e.Session.StartedAt,
+		Training:  e.Session.Training,
 	}
 }
 

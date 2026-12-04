@@ -332,7 +332,10 @@
           <ul class="sessions">
             {#each $rangeSessions as session}
               <li>
-                <span class="name">{session.name || session.uid}</span>
+                <span class="name">
+                  {session.name || session.uid}
+                  {#if session.training}<span class="training-badge">{$t('training.badge')}</span>{/if}
+                </span>
                 <span class="muted">{session.aircraft || '—'} · {session.pilot || '—'}</span>
                 <span class="muted">{moment(session.startedAt)}</span>
                 <span>{session.passCount} {$t('range.passes')}</span>
@@ -542,6 +545,7 @@
     border-bottom: 1px solid var(--border);
   }
   .sessions .name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sessions .training-badge { margin-left: 0.35rem; padding: 0.02rem 0.3rem; border-radius: 999px; background: var(--border); color: var(--muted); font-size: 0.62rem; text-transform: uppercase; }
 
   .srs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem; margin: 0 0 0.5rem; }
   .srs-grid dt { font-size: 0.7rem; color: var(--muted); }

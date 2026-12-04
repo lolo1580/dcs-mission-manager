@@ -78,6 +78,16 @@ func (s *Switcher) Say(text string) {
 	}
 }
 
+// SayLanding forwards a touchdown announcement that respects TrainingOnly.
+func (s *Switcher) SayLanding(l model.Landing) {
+	s.mu.RLock()
+	current := s.current
+	s.mu.RUnlock()
+	if current != nil {
+		current.SayLanding(l)
+	}
+}
+
 // Status reports the current configuration and counters.
 func (s *Switcher) Status() Status {
 	s.mu.RLock()

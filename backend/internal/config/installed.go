@@ -76,6 +76,9 @@ type RadioSettings struct {
 	AgentToken string  `json:"agentToken,omitempty"`
 	Coalesce   string  `json:"coalesce,omitempty"`
 	Announce   string  `json:"announce,omitempty"`
+	// TrainingOnly defaults to true; a pointer keeps an old settings.json
+	// without the key from silently muting or unmuting the radio.
+	TrainingOnly *bool `json:"trainingOnly,omitempty"`
 }
 
 type UserSettings struct {
@@ -213,6 +216,9 @@ func ApplyRadioSettings(cfg *Config, settings UserSettings) {
 	}
 	if !set("DCSMANAGER_RANGE_AI_COMMENT") && r.AIComment != nil {
 		cfg.RangeAIComment = *r.AIComment
+	}
+	if !set("DCSMANAGER_SRS_TRAINING_ONLY") && r.TrainingOnly != nil {
+		cfg.SRSTrainingOnly = *r.TrainingOnly
 	}
 	if !set("DCSMANAGER_SRS_EXE") && r.Exe != "" {
 		cfg.SRSExe = r.Exe

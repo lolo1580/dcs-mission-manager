@@ -153,6 +153,7 @@ func (s *Server) handleLandingSimulate(w http.ResponseWriter, r *http.Request) {
 			Pilot:     "Cellar",
 			Callsign:  defaultValue(req.Callsign, "Colt 1-1"),
 			StartedAt: time.Now().UnixMilli(),
+			Training:  true,
 		},
 		Landing: landing.LandingPayload{
 			UID:      uid,

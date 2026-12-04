@@ -50,6 +50,7 @@
       agentToken: settings.agentToken ?? '',
       coalesce: settings.coalesce ?? 'aggregate',
       announce: settings.announce ?? 'all',
+      trainingOnly: settings.trainingOnly ?? true,
     };
   }
 
@@ -124,6 +125,7 @@
       <div class="checks">
         <label><input type="checkbox" bind:checked={form.enabled} /> {$t('srs.enabled')}</label>
         <label><input type="checkbox" bind:checked={form.aiComment} /> {$t('srs.aiComment')}</label>
+        <label><input type="checkbox" bind:checked={form.trainingOnly} /> {$t('srs.trainingOnly')}</label>
       </div>
       <label class="wide">
         <span>{$t('srs.exe')}</span>
@@ -322,7 +324,7 @@
   .grid .hint { grid-column: 1 / -1; margin: 0; }
   label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.72rem; color: var(--muted); }
   label.wide { grid-column: 1 / -1; }
-  .checks { display: flex; gap: 1rem; margin-bottom: 0.5rem; }
+  .checks { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.5rem; }
   .checks label { flex-direction: row; align-items: center; gap: 0.35rem; }
   input, select { padding: 0.3rem 0.45rem; font-size: 0.78rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
   .actions { display: flex; gap: 0.5rem; }

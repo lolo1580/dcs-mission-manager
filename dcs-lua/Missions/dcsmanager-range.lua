@@ -9,6 +9,8 @@
   both at once, or two RANGE objects will score the same pass.
 
   Edit CONFIG below (coordinates in decimal degrees, distances in metres).
+  Set DCSM_TRAINING = true in the mission state, or add the mission name to
+  CONFIG.trainingMissions, so SRS can restrict itself to training missions.
   Exact MOOSE handler signatures:
     function range:OnAfterImpact(From, Event, To, result, player)
     function range:OnAfterStrafeResult(From, Event, To, player, result)
@@ -20,6 +22,14 @@ do
     host = "127.0.0.1",
     port = 5005,
     landingPort = 5006,
+
+    -- Missions whose name matches one of these entries are training missions.
+    -- Exact match, case-insensitive; append * for a prefix match. The
+    -- DCSM_TRAINING = true flag in the mission also marks it as training.
+    trainingMissions = {
+      -- "Training Mission",
+      -- "Weapons Practice*",
+    },
 
     name = "Practice Range",
     center = { lat = 42.300000, lng = 41.700000 },
@@ -116,6 +126,24 @@ do
   local missionName = (env and env.mission and env.mission.name)
     or (Sim and Sim.getMissionName and Sim.getMissionName()) or "Mission"
   local theatre = (env and env.mission and env.mission.theatre) or ""
+
+  local function isTrainingMission()
+    if _G.DCSM_TRAINING == true then return true end
+    local name = string.lower(tostring(missionName or ""))
+    local patterns = CONFIG.trainingMissions or {}
+    if type(patterns) == "string" then patterns = { patterns } end
+    for _, pattern in ipairs(patterns) do
+      local p = string.lower(tostring(pattern))
+      if p ~= "" then
+        if p:sub(-1) == "*" then
+          if name:sub(1, #p - 1) == p:sub(1, -2) then return true end
+        elseif name == p then
+          return true
+        end
+      end
+    end
+    return false
+  end
   local startedAt = nil
   local clock = wallNow()
   if clock then startedAt = clock * 1000 end
@@ -261,6 +289,7 @@ do
         pilot = result.player,
         callsign = result.player,
         startedAt = startedAt,
+        training = isTrainingMission(),
       },
       pass = {
         seq = seq,
@@ -301,6 +330,7 @@ do
         pilot = result.player,
         callsign = result.player,
         startedAt = startedAt,
+        training = isTrainingMission(),
       },
       pass = {
         seq = seq,
@@ -392,6 +422,7 @@ do
             pilot = player,
             callsign = player,
             startedAt = startedAt,
+            training = isTrainingMission(),
           },
           landing = {
             uid = "landing-" .. sessionUID .. "-" .. landingSeq,

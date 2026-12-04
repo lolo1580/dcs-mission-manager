@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestApplyRadioTrainingOnly(t *testing.T) {
+	t.Setenv("DCSMANAGER_SRS_TRAINING_ONLY", "")
+	disabled := false
+	cfg := Config{SRSTrainingOnly: true}
+	ApplyRadioSettings(&cfg, UserSettings{Radio: RadioSettings{TrainingOnly: &disabled}})
+	if cfg.SRSTrainingOnly {
+		t.Fatal("saved trainingOnly=false was not applied")
+	}
+
+	t.Setenv("DCSMANAGER_SRS_TRAINING_ONLY", "true")
+	cfg = Config{SRSTrainingOnly: true}
+	ApplyRadioSettings(&cfg, UserSettings{Radio: RadioSettings{TrainingOnly: &disabled}})
+	if !cfg.SRSTrainingOnly {
+		t.Fatal("explicit environment variable must win over the saved value")
+	}
+}
+
 func TestInstalledDefaultsAndEnvironmentPriority(t *testing.T) {
 	for _, key := range []string{"DCSMANAGER_DB_PATH", "DCSMANAGER_CHARTS_DIR", "DCSMANAGER_CATEGORIES", "DCSMANAGER_SAVED_GAMES", "DCSMANAGER_DCS_INSTALL"} {
 		t.Setenv(key, "")

@@ -29,12 +29,12 @@ func (d *DB) SaveLanding(l model.Landing) (model.Landing, bool, error) {
 	result, err := d.sql.Exec(
 		`INSERT INTO landing_scores(uid, mission_id, session_uid, aircraft, pilot_name,
 		   callsign, airfield, runway, sink_mps, sink_fpm, roll_deg, pitch_deg, speed_mps,
-		   score, grade, bounced, real_ts, created_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		   score, grade, bounced, training, real_ts, created_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(uid) DO NOTHING`,
 		l.UID, nullInt(l.MissionID), l.SessionUID, l.Aircraft, l.PilotName,
 		l.Callsign, l.Airfield, l.Runway, l.SinkMps, l.SinkFpm, l.RollDeg,
-		l.PitchDeg, l.SpeedMps, l.Score, l.Grade, boolInt(l.Bounced),
+		l.PitchDeg, l.SpeedMps, l.Score, l.Grade, boolInt(l.Bounced), boolInt(l.Training),
 		l.RealTS, l.CreatedAt,
 	)
 	if err != nil {
@@ -119,13 +119,13 @@ func (d *DB) PurgeSimulatedLandings() (int64, error) {
 
 const landingSelect = `SELECT id, uid, COALESCE(mission_id,0), session_uid, aircraft,
 	pilot_name, callsign, airfield, runway, sink_mps, sink_fpm, roll_deg, pitch_deg,
-	speed_mps, score, grade, bounced, real_ts, created_at FROM landing_scores`
+	speed_mps, score, grade, bounced, training, real_ts, created_at FROM landing_scores`
 
 func scanLanding(row interface{ Scan(...any) error }) (model.Landing, error) {
 	var l model.Landing
 	err := row.Scan(&l.ID, &l.UID, &l.MissionID, &l.SessionUID, &l.Aircraft,
 		&l.PilotName, &l.Callsign, &l.Airfield, &l.Runway, &l.SinkMps, &l.SinkFpm,
 		&l.RollDeg, &l.PitchDeg, &l.SpeedMps, &l.Score, &l.Grade, &l.Bounced,
-		&l.RealTS, &l.CreatedAt)
+		&l.Training, &l.RealTS, &l.CreatedAt)
 	return l, err
 }

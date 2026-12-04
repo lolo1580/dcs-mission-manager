@@ -11,6 +11,9 @@ type RangeSession struct {
 	Aircraft  string `json:"aircraft,omitempty"`
 	PilotName string `json:"pilot,omitempty"`
 	Callsign  string `json:"callsign,omitempty"`
+	// Training is true when the DCS mission was flagged as training (explicit
+	// DCSM_TRAINING flag or a name in the training mission list).
+	Training  bool   `json:"training,omitempty"`
 	StartedAt int64  `json:"startedAt"`
 	EndedAt   int64  `json:"endedAt,omitempty"`
 	Notes     string `json:"notes,omitempty"`

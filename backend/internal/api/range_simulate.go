@@ -275,6 +275,7 @@ func buildSimulationPayload(kind, uid string, req simulateRequest) ([]byte, mode
 		Name:      "Auto-test",
 		Theatre:   "Caucasus",
 		Aircraft:  aircraft,
+		Training:  true,
 		PilotName: "Cellar",
 		Callsign:  callsign,
 		StartedAt: now,
@@ -302,6 +303,7 @@ func buildSimulationPayload(kind, uid string, req simulateRequest) ([]byte, mode
 			Pilot:     session.PilotName,
 			Callsign:  session.Callsign,
 			StartedAt: session.StartedAt,
+			Training:  true,
 		},
 	}
 	if kind == "gun" {

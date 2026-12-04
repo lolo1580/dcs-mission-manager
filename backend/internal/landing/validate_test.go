@@ -10,6 +10,7 @@ func validEnvelope() Envelope {
 		Type: "landing",
 		Session: SessionPayload{
 			UID: "session-1", Aircraft: "FA-18C_hornet", Pilot: "Cellar", Callsign: "Colt 1-1",
+			Training: true,
 		},
 		Landing: LandingPayload{
 			UID: "landing-1", Aircraft: "FA-18C_hornet", Pilot: "Cellar", Callsign: "Colt 1-1",
@@ -32,6 +33,9 @@ func TestNormalizeLandingComputesGrade(t *testing.T) {
 	}
 	if item.SinkFpm < 200 || item.SinkFpm > 260 {
 		t.Fatalf("sink fpm = %v", item.SinkFpm)
+	}
+	if !item.Training {
+		t.Fatal("training flag was not carried to the model")
 	}
 }
 

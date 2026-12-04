@@ -147,6 +147,34 @@ func TestParseCoalition(t *testing.T) {
 	}
 }
 
+func TestTrainingOnlyMutesNonTraining(t *testing.T) {
+	a := New(Config{Enabled: true, TrainingOnly: true})
+	a.Announce(model.RangeSession{Training: false}, samplePass())
+	if got := len(a.queue); got != 0 {
+		t.Fatalf("non-training pass queued %d announcement(s)", got)
+	}
+	a.Announce(model.RangeSession{Training: true}, samplePass())
+	if got := len(a.queue); got != 1 {
+		t.Fatalf("training pass queued %d announcement(s)", got)
+	}
+	a.SayLanding(model.Landing{Training: false, SinkFpm: 200})
+	if got := len(a.queue); got != 1 {
+		t.Fatalf("non-training landing queued %d announcement(s)", got)
+	}
+	a.SayLanding(model.Landing{Training: true, SinkFpm: 200})
+	if got := len(a.queue); got != 2 {
+		t.Fatalf("training landing queued %d announcement(s)", got)
+	}
+}
+
+func TestTrainingOnlyOffAllowsEverything(t *testing.T) {
+	a := New(Config{Enabled: true})
+	a.Announce(model.RangeSession{Training: false}, samplePass())
+	if got := len(a.queue); got != 1 {
+		t.Fatalf("queued %d announcement(s), want 1", got)
+	}
+}
+
 func TestCoalescingHelpers(t *testing.T) {
 	first := samplePass()
 	first.DistanceM = 10

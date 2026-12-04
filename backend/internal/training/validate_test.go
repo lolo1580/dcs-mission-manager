@@ -17,6 +17,7 @@ func bombEnvelope() Envelope {
 			Aircraft:  "FA-18C_hornet",
 			Pilot:     "Cellar",
 			StartedAt: 1_790_000_000_000,
+			Training:  true,
 		},
 		Pass: PassPayload{
 			Seq:          1,
@@ -34,6 +35,16 @@ func bombEnvelope() Envelope {
 			IASReleaseMs: 148,
 			RealTS:       1_790_000_100_000,
 		},
+	}
+}
+
+func TestToSessionCarriesTraining(t *testing.T) {
+	env := bombEnvelope()
+	if err := NormalizeEnvelope(&env, time.Now()); err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	if session := env.ToSession(); !session.Training {
+		t.Fatal("training flag was not carried to the model")
 	}
 }
 

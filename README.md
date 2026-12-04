@@ -35,8 +35,8 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Debriefings | ✅ Phase 3 | Network transfer of `debrief.log`, Lua parser and retained history, merged with missions in the **Flights** page with the full event timeline |
 | Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status and recent checklists |
 | Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
-| Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP 50/90, grade distribution, systematic bias, one persisted LiteLLM comment per pass, Kokoro TTS, SRS radio calls (local or Windows agent) and MCP tools. Desktop ingestion; a Linux backend can use the Windows agent; see [docs/range.md](docs/range.md) |
-| Landings | ✅ New | Touchdown score from sink rate, roll and pitch, captured from `S_EVENT_LAND`; history, grade distribution, auto-test and SRS call. Desktop only; see [docs/landing.md](docs/landing.md) |
+| Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP 50/90, grade distribution, systematic bias, one persisted LiteLLM comment per pass, Kokoro TTS, SRS radio calls (training missions only by default, local or Windows agent) and MCP tools. Desktop ingestion; a Linux backend can use the Windows agent; see [docs/range.md](docs/range.md) |
+| Landings | ✅ New | Touchdown score from sink rate, roll and pitch, captured from `S_EVENT_LAND`; history, training badge, grade distribution, auto-test and training-gated SRS call. Desktop only; see [docs/landing.md](docs/landing.md) |
 | Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, synchronised favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |
 | Aerodromes | ✅ Phase 6 | Read from DCS's own terrain files: **220 airfields listed, 146 mappable** across 6 installed maps, with Tower/TACAN/ILS/VOR/RSBN/NDB, and their charts. A bundled dataset covers Caucasus and Cold War Germany when DCS cannot be read |
@@ -211,6 +211,7 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the landing listener (forced off in server mode) |
 | `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM sentence per pass |
 | `DCSMANAGER_SRS_ENABLED` | `false` | Radio announcements through `DCS-SR-ExternalAudio.exe` (desktop only; full list in [docs/range.md](docs/range.md)) |
+| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce range/landing calls in missions flagged as training |
 | `DCSMANAGER_SRS_AGENT_URL` | *(empty)* | Windows SRS agent for a Linux backend (`dcsmanager srs-agent`) |
 | `DCSMANAGER_DB_PATH` | `./data/dcsmanager.db` | SQLite database path |
 | `DCSMANAGER_MODE` | `desktop` | `server` runs the multi-user web application without DCS ingestion |

@@ -1,5 +1,9 @@
 # Atterrissages - notation du touché
 
+Les lignes issues d'une mission d'entraînement portent un badge
+**Entraînement** dans la carte du dernier touché et l'historique, pour
+distinguer les vols d'entraînement des sorties réelles.
+
 Le journal des atterrissages note chaque touché à partir de l'état de l'avion
 au moment de `S_EVENT_LAND` : taux de descente, roulis, assiette et vitesse,
 plus l'aérodrome rapporté par DCS. Les données sont stockées en SQLite,
@@ -44,7 +48,19 @@ Clés d'atterrissage dans `Saved Games\DCS\Config\dcsmanager-range.cfg` :
 ```lua
 dcsmanager_landing_enabled = true
 dcsmanager_landing_udp_port = 5006
+
+-- Missions d'entraînement : noms exacts (insensible à la casse), * pour un préfixe.
+dcsmanager_training_missions = {
+  "Mission d'entraînement",
+  "Weapons Practice*",
+}
 ```
+
+Une mission est d'entraînement si elle définit `DCSM_TRAINING = true`
+(MISSION START → DO SCRIPT) ou si son nom correspond à la liste. Le flag est lu
+à chaque événement : un trigger de mission peut donc le définir après le
+démarrage de DCS. Un ancien fichier sans liste accepte quand même le flag ; le
+hook lit la config au démarrage de DCS.
 
 `dcsmanager_range_enabled` ne contrôle que le camp de tir. Les atterrissages
 continuent quand il vaut `false`, tant que `dcsmanager_landing_enabled` n'est
@@ -70,7 +86,8 @@ Un objet JSON par datagramme :
     "aircraft": "FA-18C_hornet",
     "pilot": "Cellar",
     "callsign": "Cellar",
-    "startedAt": 1796243824000
+    "startedAt": 1796243824000,
+    "training": true
   },
   "landing": {
     "uid": "landing-range-1796243824-3",
@@ -144,7 +161,10 @@ d'un crash ou d'une ancienne version.
 
 ## SRS
 
-Quand SRS est activé, chaque touché est annoncé par l'annonceur existant :
+Quand SRS est activé, chaque touché est annoncé par l'annonceur existant. Avec
+**Annoncer uniquement en mission d'entraînement** (défaut), un touché hors
+mission d'entraînement est enregistré mais pas annoncé ; idem pour les passes
+du camp de tir.
 
 ```
 Colt 1-1, landing, 236 feet per minute, roll 2 degrees, Kutaisi, excellent landing.
@@ -166,6 +186,7 @@ voir [range.fr.md](range.fr.md).
 |---|---|---|
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | Adresse d'ingestion des atterrissages |
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Active le listener (forcé à l'arrêt en mode serveur) |
+| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Annoncer uniquement dans les missions d'entraînement |
 
 Les variables SRS sont partagées avec le camp de tir ; `DCSMANAGER_SRS_ENABLED`
 doit valoir `true` pour les annonces vocales.
@@ -202,6 +223,7 @@ Le dépôt fournit un émetteur UDP :
 node tools/send-landing.mjs --sink 1.2 --roll 2 --airfield Kutaisi
 node tools/send-landing.mjs --sink 5.5 --roll 9 --airfield Batumi
 node tools/send-landing.mjs --count 3 --interval 500
+node tools/send-landing.mjs --training true
 ```
 
 Il cible `127.0.0.1:5006` (`--host`, `--port`, `--count`, `--interval`).

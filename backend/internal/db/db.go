@@ -374,6 +374,7 @@ CREATE TABLE IF NOT EXISTS range_sessions (
 	aircraft      TEXT NOT NULL DEFAULT '',
 	pilot_name    TEXT NOT NULL DEFAULT '',
 	callsign      TEXT NOT NULL DEFAULT '',
+	training      INTEGER NOT NULL DEFAULT 0,
 	started_at    INTEGER NOT NULL,
 	ended_at      INTEGER,
 	notes         TEXT NOT NULL DEFAULT '',
@@ -465,6 +466,7 @@ CREATE TABLE IF NOT EXISTS landing_scores (
 	score       INTEGER NOT NULL DEFAULT 0,
 	grade       TEXT NOT NULL DEFAULT '',
 	bounced     INTEGER NOT NULL DEFAULT 0,
+	training    INTEGER NOT NULL DEFAULT 0,
 	real_ts     INTEGER NOT NULL,
 	created_at  INTEGER NOT NULL
 );
@@ -750,6 +752,14 @@ func (d *DB) migrations() error {
 	// simply reports the missing table, so guard on existence first.
 	if d.tableExists("range_sessions") {
 		if err := d.ensureColumn("range_sessions", "callsign", "TEXT NOT NULL DEFAULT ''"); err != nil {
+			return err
+		}
+		if err := d.ensureColumn("range_sessions", "training", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+			return err
+		}
+	}
+	if d.tableExists("landing_scores") {
+		if err := d.ensureColumn("landing_scores", "training", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 			return err
 		}
 	}

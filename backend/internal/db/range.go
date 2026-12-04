@@ -31,9 +31,9 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 	s.UpdatedAt = now
 
 	_, err := d.sql.Exec(
-		`INSERT INTO range_sessions(uid, mission_id, name, theatre, aircraft, pilot_name, callsign,
+		`INSERT INTO range_sessions(uid, mission_id, name, theatre, aircraft, pilot_name, callsign, training,
 		   started_at, ended_at, notes, owner_id, client_id, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(uid) DO UPDATE SET
 		   mission_id = COALESCE(excluded.mission_id, range_sessions.mission_id),
 		   name = CASE WHEN excluded.name = '' THEN range_sessions.name ELSE excluded.name END,
@@ -41,6 +41,7 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 		   aircraft = CASE WHEN excluded.aircraft = '' THEN range_sessions.aircraft ELSE excluded.aircraft END,
 		   pilot_name = CASE WHEN excluded.pilot_name = '' THEN range_sessions.pilot_name ELSE excluded.pilot_name END,
 		   callsign = CASE WHEN excluded.callsign = '' THEN range_sessions.callsign ELSE excluded.callsign END,
+		   training = CASE WHEN excluded.training <> 0 THEN 1 ELSE range_sessions.training END,
 		   started_at = CASE WHEN range_sessions.started_at = 0 OR excluded.started_at < range_sessions.started_at
 		                     THEN excluded.started_at ELSE range_sessions.started_at END,
 		   ended_at = CASE WHEN COALESCE(excluded.ended_at,0) > 0
@@ -52,7 +53,7 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 		   client_id = CASE WHEN excluded.client_id = '' THEN range_sessions.client_id ELSE excluded.client_id END,
 		   updated_at = excluded.updated_at`,
 		s.UID, nullInt(s.MissionID), s.Name, s.Theatre, s.Aircraft,
-		s.PilotName, s.Callsign, s.StartedAt, nullInt(s.EndedAt), s.Notes,
+		s.PilotName, s.Callsign, boolInt(s.Training), s.StartedAt, nullInt(s.EndedAt), s.Notes,
 		nullID(s.OwnerID), s.ClientID, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
@@ -65,7 +66,7 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 func (d *DB) RangeSessionByUID(uid string) (model.RangeSession, error) {
 	return scanRangeSession(d.sql.QueryRow(
 		`SELECT id, uid, COALESCE(mission_id,0), COALESCE(name,''), COALESCE(theatre,''),
-		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''),
+		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''), COALESCE(training,0),
 		        started_at, COALESCE(ended_at,0),
 		        COALESCE(notes,''), COALESCE(owner_id,0), COALESCE(client_id,''),
 		        created_at, updated_at
@@ -82,7 +83,7 @@ func (d *DB) RangeSessions(limit, offset int) ([]model.RangeSession, error) {
 	}
 	rows, err := d.sql.Query(
 		`SELECT s.id, s.uid, COALESCE(s.mission_id,0), COALESCE(s.name,''), COALESCE(s.theatre,''),
-		        COALESCE(s.aircraft,''), COALESCE(s.pilot_name,''), COALESCE(s.callsign,''),
+		        COALESCE(s.aircraft,''), COALESCE(s.pilot_name,''), COALESCE(s.callsign,''), COALESCE(s.training,0),
 		        s.started_at, COALESCE(s.ended_at,0),
 		        COALESCE(s.notes,''), COALESCE(s.owner_id,0), COALESCE(s.client_id,''),
 		        s.created_at, s.updated_at, COUNT(p.id)
@@ -99,7 +100,7 @@ func (d *DB) RangeSessions(limit, offset int) ([]model.RangeSession, error) {
 	for rows.Next() {
 		var s model.RangeSession
 		if err := rows.Scan(&s.ID, &s.UID, &s.MissionID, &s.Name, &s.Theatre, &s.Aircraft,
-			&s.PilotName, &s.Callsign, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
+			&s.PilotName, &s.Callsign, &s.Training, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
 			&s.CreatedAt, &s.UpdatedAt, &s.PassCount); err != nil {
 			return nil, err
 		}
@@ -289,7 +290,7 @@ type PurgeRangeResult struct {
 func (d *DB) LatestRangeSession() (model.RangeSession, error) {
 	return scanRangeSession(d.sql.QueryRow(
 		`SELECT id, uid, COALESCE(mission_id,0), COALESCE(name,''), COALESCE(theatre,''),
-		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''),
+		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''), COALESCE(training,0),
 		        started_at, COALESCE(ended_at,0),
 		        COALESCE(notes,''), COALESCE(owner_id,0), COALESCE(client_id,''),
 		        created_at, updated_at
@@ -366,7 +367,7 @@ func (d *DB) queryRangePasses(query string, args ...any) ([]model.RangePass, err
 func scanRangeSession(row interface{ Scan(...any) error }) (model.RangeSession, error) {
 	var s model.RangeSession
 	err := row.Scan(&s.ID, &s.UID, &s.MissionID, &s.Name, &s.Theatre, &s.Aircraft,
-		&s.PilotName, &s.Callsign, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
+		&s.PilotName, &s.Callsign, &s.Training, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
 		&s.CreatedAt, &s.UpdatedAt)
 	return s, err
 }

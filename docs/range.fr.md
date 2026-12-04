@@ -45,6 +45,12 @@ dcsmanager_range_enabled = true
 dcsmanager_range_host = "127.0.0.1"
 dcsmanager_range_udp_port = 5005
 
+-- Missions d'entraînement : noms exacts (insensible à la casse), * pour un préfixe.
+dcsmanager_training_missions = {
+  "Mission d'entraînement",
+  "Weapons Practice*",
+}
+
 dcsmanager_range = {
   name = "Camp d'entraînement",
   center = { lat = 42.300000, lng = 41.700000 },
@@ -70,6 +76,31 @@ callback `onSimulationFrame`, et le hook du camp de tir limite les tentatives à
 une toutes les 15 secondes. L'état mission construit le JSON ; le hook garde le
 socket UDP LuaSocket.
 
+### Missions d'entraînement vs missions réelles
+
+Les données du range et la radio SRS sont deux choses distinctes. Une mission
+est considérée comme entraînement si l'une de ces conditions est vraie :
+
+1. son état mission définit `DCSM_TRAINING = true`. Ajouter un trigger
+   **MISSION START → DO SCRIPT** :
+   ```lua
+   DCSM_TRAINING = true
+   ```
+2. son nom correspond à `dcsmanager_training_missions` (exact, insensible à la
+   casse ; un `*` final signifie préfixe).
+
+Le hook envoie `"training": true|false` dans la session. Avec **Réglages →
+Radio SRS & IA → Annoncer uniquement en mission d'entraînement** (ou
+`DCSMANAGER_SRS_TRAINING_ONLY=true`, le défaut), SRS reste muet pour les passes
+et les atterrissages hors de ces missions. Le range continue d'être enregistré :
+seule la radio est coupée. Les sessions d'entraînement affichent un badge
+**Entraînement** dans la liste.
+
+La map/théâtre ne suffit pas : une mission réelle peut utiliser le même
+Caucase/Syrie. Utiliser le flag ou la liste de noms. Un ancien fichier sans
+`dcsmanager_training_missions` accepte quand même le flag `DCSM_TRAINING` ; le
+hook lit la config au démarrage de DCS.
+
 Un script mission autonome est aussi fourni :
 `dcs-lua/Missions/dcsmanager-range.lua`. L'ajouter en trigger
 MISSION START → DO SCRIPT FILE. Il utilise les signatures MOOSE exactes
@@ -78,7 +109,9 @@ MISSION START → DO SCRIPT FILE. Il utilise les signatures MOOSE exactes
 piqué via `S_EVENT_SHOT` et envoie sur `127.0.0.1:5005`. Ne pas le lancer en même
 temps que le hook global : deux RANGE noteraient chaque passe deux fois. Si ni
 LuaSocket ni le pont GUI ne sont disponibles, copier le constructeur de payload
-dans la mission et désanitiser LuaSocket.
+dans la mission et désanitiser LuaSocket. Le script autonome possède sa propre
+liste `CONFIG.trainingMissions` ; renseignez-la si vous n'utilisez pas la
+config du hook.
 
 Correspondance des notes : `SHACK`/`EXCELLENT` → excellent, `GOOD` → good,
 `INEFFECTIVE` → fair, `POOR` → poor. Une passe canon invalide est une miss ;
@@ -96,7 +129,8 @@ Un objet JSON par datagramme (64 Kio maximum) :
     "name": "Weapon Practice",
     "theatre": "Caucasus",
     "aircraft": "FA-18C_hornet",
-    "pilot": "Cellar"
+    "pilot": "Cellar",
+    "training": true
   },
   "pass": {
     "seq": 12,
@@ -151,7 +185,8 @@ Ouvrir **Paramètres → Radio SRS & IA**. Tout est enregistré dans
 `settings.json` et appliqué immédiatement : aucune variable d'environnement,
 aucun redémarrage.
 
-- **Activer les annonces SRS** et **un commentaire IA par passe**.
+- **Activer les annonces SRS**, **un commentaire IA par passe**, et
+  **annoncer uniquement en mission d'entraînement**.
 - Chemin de `DCS-SR-ExternalAudio.exe`, fréquence, modulation, coalition
   (`red` = `-c 1`), port SRS, nom de l'émetteur et volume.
 - Moteur vocal (`http` pour Kokoro), URL, modèle, voix (`ff_siwis` /
@@ -205,6 +240,7 @@ enregistrée.
 | `DCSMANAGER_SRS_TRANSMIT_AT_TARGET` | `true` | Ajoute `-L/-O/-A` au point d'impact |
 | `DCSMANAGER_SRS_TIMEOUT` | `30` | Timeout d'un appel audio externe (secondes) |
 | `DCSMANAGER_SRS_ANNOUNCE` | `all` | `all`, `scored` ou `poor` |
+| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Annoncer uniquement dans les missions marquées entraînement |
 
 L'auto-détection cherche dans `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
 `%ProgramFiles(x86)%` et `%LOCALAPPDATA%\Programs`.
@@ -339,10 +375,11 @@ Le dépôt fournit un émetteur qui parle la même enveloppe que le hook :
 node tools/send-range.mjs --kind bomb --distance 96
 node tools/send-range.mjs --kind rocket --count 6 --interval 300
 node tools/send-range.mjs --kind gun
+node tools/send-range.mjs --kind bomb --training true
 ```
 
 Il cible `127.0.0.1:5005` par défaut (`--host`, `--port`, `--count`,
-`--interval`). Le fallback HTTP fait la même chose :
+`--interval`, `--training`). Le fallback HTTP fait la même chose :
 
 ```bash
 curl -X POST http://127.0.0.1:8080/api/range/ingest \

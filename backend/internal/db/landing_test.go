@@ -12,13 +12,16 @@ func TestLandingScores(t *testing.T) {
 		UID: "landing-1", SessionUID: "session-1", Aircraft: "FA-18C_hornet",
 		PilotName: "Cellar", Callsign: "Colt 1-1", Airfield: "Kutaisi",
 		SinkMps: 1.2, SinkFpm: 236.2, RollDeg: 2, PitchDeg: 8, SpeedMps: 65,
-		Score: 91, Grade: "excellent", RealTS: 1000,
+		Score: 91, Grade: "excellent", Training: true, RealTS: 1000,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !created || first.ID == 0 {
 		t.Fatalf("first insert created=%v, id=%d", created, first.ID)
+	}
+	if !first.Training {
+		t.Fatal("training flag was not persisted")
 	}
 	duplicate, created, err := d.SaveLanding(model.Landing{UID: "landing-1", Score: 1, Grade: "hard", RealTS: 2000})
 	if err != nil {
@@ -27,7 +30,7 @@ func TestLandingScores(t *testing.T) {
 	if created {
 		t.Fatal("duplicate must not report a new row")
 	}
-	if duplicate.Score != 91 {
+	if duplicate.Score != 91 || !duplicate.Training {
 		t.Fatalf("duplicate overwrote: %+v", duplicate)
 	}
 	if _, _, err := d.SaveLanding(model.Landing{UID: "landing-2", Airfield: "Batumi", Score: 70, Grade: "fair", RealTS: 3000}); err != nil {
