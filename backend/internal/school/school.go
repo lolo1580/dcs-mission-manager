@@ -132,6 +132,35 @@ type Item struct {
 	RevisionPending bool `json:"revisionPending,omitempty"`
 }
 
+// Revision is a proposed edit to a published item. The published version stays
+// live until an administrator approves it.
+type Revision struct {
+	ID           int64      `json:"id"`
+	ItemUID      string     `json:"itemUid"`
+	Title        string     `json:"title"`
+	Designation  string     `json:"designation,omitempty"`
+	Summary      string     `json:"summary,omitempty"`
+	BodyMD       string     `json:"bodyMd,omitempty"`
+	Domain       string     `json:"domain,omitempty"`
+	Era          string     `json:"era,omitempty"`
+	Country      string     `json:"country,omitempty"`
+	Manufacturer string     `json:"manufacturer,omitempty"`
+	ServiceStart int        `json:"serviceStart,omitempty"`
+	ServiceEnd   int        `json:"serviceEnd,omitempty"`
+	Specs        []Spec     `json:"specs,omitempty"`
+	Sources      []Source   `json:"sources,omitempty"`
+	ImageURL     string     `json:"imageUrl,omitempty"`
+	Tags         []string   `json:"tags,omitempty"`
+	Links        []string   `json:"links,omitempty"`
+	Questions    []Question `json:"questions,omitempty"`
+	AuthorID     int64      `json:"authorId,omitempty"`
+	Author       string     `json:"author,omitempty"`
+	Status       string     `json:"status"`
+	ReviewNote   string     `json:"reviewNote,omitempty"`
+	CreatedAt    int64      `json:"createdAt"`
+	ReviewedAt   int64      `json:"reviewedAt,omitempty"`
+}
+
 // Taxonomy is an administrator-managed domain or era.
 type Taxonomy struct {
 	ID       int64  `json:"id"`

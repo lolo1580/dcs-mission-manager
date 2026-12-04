@@ -245,6 +245,49 @@ func TestSchoolProgress(t *testing.T) {
 	}
 }
 
+func TestSchoolAdminRevisionPreview(t *testing.T) {
+	s, _, admin, member, _ := openSchoolServer(t)
+	item, err := s.auth.CreateSchoolItem(member.ID, school.Item{Kind: school.KindCard, Title: "Original"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.auth.ReviewSchoolItem(item.UID, admin.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := s.auth.UpdateSchoolItem(item.UID, member.ID, false, school.Item{
+		Kind: school.KindCard, Title: "Révisé",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated.RevisionPending {
+		t.Fatal("expected a pending revision")
+	}
+
+	rec := httptest.NewRecorder()
+	s.handleAdminSchool(rec, schoolReq(http.MethodGet,
+		"/api/admin/school/items/"+item.UID+"/revision", nil, admin))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("revision preview = %d (%s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Revision school.Revision `json:"revision"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Revision.Title != "Révisé" {
+		t.Fatalf("revision = %#v", body.Revision)
+	}
+
+	rec = httptest.NewRecorder()
+	s.handleAdminSchool(rec, schoolReq(http.MethodGet,
+		"/api/admin/school/items/"+item.UID+"/revision", nil, member))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("member revision preview = %d, want 403", rec.Code)
+	}
+}
+
 func TestSchoolTaxonomyAdmin(t *testing.T) {
 	s, _, admin, member, _ := openSchoolServer(t)
 

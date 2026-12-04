@@ -111,6 +111,8 @@ to [semantic versioning](https://semver.org/).
   taxonomy, search and read lessons/fact sheets/quizzes, inspect progress and
   the ranking, and propose or update content with `school:read`/`school:write`.
   Every call is audited; the endpoint is rate-limited and desktop-hidden.
+- **Revision preview** in school moderation: administrators compare the published
+  version and the proposed edit side by side before approving or rejecting it.
 
 ### Changed
 

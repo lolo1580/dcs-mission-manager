@@ -215,9 +215,9 @@ func (d *DB) SchoolItems(f school.Filter) ([]school.Item, error) {
 	if f.Admin && f.Status == school.StatusPending {
 		// The queue contains new submissions and published items with an edit
 		// waiting for approval.
-		where = append(where, `(i.status = ? OR EXISTS (
+		where = append(where, `i.status <> ? AND (i.status = ? OR EXISTS (
 			SELECT 1 FROM school_revisions r WHERE r.item_uid = i.uid AND r.status = ?))`)
-		args = append(args, school.StatusPending, school.StatusPending)
+		args = append(args, school.StatusArchived, school.StatusPending, school.StatusPending)
 	} else if f.Admin && f.Status != "" {
 		where = append(where, "i.status = ?")
 		args = append(args, f.Status)
@@ -280,6 +280,53 @@ func (d *DB) SchoolItem(uid string, viewerID int64, admin bool) (school.Item, er
 		return it, err
 	}
 	return it, nil
+}
+
+// PendingSchoolRevision returns the latest revision waiting for moderation.
+func (d *DB) PendingSchoolRevision(itemUID string) (school.Revision, error) {
+	var (
+		rev                      school.Revision
+		specsJSON, sourcesJSON   string
+		tagsCSV, linksJSON       string
+		questionsJSON            string
+		serviceStart, serviceEnd sql.NullInt64
+		reviewedAt               sql.NullInt64
+	)
+	err := d.sql.QueryRow(
+		`SELECT r.id, r.item_uid, r.title, r.designation, r.summary, r.body_md,
+		        r.domain, r.era, r.country, r.manufacturer, r.service_start, r.service_end,
+		        r.specs_json, r.sources_json, r.image_url, r.tags, r.links_json,
+		        r.questions_json, r.author_id, COALESCE(u.username,''), r.status,
+		        r.review_note, r.created_at, r.reviewed_at
+		 FROM school_revisions r LEFT JOIN users u ON u.id = r.author_id
+		 WHERE r.item_uid = ? AND r.status = ?
+		 ORDER BY r.id DESC LIMIT 1`,
+		itemUID, school.StatusPending,
+	).Scan(
+		&rev.ID, &rev.ItemUID, &rev.Title, &rev.Designation, &rev.Summary, &rev.BodyMD,
+		&rev.Domain, &rev.Era, &rev.Country, &rev.Manufacturer, &serviceStart, &serviceEnd,
+		&specsJSON, &sourcesJSON, &rev.ImageURL, &tagsCSV, &linksJSON,
+		&questionsJSON, &rev.AuthorID, &rev.Author, &rev.Status,
+		&rev.ReviewNote, &rev.CreatedAt, &reviewedAt,
+	)
+	if err != nil {
+		return rev, err
+	}
+	if serviceStart.Valid {
+		rev.ServiceStart = int(serviceStart.Int64)
+	}
+	if serviceEnd.Valid {
+		rev.ServiceEnd = int(serviceEnd.Int64)
+	}
+	if reviewedAt.Valid {
+		rev.ReviewedAt = reviewedAt.Int64
+	}
+	_ = json.Unmarshal([]byte(specsJSON), &rev.Specs)
+	_ = json.Unmarshal([]byte(sourcesJSON), &rev.Sources)
+	_ = json.Unmarshal([]byte(linksJSON), &rev.Links)
+	_ = json.Unmarshal([]byte(questionsJSON), &rev.Questions)
+	rev.Tags = splitTags(tagsCSV)
+	return rev, nil
 }
 
 func (d *DB) schoolLinkUIDs(selectCol, whereCol, uid string) ([]string, error) {

@@ -1,6 +1,8 @@
 package db
 
 import (
+	"database/sql"
+	"errors"
 	"testing"
 
 	"dcsmanager/internal/auth"
@@ -211,6 +213,13 @@ func TestSchoolRevisionNeedsApproval(t *testing.T) {
 	if !updated.RevisionPending {
 		t.Fatal("editing a published item should create a pending revision")
 	}
+	revision, err := d.PendingSchoolRevision(it.UID)
+	if err != nil {
+		t.Fatalf("pending revision: %v", err)
+	}
+	if revision.Title != "Révisé" {
+		t.Fatalf("revision title = %q, want Révisé", revision.Title)
+	}
 	live, _ := d.SchoolItem(it.UID, 0, true)
 	if live.Title != "Original" {
 		t.Fatalf("published title changed before approval: %q", live.Title)
@@ -224,5 +233,8 @@ func TestSchoolRevisionNeedsApproval(t *testing.T) {
 	}
 	if approved.RevisionPending {
 		t.Fatal("revision should no longer be pending")
+	}
+	if _, err := d.PendingSchoolRevision(it.UID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("approved revision still pending: %v", err)
 	}
 }

@@ -58,6 +58,7 @@ export const schoolAPI = {
       method: 'POST',
       body: JSON.stringify({ decision, note }),
     }),
+  revision: (uid) => request(`/api/admin/school/items/${encodeURIComponent(uid)}/revision`),
   saveTaxonomy: (entry) =>
     request('/api/admin/school/taxonomy', { method: 'POST', body: JSON.stringify(entry) }),
   deleteTaxonomy: (id) => request(`/api/admin/school/taxonomy/${id}`, { method: 'DELETE' }),

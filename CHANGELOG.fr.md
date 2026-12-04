@@ -116,6 +116,9 @@ au [versionnage sémantique](https://semver.org/lang/fr/).
   progression et le classement, et proposer ou modifier du contenu avec
   `school:read`/`school:write`. Chaque appel est audité, limité en débit et
   masqué sur le desktop.
+- **Aperçu des révisions** dans la modération École : l'administrateur compare
+  la version publiée et la modification proposée côte à côte avant d'approuver
+  ou de rejeter.
 
 ### Modifié
 

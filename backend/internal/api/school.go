@@ -255,6 +255,26 @@ func (s *Server) handleAdminSchool(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"count": len(list), "items": list})
+	case strings.HasPrefix(path, "items/") && strings.HasSuffix(path, "/revision"):
+		uid := strings.TrimSuffix(strings.TrimPrefix(path, "items/"), "/revision")
+		if uid == "" || strings.Contains(uid, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET"})
+			return
+		}
+		revision, err := store.PendingSchoolRevision(uid)
+		if errors.Is(err, sql.ErrNoRows) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no pending revision"})
+			return
+		}
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"revision": revision})
 	case strings.HasPrefix(path, "items/") && strings.HasSuffix(path, "/review"):
 		uid := strings.TrimSuffix(strings.TrimPrefix(path, "items/"), "/review")
 		if uid == "" || strings.Contains(uid, "/") {
