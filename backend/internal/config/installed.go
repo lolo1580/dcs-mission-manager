@@ -89,15 +89,16 @@ type MCPSettings struct {
 	Template string `json:"template,omitempty"`
 }
 
-// DefaultMCPTemplate is the OpenCode V2 client configuration. {{exe}} and
-// {{url}} are replaced with the real executable and manager URL.
+// DefaultMCPTemplate is the OpenCode V2 client configuration. The command is
+// the neutral `dcsmanager` name, not a personal Windows path; the installer
+// adds the application folder to the user PATH.
 const DefaultMCPTemplate = `{
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
       "dcsmanager": {
         "type": "local",
-        "command": ["{{exe}}", "mcp"],
+        "command": ["dcsmanager", "mcp"],
         "environment": {
           "DCSMANAGER_MCP_API_URL": "{{url}}"
         }

@@ -32,6 +32,12 @@ func TestMCPSettingsToggleAndTemplate(t *testing.T) {
 	if strings.Contains(got.Settings.Rendered, "{{") || !strings.Contains(got.Settings.Rendered, `"type": "local"`) {
 		t.Fatalf("rendered = %q", got.Settings.Rendered)
 	}
+	if strings.Contains(got.Settings.Rendered, "Users") || !strings.Contains(got.Settings.Rendered, `"dcsmanager"`) {
+		t.Fatalf("rendered leaked a personal path: %q", got.Settings.Rendered)
+	}
+	if len(got.Settings.Templates) < 4 {
+		t.Fatalf("client presets = %+v", got.Settings.Templates)
+	}
 
 	body := `{"enabled":false,"template":"{\"url\":\"{{url}}\",\"endpoint\":\"{{endpoint}}\"}"}`
 	rec = httptest.NewRecorder()
@@ -65,8 +71,11 @@ func TestMCPSettingsToggleAndTemplate(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("re-enable status = %d", rec.Code)
 	}
-	if !s.mcpAllowed() || !strings.Contains(s.mcpTemplateValue(), "{{exe}}") {
+	if !s.mcpAllowed() || !strings.Contains(s.mcpTemplateValue(), `"dcsmanager"`) {
 		t.Fatalf("MCP was not restored: enabled=%v template=%q", s.mcpAllowed(), s.mcpTemplateValue())
+	}
+	if strings.Contains(s.mcpTemplateValue(), "Users") {
+		t.Fatalf("default template leaked a personal path: %q", s.mcpTemplateValue())
 	}
 }
 

@@ -4,6 +4,7 @@
 
   let data = null;
   let form = { enabled: true, template: '' };
+  let presetId = 'opencode';
   let loading = true;
   let saving = false;
   let saved = false;
@@ -36,6 +37,7 @@
         enabled: data?.enabled ?? true,
         template: data?.template ?? data?.defaultTemplate ?? '',
       };
+      presetId = data?.templates?.find((item) => item.template === form.template)?.id || 'custom';
     } catch (err) {
       error = err.message;
     } finally {
@@ -57,6 +59,7 @@
         enabled: data?.enabled ?? form.enabled,
         template: data?.template ?? form.template,
       };
+      presetId = data?.templates?.find((item) => item.template === form.template)?.id || 'custom';
       saved = true;
       setTimeout(() => (saved = false), 3000);
     } catch (err) {
@@ -67,7 +70,15 @@
   }
 
   function resetTemplate() {
-    if (data?.defaultTemplate) form.template = data.defaultTemplate;
+    if (data?.defaultTemplate) {
+      form.template = data.defaultTemplate;
+      presetId = 'opencode';
+    }
+  }
+
+  function applyPreset() {
+    const preset = data?.templates?.find((item) => item.id === presetId);
+    if (preset) form.template = preset.template;
   }
 
   function jsonEscape(value) {
@@ -78,7 +89,8 @@
     if (!data) return '';
     const url = data.url ?? '';
     return (template || data.defaultTemplate || '')
-      .replaceAll('{{exe}}', jsonEscape(data.exe || 'dcsmanager'))
+      .replaceAll('{{exe}}', 'dcsmanager')
+      .replaceAll('{{command}}', 'dcsmanager')
       .replaceAll('{{url}}', jsonEscape(url))
       .replaceAll('{{endpoint}}', jsonEscape(`${url}/api/mcp`));
   }
@@ -122,7 +134,8 @@
       </div>
       <p class="hint">{$t('mcp.toggleHint')}</p>
       <p class="line"><span class="label">{$t('mcp.endpoint')}</span> <code>{data.endpoint}</code></p>
-      <p class="line"><span class="label">{$t('mcp.command')}</span> <code>{data.exe} mcp</code></p>
+      <p class="line"><span class="label">{$t('mcp.command')}</span> <code>dcsmanager mcp</code></p>
+      <p class="hint">{$t('mcp.commandHint')}</p>
     </section>
 
     <section class="card">
@@ -130,8 +143,17 @@
         <h3>{$t('mcp.template')}</h3>
         <button class="link" on:click={resetTemplate}>{$t('mcp.reset')}</button>
       </div>
+      <label class="preset">
+        <span>{$t('mcp.preset')}</span>
+        <select bind:value={presetId} on:change={applyPreset}>
+          {#each data.templates ?? [] as preset (preset.id)}
+            <option value={preset.id}>{preset.label}</option>
+          {/each}
+          <option value="custom">{$t('mcp.custom')}</option>
+        </select>
+      </label>
       <p class="hint">{$t('mcp.templateHint')}</p>
-      <textarea bind:value={form.template} spellcheck="false" rows="14"></textarea>
+      <textarea bind:value={form.template} on:input={() => (presetId = 'custom')} spellcheck="false" rows="14"></textarea>
     </section>
 
     <section class="card">
@@ -167,6 +189,8 @@
   button:disabled { opacity: 0.5; cursor: default; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 0.75rem; }
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .preset { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.45rem; font-size: 0.76rem; color: var(--muted); }
+  .preset select { padding: 0.28rem 0.45rem; font-size: 0.76rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
   .status-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .toggle { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
   .status { padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.68rem; color: #0b0f14; }

@@ -4,20 +4,54 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 
 	"dcsmanager/internal/config"
 )
 
+type mcpTemplatePreset struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Template string `json:"template"`
+}
+
 type mcpSettingsResponse struct {
-	Enabled         bool   `json:"enabled"`
-	Template        string `json:"template"`
-	DefaultTemplate string `json:"defaultTemplate"`
-	Rendered        string `json:"rendered"`
-	Exe             string `json:"exe"`
-	URL             string `json:"url"`
-	Endpoint        string `json:"endpoint"`
+	Enabled         bool                `json:"enabled"`
+	Template        string              `json:"template"`
+	DefaultTemplate string              `json:"defaultTemplate"`
+	Rendered        string              `json:"rendered"`
+	URL             string              `json:"url"`
+	Endpoint        string              `json:"endpoint"`
+	Templates       []mcpTemplatePreset `json:"templates"`
+}
+
+func mcpTemplatePresets() []mcpTemplatePreset {
+	return []mcpTemplatePreset{
+		{ID: "opencode", Label: "OpenCode", Template: config.DefaultMCPTemplate},
+		{ID: "claude", Label: "Claude Desktop / Cursor / Hermes", Template: `{
+  "mcpServers": {
+    "dcsmanager": {
+      "command": "dcsmanager",
+      "args": ["mcp"],
+      "env": {
+        "DCSMANAGER_MCP_API_URL": "{{url}}"
+      }
+    }
+  }
+}`},
+		{ID: "codex", Label: "Codex", Template: `[mcp_servers.dcsmanager]
+command = "dcsmanager"
+args = ["mcp"]
+
+[mcp_servers.dcsmanager.env]
+DCSMANAGER_MCP_API_URL = "{{url}}"`},
+		{ID: "hermes", Label: "Hermes", Template: `mcp_servers:
+  dcsmanager:
+    command: "dcsmanager"
+    args: ["mcp"]
+    env:
+      DCSMANAGER_MCP_API_URL: "{{url}}"`},
+	}
 }
 
 func (s *Server) mcpAllowed() bool {
@@ -57,10 +91,6 @@ func managerURL(addr string) string {
 }
 
 func mcpResponse(enabled bool, template, url string) mcpSettingsResponse {
-	exe, err := os.Executable()
-	if err != nil || strings.TrimSpace(exe) == "" {
-		exe = "dcsmanager"
-	}
 	effective := strings.TrimSpace(template)
 	if effective == "" {
 		effective = config.DefaultMCPTemplate
@@ -73,10 +103,10 @@ func mcpResponse(enabled bool, template, url string) mcpSettingsResponse {
 		Enabled:         enabled,
 		Template:        effective,
 		DefaultTemplate: config.DefaultMCPTemplate,
-		Rendered:        renderMCPTemplate(effective, exe, url, endpoint),
-		Exe:             exe,
+		Rendered:        renderMCPTemplate(effective, url, endpoint),
 		URL:             url,
 		Endpoint:        endpoint,
+		Templates:       mcpTemplatePresets(),
 	}
 }
 
@@ -84,9 +114,12 @@ func (s *Server) currentMCPResponse() mcpSettingsResponse {
 	return mcpResponse(s.mcpAllowed(), s.mcpTemplateValue(), managerURL(s.cfg.HTTPAddr))
 }
 
-func renderMCPTemplate(template, exe, url, endpoint string) string {
+func renderMCPTemplate(template, url, endpoint string) string {
 	replacer := strings.NewReplacer(
-		"{{exe}}", jsonEscape(exe),
+		// Older saved templates used {{exe}}. Resolve it to the neutral command
+		// name so a personal Windows path never reaches the UI or clipboard.
+		"{{exe}}", "dcsmanager",
+		"{{command}}", "dcsmanager",
 		"{{url}}", jsonEscape(url),
 		"{{endpoint}}", jsonEscape(endpoint),
 	)

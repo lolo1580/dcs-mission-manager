@@ -44,6 +44,7 @@ VersionInfoVersion={#AppVersion}
 VersionInfoProductVersion={#AppVersion}
 Compression=lzma2
 SolidCompression=yes
+ChangesEnvironment=yes
 CloseApplications=yes
 RestartApplications=no
 Uninstallable=yes
@@ -103,6 +104,13 @@ Source: "{#StageDir}\dcsmanager.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installed-mode"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\installation-windows.fr.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+#ifndef TestBuild
+[Registry]
+; Make the neutral `dcsmanager` command usable by MCP clients. The entry is
+; removed again by the uninstaller.
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath('{app}'); Flags: preservestringtype
+#endif
+
 [Icons]
 #ifndef TestBuild
 Name: "{userprograms}\DCS Manager"; Filename: "{app}\dcsmanager.exe"; WorkingDir: "{app}"
@@ -116,6 +124,37 @@ var
   LuaOption: TNewCheckBox;
   DataRoot: String;
   ConfigurationOK: Boolean;
+function NeedsAddPath(Param: String): Boolean;
+var
+  PathValue: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', PathValue) then
+  begin
+    Result := True;
+    Exit;
+  end;
+  Result := Pos(';' + Uppercase(Param) + ';', ';' + Uppercase(PathValue) + ';') = 0;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  PathValue, AppDir: String;
+  P: Integer;
+begin
+  if CurUninstallStep <> usPostUninstall then Exit;
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', PathValue) then Exit;
+  AppDir := ExpandConstant('{app}');
+  P := Pos(Uppercase(AppDir), Uppercase(PathValue));
+  if P = 0 then Exit;
+  Delete(PathValue, P, Length(AppDir));
+  StringChangeEx(PathValue, ';;', ';', True);
+  if (Length(PathValue) > 0) and (PathValue[1] = ';') then
+    Delete(PathValue, 1, 1);
+  if (Length(PathValue) > 0) and (PathValue[Length(PathValue)] = ';') then
+    Delete(PathValue, Length(PathValue), 1);
+  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', PathValue);
+end;
+
 function Quote(Value: String): String;
 var Index: Integer;
 begin

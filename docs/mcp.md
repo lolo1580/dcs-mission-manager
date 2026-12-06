@@ -13,9 +13,11 @@
 - **Rendered configuration** shows the template with real values and can be
   copied.
 
-Placeholders: `{{exe}}` is the current executable, `{{url}}` the manager HTTP
-URL, and `{{endpoint}}` the full `/api/mcp` URL. Saving applies to the HTTP
-endpoint immediately; the stdio command reads `settings.json` at startup.
+Placeholders: `{{url}}` is the manager HTTP URL and `{{endpoint}}` the full
+`/api/mcp` URL. `{{exe}}`/`{{command}}` are kept for older templates and resolve
+to the neutral `dcsmanager` command, never to a personal Windows path. The
+installer adds the application folder to the user PATH. Saving applies to the
+HTTP endpoint immediately; the stdio command reads `settings.json` at startup.
 
 Environment variables: `DCSMANAGER_MCP_ENABLED` (default `true`) and
 `DCSMANAGER_MCP_TEMPLATE` (client template). Explicit variables win over the
@@ -23,6 +25,48 @@ stored settings.
 
 The desktop tools are the range, landing and mission generators. The Docker
 server has a separate, scoped MCP endpoint described below.
+
+### Other MCP clients
+
+The desktop server is standard stdio MCP, so the preset selector also provides
+Claude Desktop/Cursor/Hermes, Codex and Hermes-native snippets. The command is
+always `dcsmanager mcp`; the manager must be running.
+
+Claude Desktop, Cursor and Hermes (`mcpServers` JSON):
+
+```json
+{
+  "mcpServers": {
+    "dcsmanager": {
+      "command": "dcsmanager",
+      "args": ["mcp"],
+      "env": { "DCSMANAGER_MCP_API_URL": "http://127.0.0.1:8080" }
+    }
+  }
+}
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.dcsmanager]
+command = "dcsmanager"
+args = ["mcp"]
+
+[mcp_servers.dcsmanager.env]
+DCSMANAGER_MCP_API_URL = "http://127.0.0.1:8080"
+```
+
+Hermes native (`~/.hermes/config.yaml`):
+
+```yaml
+mcp_servers:
+  dcsmanager:
+    command: "dcsmanager"
+    args: ["mcp"]
+    env:
+      DCSMANAGER_MCP_API_URL: "http://127.0.0.1:8080"
+```
 
 ## Docker server MCP
 
