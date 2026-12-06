@@ -370,7 +370,7 @@ mission=
 				[7]=
 				{
 					["id"]=0,
-					["name"]="Russia"
+					["name"]="Russia"__DCSM_STATIC_TARGETS__
 				},
 				[8]=
 				{

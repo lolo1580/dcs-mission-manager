@@ -57,7 +57,8 @@ Exemple de requête :
 
 La mission démarre en vol au-dessus de l'aérodrome choisi, à `altitudeM`, et
 met cap sur le centre du camp (moyenne des cibles). Un second point ramène à
-l'aérodrome. Le briefing liste les coordonnées et le menu F10 du range permet
+l'aérodrome. Chaque cible reçoit un ensemble visible (bâtiment, containers et
+barils) à ses coordonnées ; le briefing les liste et le menu F10 du range permet
 de les marquer à la fumée.
 
 ## MOOSE et notation du range
@@ -71,8 +72,9 @@ DCSMANAGER_MOOSE_LUA=D:\DCS Mod\Tech\Moose.lua
 
 Le gestionnaire cherche aussi `Saved Games\DCS\Scripts\Moose.lua`,
 `Saved Games\DCS\Mods\Tech\Moose\Moose.lua` et sous l'installation DCS
-détectée. Sans MOOSE, la mission est quand même générée et jouable, mais la
-réponse contient un avertissement et la notation reste inactive. Le DO SCRIPT
+détectée. Sans MOOSE, la mission est quand même générée et jouable avec des
+cibles visibles, mais la réponse contient un avertissement et la notation reste
+inactive. Le DO SCRIPT
 généré définit `DCSM_TRAINING = true` et `DCSM_RANGE_CONFIG`, puis exécute
 `dcs-lua/Missions/dcsmanager-range.lua`.
 
@@ -112,9 +114,10 @@ embarquées + fichiers terrain DCS quand ils sont disponibles).
 
 - Un seul slot joueur, **F/A-18C uniquement**, avec une charge air-sol
   embarquée ; pas d'ailier IA, de menaces ni de porte-avions pour l'instant.
-- Les cibles sont des coordonnées de notation virtuelles pour bombes/roquettes :
-  aucun objet physique ni passe de strafing n'est créé. Le menu F10 du range
-  peut les marquer à la fumée.
+- Chaque cible est à la fois un objet statique visible et une coordonnée de
+  notation MOOSE : un bâtiment, un container et des barils. Aucune passe de
+  strafing ni menace IA n'est créée ; le menu F10 du range peut les marquer à la
+  fumée.
 - Départ en vol uniquement ; l'aérodrome sert de référence, pas de slot de
   piste/parking.
 - La structure `.miz` vient d'un template minimal ; les fonctions complexes

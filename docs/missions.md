@@ -57,8 +57,9 @@ Request example:
 
 The mission starts in flight over the selected airfield, at `altitudeM`, and
 routes to the range centre (the average of the targets). A second point returns
-to the airfield. The briefing lists the target coordinates and the F10 range
-menu can mark them with smoke.
+to the airfield. Each target gets a visible cluster (warehouse, containers and
+barrels) at its coordinates, the briefing lists them, and the F10 range menu can
+mark them with smoke.
 
 ## MOOSE and range scoring
 
@@ -71,8 +72,9 @@ DCSMANAGER_MOOSE_LUA=D:\DCS Mod\Tech\Moose.lua
 
 The manager also looks in `Saved Games\DCS\Scripts\Moose.lua`,
 `Saved Games\DCS\Mods\Tech\Moose\Moose.lua` and under the detected DCS install.
-When no MOOSE file is found, the mission is still generated and playable, but
-the response contains a warning and range scoring stays inactive. The generated
+When no MOOSE file is found, the mission is still generated and playable with
+visible targets, but the response contains a warning and range scoring stays
+inactive. The generated
 DO SCRIPT sets `DCSM_TRAINING = true` and `DCSM_RANGE_CONFIG`, then runs
 `dcs-lua/Missions/dcsmanager-range.lua`.
 
@@ -111,9 +113,9 @@ available).
 
 - One player slot, **F/A-18C only** with an embedded air-to-ground payload; no
   AI wingman, threats or carriers yet.
-- Targets are virtual bombing/rocket scoring coordinates: no physical target
-  objects are spawned and no strafe pit is generated. The F10 range menu can
-  smoke them.
+- Targets are both physical static objects and MOOSE scoring coordinates. Each
+  point gets a warehouse, a container and barrels; no strafe pit or AI threat is
+  generated, and the F10 range menu can smoke them.
 - Air start only; the airfield is the reference point, not a runway/parking
   slot.
 - The .miz structure comes from a minimal template; complex mission features

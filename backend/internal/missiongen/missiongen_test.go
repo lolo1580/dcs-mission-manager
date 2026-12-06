@@ -86,6 +86,11 @@ func TestGenerateWritesValidMission(t *testing.T) {
 	if !strings.Contains(files["mission"], "BRU33_2X_MK-82") {
 		t.Fatal("mission does not carry the air-to-ground payload")
 	}
+	for _, want := range []string{`["static"]`, `["shape_name"]="sklad"`, "Target 1 container", "Target 1 barrels"} {
+		if !strings.Contains(files["mission"], want) {
+			t.Fatalf("mission is missing static target %q", want)
+		}
+	}
 	if _, err := lua.Parse([]byte(files["l10n/DEFAULT/dictionary"])); err != nil {
 		t.Fatalf("generated dictionary is not valid Lua: %v", err)
 	}
@@ -96,5 +101,60 @@ func TestGenerateWritesValidMission(t *testing.T) {
 	}
 	if files["theatre"] != "Caucasus" {
 		t.Fatalf("theatre = %q", files["theatre"])
+	}
+}
+
+func TestGeneratePlacesTargetsWithoutMoose(t *testing.T) {
+	dir := t.TempDir()
+	result, err := Generate(Params{
+		Name:     "No Moose Training",
+		Theatre:  "Caucasus",
+		Airfield: "Kutaisi",
+		StartLat: 42.176944,
+		StartLng: 42.484722,
+		Targets: []Target{
+			{Name: "Alpha", Lat: 42.30, Lng: 41.70},
+			{Name: "Bravo", Lat: 42.31, Lng: 41.71},
+		},
+		CenterLat:  42.30,
+		CenterLng:  41.70,
+		RadiusM:    5000,
+		Training:   true,
+		MissionDir: filepath.Join(dir, "Missions"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Warning == "" {
+		t.Fatal("missing MOOSE should warn about inactive scoring")
+	}
+	zr, err := zip.OpenReader(result.LocalPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	var mission string
+	for _, f := range zr.File {
+		if f.Name != "mission" {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		mission = string(data)
+	}
+	if _, err := lua.Parse([]byte(mission)); err != nil {
+		t.Fatalf("mission without MOOSE is not valid Lua: %v", err)
+	}
+	for _, want := range []string{"\"Alpha\"", "\"Bravo\"", "Alpha barrels", "Bravo container"} {
+		if !strings.Contains(mission, want) {
+			t.Fatalf("mission without MOOSE is missing %q", want)
+		}
 	}
 }

@@ -100,6 +100,10 @@ func Generate(p Params) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	staticTargets, err := buildStaticTargets(p)
+	if err != nil {
+		return Result{}, err
+	}
 	warning := ""
 	if p.Training && strings.TrimSpace(p.MooseLua) == "" {
 		warning = "MOOSE.lua is not configured; the mission is playable but range scoring is inactive. Set DCSMANAGER_MOOSE_LUA."
@@ -109,18 +113,19 @@ func Generate(p Params) (Result, error) {
 	blueTask := buildBlueTask(p)
 
 	mission, err := renderTemplate("templates/mission.lua", map[string]string{
-		"__DCSM_PLAYER_GROUP__": sanitizeToken(p.Name),
-		"__DCSM_AIRCRAFT__":     p.Aircraft,
-		"__DCSM_START_X__":      ftoa(startX),
-		"__DCSM_START_Y__":      ftoa(startY),
-		"__DCSM_WAYPOINT_X__":   ftoa(centerX),
-		"__DCSM_WAYPOINT_Y__":   ftoa(centerY),
-		"__DCSM_ALT__":          ftoa(p.AltitudeM),
-		"__DCSM_SPEED__":        ftoa(p.SpeedMps),
-		"__DCSM_THEATRE__":      p.Theatre,
-		"__DCSM_MAP_X__":        ftoa(startX),
-		"__DCSM_MAP_Y__":        ftoa(startY),
-		"__DCSM_RANGE_SCRIPT__": "DCS Manager range script",
+		"__DCSM_PLAYER_GROUP__":   sanitizeToken(p.Name),
+		"__DCSM_AIRCRAFT__":       p.Aircraft,
+		"__DCSM_START_X__":        ftoa(startX),
+		"__DCSM_START_Y__":        ftoa(startY),
+		"__DCSM_WAYPOINT_X__":     ftoa(centerX),
+		"__DCSM_WAYPOINT_Y__":     ftoa(centerY),
+		"__DCSM_ALT__":            ftoa(p.AltitudeM),
+		"__DCSM_SPEED__":          ftoa(p.SpeedMps),
+		"__DCSM_THEATRE__":        p.Theatre,
+		"__DCSM_MAP_X__":          ftoa(startX),
+		"__DCSM_MAP_Y__":          ftoa(startY),
+		"__DCSM_STATIC_TARGETS__": staticTargets,
+		"__DCSM_RANGE_SCRIPT__":   "DCS Manager range script",
 	})
 	if err != nil {
 		return Result{}, err
@@ -282,6 +287,82 @@ func rangeConfigLua(p Params) string {
 	return b.String()
 }
 
+// buildStaticTargets returns the Lua fragment added to the red country. The
+// objects are always placed, with or without MOOSE: the range script only
+// scores passes, it never creates physical targets.
+func buildStaticTargets(p Params) (string, error) {
+	if !p.Training || len(p.Targets) == 0 {
+		return "", nil
+	}
+	type object struct {
+		kind    string
+		shape   string
+		heading float64
+		offsetX float64
+		offsetY float64
+	}
+	objects := []object{
+		{kind: "Warehouse", shape: "sklad", heading: 0, offsetX: 0, offsetY: 0},
+		{kind: "Container red 1", shape: "konteiner_red1", heading: 0.4, offsetX: 12, offsetY: 8},
+		{kind: "Oil Barrel", shape: "M92_Oilbarrel", heading: 1.1, offsetX: 10, offsetY: -9},
+	}
+	var b strings.Builder
+	b.WriteString(",\n\t\t\t\t\t[\"static\"]=\n\t\t\t\t\t{\n\t\t\t\t\t\t[\"group\"]=\n\t\t\t\t\t\t{\n")
+	for i, t := range p.Targets {
+		x, y, err := ToMission(p.Theatre, t.Lat, t.Lng)
+		if err != nil {
+			return "", err
+		}
+		groupID := 1000 + i*10
+		for j, o := range objects {
+			name := t.Name
+			switch j {
+			case 1:
+				name = t.Name + " container"
+			case 2:
+				name = t.Name + " barrels"
+			}
+			ox := x + o.offsetX
+			oy := y + o.offsetY
+			id := groupID + j
+			unitID := 10000 + i*10 + j
+			fmt.Fprintf(&b, "\t\t\t\t\t\t\t[%d]=\n\t\t\t\t\t\t\t{\n", id)
+			b.WriteString("\t\t\t\t\t\t\t\t[\"dead\"]=false,\n")
+			fmt.Fprintf(&b, "\t\t\t\t\t\t\t\t[\"groupId\"]=%d,\n", id)
+			b.WriteString("\t\t\t\t\t\t\t\t[\"heading\"]=" + ftoa(o.heading) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"hidden\"]=false,\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"hiddenOnMFD\"]=false,\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"hiddenOnPlanner\"]=false,\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"linkOffset\"]=false,\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"name\"]=" + luaQuote(name) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"route\"]={[\"points\"]={[1]={\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t[\"action\"]=\"\",[\"alt\"]=0,[\"formation_template\"]=\"\",[\"name\"]=\"\",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t[\"speed\"]=0,[\"type\"]=\"\",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t[\"x\"]=" + ftoa(ox) + ",[\"y\"]=" + ftoa(oy) + "\n")
+			b.WriteString("\t\t\t\t\t\t\t\t}}},\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"units\"]={\n\t\t\t\t\t\t\t\t\t[1]={\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"canCargo\"]=false,\n")
+			if o.kind == "Warehouse" {
+				b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"category\"]=\"Warehouses\",\n")
+			}
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"heading\"]=" + ftoa(o.heading) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"name\"]=" + luaQuote(name) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"rate\"]=100,\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"shape_name\"]=" + luaQuote(o.shape) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"type\"]=" + luaQuote(o.kind) + ",\n")
+			fmt.Fprintf(&b, "\t\t\t\t\t\t\t\t\t\t[\"unitId\"]=%d,\n", unitID)
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"x\"]=" + ftoa(ox) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t\t[\"y\"]=" + ftoa(oy) + "\n")
+			b.WriteString("\t\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t\t},\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"x\"]=" + ftoa(ox) + ",\n")
+			b.WriteString("\t\t\t\t\t\t\t\t[\"y\"]=" + ftoa(oy) + "\n")
+			b.WriteString("\t\t\t\t\t\t\t},\n")
+		}
+	}
+	b.WriteString("\t\t\t\t\t\t}\n\t\t\t\t\t}")
+	return b.String(), nil
+}
+
 func buildBriefing(p Params) string {
 	var b strings.Builder
 	b.WriteString("DCS MANAGER - ")
@@ -301,7 +382,8 @@ func buildBriefing(p Params) string {
 			}
 			b.WriteString("\n")
 		}
-		b.WriteString("\nThe F10 radio menu (Other -> On the Range) can mark the targets with smoke.\n")
+		b.WriteString("\nTargets are visible as buildings, containers and barrels at these coordinates.\n")
+		b.WriteString("The F10 radio menu (Other -> On the Range) can mark the targets with smoke.\n")
 	} else {
 		b.WriteString("Navigation waypoint: " + FormatCoord(p.CenterLat, p.CenterLng) + "\n")
 	}
