@@ -81,6 +81,31 @@ type RadioSettings struct {
 	TrainingOnly *bool `json:"trainingOnly,omitempty"`
 }
 
+// MCPSettings is the desktop MCP configuration.
+type MCPSettings struct {
+	// Enabled is a pointer so an old settings.json without the key keeps the
+	// default (enabled) instead of silently disabling the endpoint.
+	Enabled  *bool  `json:"enabled,omitempty"`
+	Template string `json:"template,omitempty"`
+}
+
+// DefaultMCPTemplate is the OpenCode V2 client configuration. {{exe}} and
+// {{url}} are replaced with the real executable and manager URL.
+const DefaultMCPTemplate = `{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "dcsmanager": {
+        "type": "local",
+        "command": ["{{exe}}", "mcp"],
+        "environment": {
+          "DCSMANAGER_MCP_API_URL": "{{url}}"
+        }
+      }
+    }
+  }
+}`
+
 type UserSettings struct {
 	SavedGames string `json:"savedGames,omitempty"`
 	ChartsDir  string `json:"chartsDir,omitempty"`
@@ -88,6 +113,9 @@ type UserSettings struct {
 	// Radio is the SRS/AI configuration edited in Settings. Environment
 	// variables still win when they are explicitly set.
 	Radio RadioSettings `json:"radio,omitempty"`
+	// MCP controls the desktop MCP endpoint and the client configuration
+	// template shown in Settings.
+	MCP MCPSettings `json:"mcp,omitempty"`
 	// Backup is the scheduled profile backup. It is optional; older settings
 	// files simply leave it zero-valued.
 	Backup BackupSettings `json:"backup,omitempty"`
@@ -204,7 +232,18 @@ func WriteUserSettings(root string, settings UserSettings) error {
 	return os.Rename(temporary, filepath.Join(root, "settings.json"))
 }
 
-// ApplyUserPaths keeps environment overrides ahead of paths chosen in setup.
+// ApplyMCPSettings copies the Settings-tab MCP configuration into cfg. An
+// explicitly set DCSMANAGER_* variable still wins.
+func ApplyMCPSettings(cfg *Config, settings UserSettings) {
+	set := func(key string) bool { return os.Getenv(key) != "" }
+	if !set("DCSMANAGER_MCP_ENABLED") && settings.MCP.Enabled != nil {
+		cfg.MCPEnabled = *settings.MCP.Enabled
+	}
+	if !set("DCSMANAGER_MCP_TEMPLATE") && strings.TrimSpace(settings.MCP.Template) != "" {
+		cfg.MCPTemplate = settings.MCP.Template
+	}
+}
+
 // ApplyRadioSettings copies the Settings-tab radio configuration into cfg.
 // An explicitly set DCSMANAGER_* variable always wins, so power users and CI
 // can still override the stored values.

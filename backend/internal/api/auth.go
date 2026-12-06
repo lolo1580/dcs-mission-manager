@@ -110,6 +110,7 @@ func (s *Server) desktopGuard(next http.Handler) http.Handler {
 		"/api/landing/status":    true,
 		"/api/srs/status":        true,
 		"/api/srs/test":          true,
+		"/api/mcp/settings":      true,
 	}
 	blockedPrefixes := []string{
 		"/api/units/",

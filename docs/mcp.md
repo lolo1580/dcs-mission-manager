@@ -1,4 +1,30 @@
-# MCP (Docker server)
+# MCP
+
+## Desktop MCP
+
+**Settings → MCP server** controls the local endpoint:
+
+- **Enable the MCP server** turns `/api/mcp` and the `dcsmanager mcp` stdio
+  command on or off. Disabled, the HTTP route returns 404 and the stdio command
+  exits with an explanatory error.
+- **Client configuration template** is the JSON an MCP client (OpenCode,
+  Claude, Cursor) can paste. The default is an OpenCode V2 config using
+  `dcsmanager mcp`.
+- **Rendered configuration** shows the template with real values and can be
+  copied.
+
+Placeholders: `{{exe}}` is the current executable, `{{url}}` the manager HTTP
+URL, and `{{endpoint}}` the full `/api/mcp` URL. Saving applies to the HTTP
+endpoint immediately; the stdio command reads `settings.json` at startup.
+
+Environment variables: `DCSMANAGER_MCP_ENABLED` (default `true`) and
+`DCSMANAGER_MCP_TEMPLATE` (client template). Explicit variables win over the
+stored settings.
+
+The desktop tools are the range, landing and mission generators. The Docker
+server has a separate, scoped MCP endpoint described below.
+
+## Docker server MCP
 
 The server profile exposes its École & Culture G content through the Model
 Context Protocol at `POST /api/mcp`. The desktop keeps its own local

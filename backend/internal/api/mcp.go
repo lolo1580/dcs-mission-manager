@@ -19,6 +19,10 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		s.handleSchoolMCP(w, r)
 		return
 	}
+	if !s.mcpAllowed() {
+		http.NotFound(w, r)
+		return
+	}
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
 		return

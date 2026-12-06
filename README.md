@@ -212,6 +212,8 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | UDP listening address for `S_EVENT_LAND` touchdowns (desktop only) |
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the landing listener (forced off in server mode) |
 | `DCSMANAGER_MOOSE_LUA` | *(empty)* | MOOSE.lua embedded into generated training missions; empty disables range scoring in them |
+| `DCSMANAGER_MCP_ENABLED` | `true` | Enable the desktop MCP endpoint and `dcsmanager mcp` |
+| `DCSMANAGER_MCP_TEMPLATE` | *(built-in)* | MCP client configuration template shown in Settings |
 | `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM sentence per pass |
 | `DCSMANAGER_SRS_ENABLED` | `false` | Radio announcements through `DCS-SR-ExternalAudio.exe` (desktop only; full list in [docs/range.md](docs/range.md)) |
 | `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce range/landing calls in missions flagged as training |

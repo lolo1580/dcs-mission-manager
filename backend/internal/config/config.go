@@ -106,6 +106,11 @@ type Config struct {
 	// MooseLua is the optional MOOSE.lua path embedded into generated training
 	// missions. Empty means range scoring is inactive in generated missions.
 	MooseLua string
+	// MCPEnabled toggles the desktop MCP endpoint. The Docker server profile
+	// keeps its own scoped MCP endpoint.
+	MCPEnabled bool
+	// MCPTemplate is the client configuration template shown in Settings.
+	MCPTemplate string
 
 	// SRS radio announcements. The executable is the DCS-SR-ExternalAudio.exe
 	// shipped with DCS-SimpleRadio-Standalone; announcements are desktop-only.
@@ -279,6 +284,8 @@ func Load() Config {
 		LandingUDPAddr:    env("DCSMANAGER_LANDING_UDP_ADDR", "127.0.0.1:5006"),
 		LandingUDPEnabled: envBool("DCSMANAGER_LANDING_UDP_ENABLED", true),
 		MooseLua:          env("DCSMANAGER_MOOSE_LUA", ""),
+		MCPEnabled:        envBool("DCSMANAGER_MCP_ENABLED", true),
+		MCPTemplate:       env("DCSMANAGER_MCP_TEMPLATE", DefaultMCPTemplate),
 
 		SRSEnabled:          envBool("DCSMANAGER_SRS_ENABLED", false),
 		SRSExe:              env("DCSMANAGER_SRS_EXE", ""),
@@ -333,6 +340,7 @@ func Load() Config {
 	if root, err := UserDataRoot(); err == nil {
 		if settings, err := ReadUserSettings(root); err == nil {
 			ApplyRadioSettings(&cfg, settings)
+			ApplyMCPSettings(&cfg, settings)
 		}
 	}
 	return cfg

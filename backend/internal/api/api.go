@@ -107,6 +107,9 @@ type Server struct {
 	landingIngest   *landing.Listener
 	srs             *srs.Switcher
 	scriptInstallMu sync.Mutex
+	mcpMu           sync.RWMutex
+	mcpEnabled      *bool
+	mcpTemplate     string
 	dcsRunning      func() (bool, error)
 	commander       Commander
 	hub             *hub
@@ -164,23 +167,30 @@ func New(cfg config.Config, store *state.Store, liveStore *live.Store, database 
 	if mode == "" {
 		mode = "desktop"
 	}
+	mcpEnabled := cfg.MCPEnabled
+	mcpTemplate := cfg.MCPTemplate
+	if strings.TrimSpace(mcpTemplate) == "" {
+		mcpTemplate = config.DefaultMCPTemplate
+	}
 	return &Server{
-		cfg:        cfg,
-		store:      store,
-		live:       liveStore,
-		db:         database,
-		stats:      statsService,
-		aerodromes: aerodromes,
-		charts:     chartCatalog,
-		commander:  commander,
-		hub:        newHub(),
-		mode:       mode,
-		login:      newLoginLimiter(),
-		theatres:   theatre.All(),
-		chartsDir:  cfg.ChartsDir,
-		localOnly:  isLoopbackAddr(cfg.HTTPAddr),
-		updates:    updatecheck.New(),
-		startedAt:  time.Now(),
+		cfg:         cfg,
+		store:       store,
+		live:        liveStore,
+		db:          database,
+		stats:       statsService,
+		aerodromes:  aerodromes,
+		charts:      chartCatalog,
+		commander:   commander,
+		hub:         newHub(),
+		mode:        mode,
+		mcpEnabled:  &mcpEnabled,
+		mcpTemplate: mcpTemplate,
+		login:       newLoginLimiter(),
+		theatres:    theatre.All(),
+		chartsDir:   cfg.ChartsDir,
+		localOnly:   isLoopbackAddr(cfg.HTTPAddr),
+		updates:     updatecheck.New(),
+		startedAt:   time.Now(),
 	}
 }
 
@@ -449,6 +459,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/srs/settings", s.handleSRSSettings)
 	mux.HandleFunc("/api/srs/test", s.handleSRSTest)
 	mux.HandleFunc("/api/mcp", s.handleMCP)
+	mux.HandleFunc("/api/mcp/settings", s.handleMCPSettings)
 	mux.HandleFunc("/api/backup", s.handleBackup)
 	mux.HandleFunc("/api/backup/categories", s.handleBackupCategories)
 	mux.HandleFunc("/api/backup/settings", s.handleBackupSettings)

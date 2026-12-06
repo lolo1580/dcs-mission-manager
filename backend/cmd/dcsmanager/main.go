@@ -174,6 +174,10 @@ Server configuration: DCSMANAGER_* environment variables (see README).
 // already be running: the tools query its local REST API.
 func runMCPCommand() int {
 	cfg := config.Load()
+	if !cfg.MCPEnabled {
+		fmt.Fprintln(os.Stderr, "dcsmanager mcp: MCP is disabled in Settings")
+		return 1
+	}
 	base := strings.TrimSpace(os.Getenv("DCSMANAGER_MCP_API_URL"))
 	if base == "" {
 		host, port, err := net.SplitHostPort(cfg.HTTPAddr)

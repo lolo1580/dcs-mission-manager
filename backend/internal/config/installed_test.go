@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+func TestApplyMCPSettings(t *testing.T) {
+	t.Setenv("DCSMANAGER_MCP_ENABLED", "")
+	t.Setenv("DCSMANAGER_MCP_TEMPLATE", "")
+	disabled := false
+	cfg := Config{MCPEnabled: true, MCPTemplate: "default"}
+	ApplyMCPSettings(&cfg, UserSettings{MCP: MCPSettings{Enabled: &disabled, Template: "custom"}})
+	if cfg.MCPEnabled || cfg.MCPTemplate != "custom" {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+
+	t.Setenv("DCSMANAGER_MCP_ENABLED", "true")
+	cfg = Config{MCPEnabled: true, MCPTemplate: "default"}
+	ApplyMCPSettings(&cfg, UserSettings{MCP: MCPSettings{Enabled: &disabled, Template: "custom"}})
+	if !cfg.MCPEnabled || cfg.MCPTemplate != "custom" {
+		t.Fatalf("environment should win for enabled: %+v", cfg)
+	}
+}
+
 func TestApplyRadioTrainingOnly(t *testing.T) {
 	t.Setenv("DCSMANAGER_SRS_TRAINING_ONLY", "")
 	disabled := false
