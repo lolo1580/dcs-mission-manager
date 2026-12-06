@@ -215,7 +215,7 @@
       <h3>{$t('flights.plans')}</h3>
       <ul>
         {#each plans as plan (plan.uid || plan.id)}
-          <li title={plan.notes || ''}>
+          <li>
             <strong>{plan.name}</strong>
             <span>{plan.departure || '-'} → {plan.arrival || '-'}</span>
             <span>{plan.aircraft || '-'}</span>

@@ -110,6 +110,7 @@ type Server struct {
 	mcpMu           sync.RWMutex
 	mcpEnabled      *bool
 	mcpTemplate     string
+	mcpMooseLua     string
 	dcsRunning      func() (bool, error)
 	commander       Commander
 	hub             *hub
@@ -185,6 +186,7 @@ func New(cfg config.Config, store *state.Store, liveStore *live.Store, database 
 		mode:        mode,
 		mcpEnabled:  &mcpEnabled,
 		mcpTemplate: mcpTemplate,
+		mcpMooseLua: cfg.MooseLua,
 		login:       newLoginLimiter(),
 		theatres:    theatre.All(),
 		chartsDir:   cfg.ChartsDir,

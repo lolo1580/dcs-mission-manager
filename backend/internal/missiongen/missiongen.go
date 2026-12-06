@@ -53,12 +53,14 @@ type Params struct {
 	MissionDir string
 }
 
-// Result reports the generated file.
+// Result reports the generated file. Path is a neutral display path; LocalPath
+// keeps the real filesystem path for the manager only and is never serialized.
 type Result struct {
-	Path    string `json:"path"`
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-	Warning string `json:"warning,omitempty"`
+	Path      string `json:"path"`
+	LocalPath string `json:"-"`
+	Name      string `json:"name"`
+	Size      int64  `json:"size"`
+	Warning   string `json:"warning,omitempty"`
 }
 
 // Generate writes one .miz and returns its path. An existing file is never
@@ -188,7 +190,11 @@ func Generate(p Params) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Path: path, Name: strings.TrimSuffix(filepath.Base(path), ".miz"), Size: info.Size(), Warning: warning}, nil
+	display := filepath.Join("Saved Games", "DCS", "Missions", filepath.Base(path))
+	return Result{
+		Path: display, LocalPath: path, Name: strings.TrimSuffix(filepath.Base(path), ".miz"),
+		Size: info.Size(), Warning: warning,
+	}, nil
 }
 
 func renderTemplate(name string, values map[string]string) ([]byte, error) {

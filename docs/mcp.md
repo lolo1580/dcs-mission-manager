@@ -12,6 +12,9 @@
   `dcsmanager mcp`.
 - **Rendered configuration** shows the template with real values and can be
   copied.
+- **MOOSE.lua for training missions** sets the local MOOSE file embedded when
+  the MCP creates a training mission. Leave it empty for a playable mission
+  without range scoring.
 
 Placeholders: `{{url}}` is the manager HTTP URL and `{{endpoint}}` the full
 `/api/mcp` URL. `{{exe}}`/`{{command}}` are kept for older templates and resolve

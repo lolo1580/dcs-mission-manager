@@ -3,7 +3,7 @@
   import { t } from './i18n.js';
 
   let data = null;
-  let form = { enabled: true, template: '' };
+  let form = { enabled: true, template: '', mooseLua: '' };
   let presetId = 'opencode';
   let loading = true;
   let saving = false;
@@ -36,6 +36,7 @@
       form = {
         enabled: data?.enabled ?? true,
         template: data?.template ?? data?.defaultTemplate ?? '',
+        mooseLua: data?.mooseLua ?? '',
       };
       presetId = data?.templates?.find((item) => item.template === form.template)?.id || 'custom';
     } catch (err) {
@@ -52,12 +53,13 @@
     try {
       const body = await getJSON('/api/mcp/settings', {
         method: 'PUT',
-        body: JSON.stringify({ enabled: !!form.enabled, template: form.template }),
+        body: JSON.stringify({ enabled: !!form.enabled, template: form.template, mooseLua: form.mooseLua }),
       });
       data = body.settings ?? data;
       form = {
         enabled: data?.enabled ?? form.enabled,
         template: data?.template ?? form.template,
+        mooseLua: data?.mooseLua ?? form.mooseLua,
       };
       presetId = data?.templates?.find((item) => item.template === form.template)?.id || 'custom';
       saved = true;
@@ -136,6 +138,11 @@
       <p class="line"><span class="label">{$t('mcp.endpoint')}</span> <code>{data.endpoint}</code></p>
       <p class="line"><span class="label">{$t('mcp.command')}</span> <code>dcsmanager mcp</code></p>
       <p class="hint">{$t('mcp.commandHint')}</p>
+      <label class="wide">
+        <span>{$t('mcp.mooseLua')}</span>
+        <input bind:value={form.mooseLua} placeholder="D:\DCS Mod\Tech\Moose.lua" spellcheck="false" />
+      </label>
+      <p class="hint">{$t('mcp.mooseHint')}</p>
     </section>
 
     <section class="card">
@@ -191,6 +198,8 @@
   .card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   .preset { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.45rem; font-size: 0.76rem; color: var(--muted); }
   .preset select { padding: 0.28rem 0.45rem; font-size: 0.76rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
+  .wide { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted); }
+  .wide input { padding: 0.3rem 0.45rem; font-size: 0.78rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
   .status-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .toggle { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
   .status { padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.68rem; color: #0b0f14; }

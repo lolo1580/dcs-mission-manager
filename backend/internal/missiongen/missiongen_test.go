@@ -59,7 +59,7 @@ func TestGenerateWritesValidMission(t *testing.T) {
 	if result.Warning != "" || result.Size == 0 {
 		t.Fatalf("result = %+v", result)
 	}
-	zr, err := zip.OpenReader(result.Path)
+	zr, err := zip.OpenReader(result.LocalPath)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -55,10 +55,11 @@ func TestMissionGenerateCreatesMizAndPlan(t *testing.T) {
 	if !response.OK || response.Mission.Path == "" || response.Mission.Warning != "" {
 		t.Fatalf("response = %+v", response)
 	}
-	if filepath.Dir(response.Mission.Path) != filepath.Join(saved, "Missions") {
-		t.Fatalf("mission path = %q", response.Mission.Path)
+	if strings.Contains(response.Mission.Path, saved) || strings.Contains(response.Mission.Path, "Users") {
+		t.Fatalf("mission path leaked the profile: %q", response.Mission.Path)
 	}
-	zr, err := zip.OpenReader(response.Mission.Path)
+	missionFile := filepath.Join(saved, "Missions", response.Mission.Name+".miz")
+	zr, err := zip.OpenReader(missionFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +89,9 @@ func TestMissionGenerateCreatesMizAndPlan(t *testing.T) {
 	if response.Plan.ID == 0 || len(response.Plan.Route) != 3 {
 		t.Fatalf("plan = %+v", response.Plan)
 	}
+	if strings.Contains(response.Plan.Notes, saved) || strings.Contains(response.Plan.Notes, "Users") {
+		t.Fatalf("plan notes leaked the profile path: %q", response.Plan.Notes)
+	}
 	plans, err := database.FlightPlans(10)
 	if err != nil || len(plans) != 1 {
 		t.Fatalf("plans = %+v, %v", plans, err)
@@ -110,7 +114,7 @@ func TestMissionGenerateCreatesMizAndPlan(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("second status = %d: %s", rec.Code, rec.Body.String())
 	}
-	if _, err := os.Stat(strings.TrimSuffix(response.Mission.Path, ".miz") + " (2).miz"); err != nil {
+	if _, err := os.Stat(filepath.Join(saved, "Missions", response.Mission.Name+" (2).miz")); err != nil {
 		t.Fatalf("second mission was not suffixed: %v", err)
 	}
 }
@@ -140,6 +144,16 @@ func TestMissionGenerateFreeFlightAndValidation(t *testing.T) {
 	s.handleMissionGenerate(rec, httptest.NewRequest(http.MethodPost, "/api/missions/generate", strings.NewReader(`{"name":"Bad field","airfield":"Nowhere","training":false}`)))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("bad-airfield status = %d", rec.Code)
+	}
+}
+
+func TestPublicPlanNotesHidesPathsAndDuplicates(t *testing.T) {
+	got := publicPlanNotes("Mission file: C:\\Users\\someone\\Saved Games\\DCS\\Missions\\Test.miz\nWarning: one\nWarning: two\n")
+	if strings.Contains(got, "someone") || strings.Contains(got, "Warning: two") {
+		t.Fatalf("sanitized notes = %q", got)
+	}
+	if !strings.Contains(got, "Mission file: Test.miz") {
+		t.Fatalf("basename missing: %q", got)
 	}
 }
 

@@ -39,7 +39,7 @@ func TestMCPSettingsToggleAndTemplate(t *testing.T) {
 		t.Fatalf("client presets = %+v", got.Settings.Templates)
 	}
 
-	body := `{"enabled":false,"template":"{\"url\":\"{{url}}\",\"endpoint\":\"{{endpoint}}\"}"}`
+	body := `{"enabled":false,"template":"{\"url\":\"{{url}}\",\"endpoint\":\"{{endpoint}}\"}","mooseLua":"D:\\DCS Mod\\Tech\\Moose.lua"}`
 	rec = httptest.NewRecorder()
 	s.handleMCPSettings(rec, httptest.NewRequest(http.MethodPut, "/api/mcp/settings", strings.NewReader(body)))
 	if rec.Code != http.StatusOK {
@@ -63,6 +63,12 @@ func TestMCPSettingsToggleAndTemplate(t *testing.T) {
 	}
 	if !strings.Contains(user.MCP.Template, "{{endpoint}}") {
 		t.Fatalf("stored template = %q", user.MCP.Template)
+	}
+	if user.MCP.MooseLua != `D:\DCS Mod\Tech\Moose.lua` {
+		t.Fatalf("stored mooseLua = %q", user.MCP.MooseLua)
+	}
+	if got.Settings.MooseLua != "" { // initial response before the PUT
+		t.Fatalf("initial mooseLua = %q", got.Settings.MooseLua)
 	}
 
 	// Re-enable with an empty template: the default is used again.

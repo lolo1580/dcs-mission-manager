@@ -22,6 +22,7 @@ type mcpSettingsResponse struct {
 	Rendered        string              `json:"rendered"`
 	URL             string              `json:"url"`
 	Endpoint        string              `json:"endpoint"`
+	MooseLua        string              `json:"mooseLua,omitempty"`
 	Templates       []mcpTemplatePreset `json:"templates"`
 }
 
@@ -72,11 +73,18 @@ func (s *Server) mcpTemplateValue() string {
 	return s.mcpTemplate
 }
 
-func (s *Server) setMCP(enabled bool, template string) {
+func (s *Server) setMCP(enabled bool, template, mooseLua string) {
 	s.mcpMu.Lock()
 	s.mcpEnabled = &enabled
 	s.mcpTemplate = strings.TrimSpace(template)
+	s.mcpMooseLua = strings.TrimSpace(mooseLua)
 	s.mcpMu.Unlock()
+}
+
+func (s *Server) mcpMooseLuaValue() string {
+	s.mcpMu.RLock()
+	defer s.mcpMu.RUnlock()
+	return strings.TrimSpace(s.mcpMooseLua)
 }
 
 func managerURL(addr string) string {
@@ -90,7 +98,7 @@ func managerURL(addr string) string {
 	return "http://" + net.JoinHostPort(host, port)
 }
 
-func mcpResponse(enabled bool, template, url string) mcpSettingsResponse {
+func mcpResponse(enabled bool, template, mooseLua, url string) mcpSettingsResponse {
 	effective := strings.TrimSpace(template)
 	if effective == "" {
 		effective = config.DefaultMCPTemplate
@@ -106,12 +114,13 @@ func mcpResponse(enabled bool, template, url string) mcpSettingsResponse {
 		Rendered:        renderMCPTemplate(effective, url, endpoint),
 		URL:             url,
 		Endpoint:        endpoint,
+		MooseLua:        mooseLua,
 		Templates:       mcpTemplatePresets(),
 	}
 }
 
 func (s *Server) currentMCPResponse() mcpSettingsResponse {
-	return mcpResponse(s.mcpAllowed(), s.mcpTemplateValue(), managerURL(s.cfg.HTTPAddr))
+	return mcpResponse(s.mcpAllowed(), s.mcpTemplateValue(), s.mcpMooseLuaValue(), managerURL(s.cfg.HTTPAddr))
 }
 
 func renderMCPTemplate(template, url, endpoint string) string {
@@ -154,6 +163,7 @@ func (s *Server) handleMCPSettings(w http.ResponseWriter, r *http.Request) {
 	var incoming struct {
 		Enabled  *bool  `json:"enabled"`
 		Template string `json:"template"`
+		MooseLua string `json:"mooseLua"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 128<<10)
 	if err := json.NewDecoder(r.Body).Decode(&incoming); err != nil {
@@ -181,13 +191,14 @@ func (s *Server) handleMCPSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	user.MCP.Enabled = &enabled
 	user.MCP.Template = template
+	user.MCP.MooseLua = strings.TrimSpace(incoming.MooseLua)
 	if err := config.WriteUserSettings(root, user); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	s.setMCP(enabled, template)
+	s.setMCP(enabled, template, incoming.MooseLua)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
-		"settings": mcpResponse(enabled, template, managerURL(s.cfg.HTTPAddr)),
+		"settings": mcpResponse(enabled, template, incoming.MooseLua, managerURL(s.cfg.HTTPAddr)),
 	})
 }

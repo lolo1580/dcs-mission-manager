@@ -87,6 +87,9 @@ type MCPSettings struct {
 	// default (enabled) instead of silently disabling the endpoint.
 	Enabled  *bool  `json:"enabled,omitempty"`
 	Template string `json:"template,omitempty"`
+	// MooseLua is the optional local MOOSE.lua embedded in generated training
+	// missions.
+	MooseLua string `json:"mooseLua,omitempty"`
 }
 
 // DefaultMCPTemplate is the OpenCode V2 client configuration. The command is
@@ -242,6 +245,9 @@ func ApplyMCPSettings(cfg *Config, settings UserSettings) {
 	}
 	if !set("DCSMANAGER_MCP_TEMPLATE") && strings.TrimSpace(settings.MCP.Template) != "" {
 		cfg.MCPTemplate = settings.MCP.Template
+	}
+	if !set("DCSMANAGER_MOOSE_LUA") && strings.TrimSpace(settings.MCP.MooseLua) != "" {
+		cfg.MooseLua = settings.MCP.MooseLua
 	}
 }
 
