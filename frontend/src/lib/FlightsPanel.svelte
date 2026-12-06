@@ -13,6 +13,7 @@
 
   let missions = [];
   let debriefs = [];
+  let plans = [];
   let loading = true;
   let error = '';
   const query = persisted('flights.query', '');
@@ -38,13 +39,15 @@
       const missionPath = $pilotFilter
         ? `/api/history/missions?limit=500&pilot=${encodeURIComponent($pilotFilter)}`
         : '/api/history/missions?limit=500';
-      const [missionBody, debriefBody, pilotBody] = await Promise.all([
+      const [missionBody, debriefBody, pilotBody, planBody] = await Promise.all([
         getJSON(missionPath),
         getJSON('/api/debriefs?limit=200'),
         getJSON('/api/stats/pilots').catch(() => ({ pilots: [] })),
+        getJSON('/api/missions/plans').catch(() => ({ plans: [] })),
       ]);
       missions = missionBody.missions ?? [];
       debriefs = debriefBody.debriefs ?? [];
+      plans = planBody.plans ?? [];
       pilots = [...new Set((pilotBody.pilots ?? []).map((pilot) => pilot.name).filter(Boolean))].sort();
     } catch (err) {
       error = err.message;
@@ -207,6 +210,22 @@
     <button class="btn ghost" on:click={load}>{$t('flights.refresh')}</button>
   </div>
 
+  {#if !$isServer && plans.length > 0}
+    <section class="plans panel">
+      <h3>{$t('flights.plans')}</h3>
+      <ul>
+        {#each plans as plan (plan.uid || plan.id)}
+          <li title={plan.notes || ''}>
+            <strong>{plan.name}</strong>
+            <span>{plan.departure || '-'} → {plan.arrival || '-'}</span>
+            <span>{plan.aircraft || '-'}</span>
+            <span>{plan.route?.length ?? 0} {$t('flights.waypoints')}</span>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
   {#if loading}
     <div class="panel"><Skeleton lines={8} /></div>
   {:else if error}
@@ -331,6 +350,42 @@
     color: var(--muted);
     font-size: 0.76rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  .plans {
+    flex: none;
+    padding: 0.55rem 0.7rem;
+  }
+
+  .plans h3 {
+    margin: 0 0 0.35rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .plans ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .plans li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    align-items: baseline;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .plans li strong {
+    color: var(--text);
+    font-weight: 500;
   }
 
   .mine {

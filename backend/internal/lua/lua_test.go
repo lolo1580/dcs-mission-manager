@@ -5,6 +5,24 @@ import (
 	"testing"
 )
 
+func TestParseLongStrings(t *testing.T) {
+	doc := `
+plain = [[line one
+line two]]
+braced = [==[a ]] b]==]
+	`
+	got, err := Parse([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["plain"] != "line one\nline two" {
+		t.Fatalf("plain = %q", got["plain"])
+	}
+	if got["braced"] != "a ]] b" {
+		t.Fatalf("braced = %q", got["braced"])
+	}
+}
+
 func TestParseScalars(t *testing.T) {
 	doc := `
 mission_file_path = ".\\Mods\\x.miz"

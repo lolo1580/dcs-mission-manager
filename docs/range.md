@@ -98,6 +98,10 @@ same Caucasus/Syria terrain. Use the flag or the name list. An older config
 without `dcsmanager_training_missions` still supports the `DCSM_TRAINING` flag;
 the hook reads the config once at DCS start.
 
+Generated training missions (MCP/API) use the same script through
+`DCSM_RANGE_CONFIG` and set `DCSM_TRAINING = true`; see
+[missions.md](missions.md).
+
 A standalone mission script is also available:
 `dcs-lua/Missions/dcsmanager-range.lua`. Add it as a MISSION START → DO SCRIPT
 FILE trigger. It uses the exact MOOSE signatures

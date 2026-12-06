@@ -93,6 +93,7 @@ dcsmanager version
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
 | `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
 | `internal/landing` | `S_EVENT_LAND` ingestion, touchdown scoring and history |
+| `internal/missiongen` | Playable `.miz` generator: project, airfield slot, range targets, optional MOOSE |
 | `internal/srs` | Serial SRS announcer (queue, phraseology, TTS, optional LLM rephrase) |
 | `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |
 | `internal/llm` | OpenAI-compatible LiteLLM client (AI comment, token usage) |

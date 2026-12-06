@@ -159,6 +159,11 @@ func (p *parser) parseValue() (any, error) {
 	switch c := p.src[p.pos]; {
 	case c == '{':
 		return p.parseTable()
+	case c == '[':
+		if value, ok, err := p.parseLongString(); ok || err != nil {
+			return value, err
+		}
+		return nil, p.errorf("unexpected character %q", string(p.src[p.pos]))
 	case c == '"' || c == '\'':
 		return p.parseString()
 	case c == '-' || c == '+' || (c >= '0' && c <= '9'):
@@ -327,6 +332,34 @@ func (p *parser) parseString() (string, error) {
 		}
 	}
 	return "", p.errorf("unterminated string")
+}
+
+// parseLongString parses Lua [[...]] / [==[...]==] strings. ok is false when
+// the bracket is not the start of a long string.
+func (p *parser) parseLongString() (value string, ok bool, err error) {
+	if p.pos >= len(p.src) || p.src[p.pos] != '[' {
+		return "", false, nil
+	}
+	i := p.pos + 1
+	for i < len(p.src) && p.src[i] == '=' {
+		i++
+	}
+	if i >= len(p.src) || p.src[i] != '[' {
+		return "", false, nil
+	}
+	delimiter := "]" + strings.Repeat("=", i-(p.pos+1)) + "]"
+	start := i + 1
+	rel := strings.Index(string(p.src[start:]), delimiter)
+	if rel < 0 {
+		return "", true, p.errorf("unterminated long string")
+	}
+	end := start + rel
+	value = string(p.src[start:end])
+	// Lua drops one newline immediately after the opening delimiter.
+	value = strings.TrimPrefix(value, "\r\n")
+	value = strings.TrimPrefix(value, "\n")
+	p.pos = end + len(delimiter)
+	return value, true, nil
 }
 
 func (p *parser) parseNumber() (any, error) {

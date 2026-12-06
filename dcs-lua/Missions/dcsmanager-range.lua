@@ -17,7 +17,9 @@
 ]]
 
 do
-  local CONFIG = {
+  -- DCSM_RANGE_CONFIG is set by a generated mission (see docs/missions.md).
+  -- Without it the defaults below are used by hand-placed mission scripts.
+  local CONFIG = _G.DCSM_RANGE_CONFIG or {
     enabled = true,
     host = "127.0.0.1",
     port = 5005,

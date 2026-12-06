@@ -138,7 +138,50 @@ func toolDefinitions() []Tool {
 				"days":     prop("integer", "Only include touchdowns from the last N days."),
 			}),
 		},
+		{
+			Name:        "create_training_mission",
+			Description: "Create a playable DCS .miz training mission and save its flight plan in DCS Manager. The player starts in flight over the chosen airfield; targets are scored by MOOSE RANGE when MOOSE.lua is configured.",
+			InputSchema: object(map[string]any{
+				"name":      prop("string", "Mission name, used as the .miz filename and flight plan name."),
+				"theatre":   prop("string", "DCS theatre: Caucasus (default), Syria, PersianGulf, Nevada, Normandy, TheChannel, Sinai, Kola, GermanyCW, etc."),
+				"aircraft":  prop("string", "DCS aircraft type id. The embedded template supports FA-18C_hornet."),
+				"airfield":  prop("string", "Departure airfield name or ICAO code, from list_mission_airfields."),
+				"targets":   arrayProp(object(map[string]any{"name": prop("string", "Target name."), "lat": prop("number", "Latitude in decimal degrees."), "lng": prop("number", "Longitude in decimal degrees."), "goodHitM": prop("number", "Good-hit radius in metres.")}), "Bombing/rocket target coordinates (1 to 24)."),
+				"radiusM":   prop("number", "Range radius in metres (default 5000)."),
+				"rangeName": prop("string", "Range name shown in the F10 menu."),
+				"altitudeM": prop("number", "Start altitude in metres (default 2500)."),
+				"speedMps":  prop("number", "Start speed in metres per second (default 180)."),
+			}),
+		},
+		{
+			Name:        "create_mission",
+			Description: "Create a playable DCS .miz free-flight mission and save its flight plan in DCS Manager. Use create_training_mission for a scored range.",
+			InputSchema: object(map[string]any{
+				"name":      prop("string", "Mission name, used as the .miz filename and flight plan name."),
+				"theatre":   prop("string", "DCS theatre: Caucasus (default), Syria, PersianGulf, etc."),
+				"aircraft":  prop("string", "DCS aircraft type id. The embedded template supports FA-18C_hornet."),
+				"airfield":  prop("string", "Departure airfield name or ICAO code."),
+				"altitudeM": prop("number", "Start altitude in metres (default 2500)."),
+				"speedMps":  prop("number", "Start speed in metres per second (default 180)."),
+			}),
+		},
+		{
+			Name:        "list_mission_airfields",
+			Description: "List the airfields available for generated missions, with coordinates and elevation.",
+			InputSchema: object(map[string]any{
+				"theatre": prop("string", "Filter by theatre; omit to return all."),
+			}),
+		},
+		{
+			Name:        "list_mission_plans",
+			Description: "List the latest flight plans, including plans created by create_mission and create_training_mission.",
+			InputSchema: object(map[string]any{}),
+		},
 	}
+}
+
+func arrayProp(items map[string]any, description string) map[string]any {
+	return map[string]any{"type": "array", "items": items, "description": description}
 }
 
 func object(properties map[string]any) map[string]any {
@@ -209,6 +252,12 @@ func (s *Server) callTool(ctx context.Context, name string, args map[string]any)
 		}
 		q["limit"] = limit
 		raw, err = s.getJSON(ctx, "/api/landing/recent", q)
+	case "create_training_mission", "create_mission":
+		raw, err = s.createMission(ctx, args, name == "create_training_mission")
+	case "list_mission_airfields":
+		raw, err = s.getJSON(ctx, "/api/missions/airfields", query("theatre"))
+	case "list_mission_plans":
+		raw, err = s.getJSON(ctx, "/api/missions/plans", nil)
 	default:
 		return "", fmt.Errorf("unknown tool %q", name)
 	}
@@ -261,6 +310,25 @@ func (s *Server) analyzeAccuracy(ctx context.Context, args map[string]any) (json
 		"bias":     bias,
 	}
 	return json.Marshal(combined)
+}
+
+// createMission builds the API request for a generated mission.
+func (s *Server) createMission(ctx context.Context, args map[string]any, training bool) (json.RawMessage, error) {
+	body := map[string]any{"training": training}
+	for _, key := range []string{"name", "theatre", "aircraft", "airfield", "rangeName"} {
+		if value := argString(args, key); value != "" {
+			body[key] = value
+		}
+	}
+	for _, key := range []string{"altitudeM", "speedMps", "radiusM"} {
+		if value, ok := args[key]; ok && value != nil {
+			body[key] = value
+		}
+	}
+	if targets, ok := args["targets"]; ok && targets != nil {
+		body["targets"] = targets
+	}
+	return s.postJSON(ctx, "/api/missions/generate", body)
 }
 
 // argString converts a JSON argument to its wire form. Numbers that are whole

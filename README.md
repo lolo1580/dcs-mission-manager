@@ -37,6 +37,7 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
 | Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP 50/90, grade distribution, systematic bias, one persisted LiteLLM comment per pass, Kokoro TTS, SRS radio calls (training missions only by default, local or Windows agent) and MCP tools. Desktop ingestion; a Linux backend can use the Windows agent; see [docs/range.md](docs/range.md) |
 | Landings | ✅ New | Touchdown score from sink rate, roll and pitch, captured from `S_EVENT_LAND`; history, training badge, grade distribution, auto-test and training-gated SRS call. Desktop only; see [docs/landing.md](docs/landing.md) |
+| Mission generator | New | MCP/API creates playable `.miz` missions and training ranges from the airfield catalogue, saves the flight plan in Flights, and optionally embeds MOOSE for range scoring. Desktop only; see [docs/missions.md](docs/missions.md) |
 | Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, synchronised favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |
 | Aerodromes | ✅ Phase 6 | Read from DCS's own terrain files: **220 airfields listed, 146 mappable** across 6 installed maps, with Tower/TACAN/ILS/VOR/RSBN/NDB, and their charts. A bundled dataset covers Caucasus and Cold War Germany when DCS cannot be read |
@@ -210,6 +211,7 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | UDP listening address for MOOSE `RANGE` passes (desktop only) |
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | UDP listening address for `S_EVENT_LAND` touchdowns (desktop only) |
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the landing listener (forced off in server mode) |
+| `DCSMANAGER_MOOSE_LUA` | *(empty)* | MOOSE.lua embedded into generated training missions; empty disables range scoring in them |
 | `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM sentence per pass |
 | `DCSMANAGER_SRS_ENABLED` | `false` | Radio announcements through `DCS-SR-ExternalAudio.exe` (desktop only; full list in [docs/range.md](docs/range.md)) |
 | `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce range/landing calls in missions flagged as training |

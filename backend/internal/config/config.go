@@ -103,6 +103,9 @@ type Config struct {
 	LandingUDPAddr string
 	// LandingUDPEnabled toggles the landing listener.
 	LandingUDPEnabled bool
+	// MooseLua is the optional MOOSE.lua path embedded into generated training
+	// missions. Empty means range scoring is inactive in generated missions.
+	MooseLua string
 
 	// SRS radio announcements. The executable is the DCS-SR-ExternalAudio.exe
 	// shipped with DCS-SimpleRadio-Standalone; announcements are desktop-only.
@@ -275,6 +278,7 @@ func Load() Config {
 		RangeAIComment:    envBool("DCSMANAGER_RANGE_AI_COMMENT", true),
 		LandingUDPAddr:    env("DCSMANAGER_LANDING_UDP_ADDR", "127.0.0.1:5006"),
 		LandingUDPEnabled: envBool("DCSMANAGER_LANDING_UDP_ENABLED", true),
+		MooseLua:          env("DCSMANAGER_MOOSE_LUA", ""),
 
 		SRSEnabled:          envBool("DCSMANAGER_SRS_ENABLED", false),
 		SRSExe:              env("DCSMANAGER_SRS_EXE", ""),

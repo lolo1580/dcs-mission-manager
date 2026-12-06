@@ -114,6 +114,7 @@ func (s *Server) desktopGuard(next http.Handler) http.Handler {
 	blockedPrefixes := []string{
 		"/api/units/",
 		"/api/backup/",
+		"/api/missions/",
 		"/api/scripts/",
 		"/api/maintenance/",
 		"/api/content/",

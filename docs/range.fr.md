@@ -101,6 +101,10 @@ Caucase/Syrie. Utiliser le flag ou la liste de noms. Un ancien fichier sans
 `dcsmanager_training_missions` accepte quand même le flag `DCSM_TRAINING` ; le
 hook lit la config au démarrage de DCS.
 
+Les missions d'entraînement générées (MCP/API) utilisent le même script via
+`DCSM_RANGE_CONFIG` et définissent `DCSM_TRAINING = true` ; voir
+[missions.fr.md](missions.fr.md).
+
 Un script mission autonome est aussi fourni :
 `dcs-lua/Missions/dcsmanager-range.lua`. L'ajouter en trigger
 MISSION START → DO SCRIPT FILE. Il utilise les signatures MOOSE exactes

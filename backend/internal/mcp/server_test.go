@@ -32,14 +32,14 @@ func TestInitializeAndToolsList(t *testing.T) {
 		Method:  "tools/list",
 	})
 	tools := list.Result.(map[string]any)["tools"].([]Tool)
-	if len(tools) != 12 {
-		t.Fatalf("tools = %d, want 12", len(tools))
+	if len(tools) != 16 {
+		t.Fatalf("tools = %d, want 16", len(tools))
 	}
 	names := map[string]bool{}
 	for _, tool := range tools {
 		names[tool.Name] = true
 	}
-	for _, want := range []string{"get_recent_range_passes", "analyze_weapon_accuracy", "debrief_last_session", "range_ai_usage", "landing_overview", "get_recent_landings"} {
+	for _, want := range []string{"get_recent_range_passes", "analyze_weapon_accuracy", "debrief_last_session", "range_ai_usage", "landing_overview", "get_recent_landings", "create_training_mission", "create_mission", "list_mission_airfields"} {
 		if !names[want] {
 			t.Fatalf("missing tool %q", want)
 		}
@@ -120,6 +120,43 @@ func TestLandingToolCallProxiesAPI(t *testing.T) {
 	}
 	content := result["content"].([]map[string]string)
 	if !strings.Contains(content[0]["text"], `"score": 96`) {
+		t.Fatalf("content = %q", content[0]["text"])
+	}
+}
+
+func TestCreateTrainingMissionProxiesAPI(t *testing.T) {
+	var got map[string]any
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/missions/generate" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"mission":{"path":"C:/Missions/Training.miz"}}`))
+	}))
+	defer api.Close()
+
+	srv := NewServer(Options{BaseURL: api.URL})
+	resp := srv.Handle(context.Background(), Request{
+		JSONRPC: "2.0",
+		ID:      json.RawMessage("6"),
+		Method:  "tools/call",
+		Params:  json.RawMessage(`{"name":"create_training_mission","arguments":{"name":"Training","airfield":"Kutaisi","targets":[{"name":"T1","lat":42.3,"lng":41.7}]}}`),
+	})
+	if resp == nil || resp.Error != nil {
+		t.Fatalf("call: %+v", resp)
+	}
+	result := resp.Result.(map[string]any)
+	if result["isError"] != false {
+		t.Fatalf("isError = %v", result["isError"])
+	}
+	if got["training"] != true || got["name"] != "Training" || got["airfield"] != "Kutaisi" {
+		t.Fatalf("body = %+v", got)
+	}
+	content := result["content"].([]map[string]string)
+	if !strings.Contains(content[0]["text"], "Training.miz") {
 		t.Fatalf("content = %q", content[0]["text"])
 	}
 }

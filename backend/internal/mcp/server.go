@@ -175,6 +175,35 @@ func rpcError(id json.RawMessage, code int, message string) *Response {
 	return &Response{JSONRPC: "2.0", ID: id, Error: &RPCError{Code: code, Message: message}}
 }
 
+// postJSON sends one JSON body to the local API.
+func (s *Server) postJSON(ctx context.Context, path string, payload any) (json.RawMessage, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.base+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if s.token != "" {
+		req.Header.Set("Authorization", "Bearer "+s.token)
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("API unreachable at %s: %w", s.base, err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("API %s: HTTP %d: %s", path, resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return json.RawMessage(raw), nil
+}
+
 // getJSON fetches one API endpoint and returns the raw JSON body.
 func (s *Server) getJSON(ctx context.Context, path string, query map[string]string) (json.RawMessage, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+path, nil)
