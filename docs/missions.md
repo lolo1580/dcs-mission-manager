@@ -74,12 +74,15 @@ The manager also looks in `Saved Games\DCS\Scripts\Moose.lua`,
 `Saved Games\DCS\Mods\Tech\Moose\Moose.lua` and under the detected DCS install.
 When no MOOSE file is found, the mission is still generated and playable with
 visible targets, but the response contains a warning and range scoring stays
-inactive. The generated
-DO SCRIPT sets `DCSM_TRAINING = true` and `DCSM_RANGE_CONFIG`, then runs
-`dcs-lua/Missions/dcsmanager-range.lua`.
+inactive. The mission-start trigger uses **DO SCRIPT FILE** to run
+`l10n/DEFAULT/dcsmanager-range.lua`. That file defines `DCSM_TRAINING = true`,
+sets `DCSM_RANGE_CONFIG`, then runs `dcs-lua/Missions/dcsmanager-range.lua`.
+The script is stored as a file on purpose: DCS truncates large DO SCRIPT strings,
+which breaks MOOSE loading with `'=' expected near '<eof>'`.
 
-The MOOSE file is read locally and embedded in the `.miz`; it is not shipped in
-the manager installer. A 9.8 MB MOOSE makes the mission about 10 MB.
+The MOOSE file is read locally and embedded in the `.miz` as that Lua file; it is
+not shipped in the manager installer. A 9.8 MB MOOSE makes the mission about
+10 MB uncompressed.
 
 The generated mission uses the standalone mission script, which needs a UDP
 transport. Run `dcsmanager install-lua` so the hook can provide the GUI bridge,
@@ -94,7 +97,9 @@ The `.miz` is a zip containing:
 
 - `mission` — one player aircraft (`Client`), route and trigger rules;
 - `options`, `warehouses`, `theatre`;
-- `l10n/DEFAULT/dictionary` — briefing and the embedded MOOSE/range script;
+- `l10n/DEFAULT/dictionary` — briefing and training flag;
+- `l10n/DEFAULT/dcsmanager-range.lua` — MOOSE and the range script, loaded as a
+  mission-start DO SCRIPT FILE (`mapResource` key `ResKey_1`);
 - `l10n/DEFAULT/mapResource`.
 
 Names are sanitised. An existing filename is never overwritten: `Mission.miz`,

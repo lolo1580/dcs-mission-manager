@@ -650,7 +650,7 @@ mission=
 		["centerY"]=__DCSM_MAP_Y__,
 		["zoom"]=1000000
 	},
-	["maxDictId"]=6,
+	["maxDictId"]=5,
 	["pictureFileNameB"]=
 	{
 	},
@@ -711,7 +711,7 @@ mission=
 		["actions"]=
 		{
 			[1]="a_do_script(getValueDictByKey(\"DictKey_Translation_5\"));",
-			[2]="a_do_script(getValueDictByKey(\"DictKey_Translation_6\"));"
+			[2]="a_do_script_file(getValueResourceByKey(\"ResKey_1\"));"
 		},
 		["conditions"]=
 		{
@@ -771,13 +771,12 @@ mission=
 			{
 				[1]=
 				{
-					["KeyDict_text"]="DictKey_Translation_6",
-					["predicate"]="a_do_script",
-					["text"]="DictKey_Translation_6"
+					["file"]="ResKey_1",
+					["predicate"]="a_do_script_file"
 				}
 			},
 			["colorItem"]="0xffffffff",
-			["comment"]="__DCSM_RANGE_SCRIPT__",
+			["comment"]="DCS Manager range script",
 			["eventlist"]="",
 			["predicate"]="triggerStart",
 			["rules"]=

@@ -4,6 +4,5 @@ dictionary=
 	["DictKey_Translation_2"]="__DCSM_BLUE_TASK__",
 	["DictKey_Translation_3"]="",
 	["DictKey_Translation_4"]="",
-	["DictKey_Translation_5"]="__DCSM_TRAINING_FLAG__",
-	["DictKey_Translation_6"]="__DCSM_RANGE_SCRIPT__"
+	["DictKey_Translation_5"]="__DCSM_TRAINING_FLAG__"
 }

@@ -94,10 +94,22 @@ func TestGenerateWritesValidMission(t *testing.T) {
 	if _, err := lua.Parse([]byte(files["l10n/DEFAULT/dictionary"])); err != nil {
 		t.Fatalf("generated dictionary is not valid Lua: %v", err)
 	}
+	if _, err := lua.Parse([]byte(files["l10n/DEFAULT/mapResource"])); err != nil {
+		t.Fatalf("generated mapResource is not valid Lua: %v", err)
+	}
+	if !strings.Contains(files["mission"], "a_do_script_file(getValueResourceByKey") || !strings.Contains(files["mission"], "ResKey_1") {
+		t.Fatal("mission does not load the range script as a file")
+	}
+	if !strings.Contains(files["l10n/DEFAULT/mapResource"], `["ResKey_1"]="dcsmanager-range.lua"`) {
+		t.Fatal("mapResource does not map ResKey_1")
+	}
 	for _, want := range []string{"DCSM_RANGE_CONFIG", "Target 1", "MOOSE = {}"} {
-		if !strings.Contains(files["l10n/DEFAULT/dictionary"], want) {
-			t.Fatalf("dictionary missing %q", want)
+		if !strings.Contains(files["l10n/DEFAULT/dcsmanager-range.lua"], want) {
+			t.Fatalf("range script missing %q", want)
 		}
+	}
+	if strings.Contains(files["l10n/DEFAULT/dictionary"], "DCSM_RANGE_CONFIG") {
+		t.Fatal("range script must not be embedded in the dictionary")
 	}
 	if files["theatre"] != "Caucasus" {
 		t.Fatalf("theatre = %q", files["theatre"])

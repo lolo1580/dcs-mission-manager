@@ -69,6 +69,9 @@ func (p *parser) skipSpace() {
 	for p.pos < len(p.src) {
 		c := p.src[p.pos]
 		if c == '-' && p.pos+1 < len(p.src) && p.src[p.pos+1] == '-' {
+			if p.skipLongComment() {
+				continue
+			}
 			// Comment to end of line.
 			for p.pos < len(p.src) && p.src[p.pos] != '\n' {
 				p.pos++
@@ -81,6 +84,33 @@ func (p *parser) skipSpace() {
 		}
 		return
 	}
+}
+
+// skipLongComment skips a Lua long comment starting at p.pos:
+// --[[ ... ]], --[=[ ... ]=], etc. It reports false when the dashes are not
+// followed by a long bracket, which makes the caller read a line comment.
+func (p *parser) skipLongComment() bool {
+	if p.pos+2 >= len(p.src) || p.src[p.pos+2] != '[' {
+		return false
+	}
+	i := p.pos + 3
+	level := 0
+	for i < len(p.src) && p.src[i] == '=' {
+		level++
+		i++
+	}
+	if i >= len(p.src) || p.src[i] != '[' {
+		return false
+	}
+	closing := "]" + strings.Repeat("=", level) + "]"
+	if end := strings.Index(p.src[i+1:], closing); end >= 0 {
+		p.pos = i + 1 + end + len(closing)
+	} else {
+		// An unterminated long comment swallows the rest of the file; the
+		// next token then reports the unexpected end of input.
+		p.pos = len(p.src)
+	}
+	return true
 }
 
 func (p *parser) consume(c byte) bool {

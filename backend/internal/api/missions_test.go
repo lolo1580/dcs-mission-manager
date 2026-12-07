@@ -68,7 +68,7 @@ func TestMissionGenerateCreatesMizAndPlan(t *testing.T) {
 	for _, f := range zr.File {
 		entries[f.Name] = f
 	}
-	for _, name := range []string{"mission", "options", "warehouses", "theatre", "l10n/DEFAULT/dictionary", "l10n/DEFAULT/mapResource"} {
+	for _, name := range []string{"mission", "options", "warehouses", "theatre", "l10n/DEFAULT/dictionary", "l10n/DEFAULT/mapResource", "l10n/DEFAULT/dcsmanager-range.lua"} {
 		if entries[name] == nil {
 			t.Fatalf("missing %s in .miz", name)
 		}
@@ -81,9 +81,16 @@ func TestMissionGenerateCreatesMizAndPlan(t *testing.T) {
 		t.Fatal("mission does not contain the generated player/theatre")
 	}
 	dictionary := readZipFile(t, entries["l10n/DEFAULT/dictionary"])
-	for _, want := range []string{"DCSM_TRAINING = true", "DCSM_RANGE_CONFIG", "Target 1", "MOOSE = {}"} {
-		if !strings.Contains(dictionary, want) {
-			t.Fatalf("dictionary missing %q", want)
+	if !strings.Contains(dictionary, "DCSM_TRAINING = true") {
+		t.Fatal("dictionary missing the training flag")
+	}
+	if strings.Contains(dictionary, "DCSM_RANGE_CONFIG") {
+		t.Fatal("range script must not be embedded in the dictionary")
+	}
+	rangeScript := readZipFile(t, entries["l10n/DEFAULT/dcsmanager-range.lua"])
+	for _, want := range []string{"DCSM_RANGE_CONFIG", "Target 1", "MOOSE = {}"} {
+		if !strings.Contains(rangeScript, want) {
+			t.Fatalf("range script missing %q", want)
 		}
 	}
 	if response.Plan.ID == 0 || len(response.Plan.Route) != 3 {

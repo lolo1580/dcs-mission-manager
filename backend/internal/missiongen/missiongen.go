@@ -125,12 +125,11 @@ func Generate(p Params) (Result, error) {
 		"__DCSM_MAP_X__":          ftoa(startX),
 		"__DCSM_MAP_Y__":          ftoa(startY),
 		"__DCSM_STATIC_TARGETS__": staticTargets,
-		"__DCSM_RANGE_SCRIPT__":   "DCS Manager range script",
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	dictionary, err := renderDictionary(briefing, blueTask, rangeScript, p.Training)
+	dictionary, err := renderDictionary(briefing, blueTask, p.Training)
 	if err != nil {
 		return Result{}, err
 	}
@@ -170,6 +169,9 @@ func Generate(p Params) (Result, error) {
 		{"theatre", theatre},
 		{"l10n/DEFAULT/dictionary", dictionary},
 		{"l10n/DEFAULT/mapResource", mapResource},
+		// The range script is a DO SCRIPT FILE, not a dictionary string:
+		// DCS truncates huge DO SCRIPT strings, which breaks MOOSE loading.
+		{"l10n/DEFAULT/dcsmanager-range.lua", []byte(rangeScript)},
 	}
 	for _, f := range files {
 		w, err := zw.Create(f.name)
@@ -217,7 +219,7 @@ func renderTemplate(name string, values map[string]string) ([]byte, error) {
 	return []byte(text), nil
 }
 
-func renderDictionary(briefing, blueTask, rangeScript string, training bool) ([]byte, error) {
+func renderDictionary(briefing, blueTask string, training bool) ([]byte, error) {
 	raw, err := templates.ReadFile("templates/dictionary.lua")
 	if err != nil {
 		return nil, err
@@ -230,7 +232,6 @@ func renderDictionary(briefing, blueTask, rangeScript string, training bool) ([]
 	text = strings.ReplaceAll(text, `"__DCSM_TRAINING_FLAG__"`, luaQuote(flag))
 	text = strings.ReplaceAll(text, `"__DCSM_DESCRIPTION__"`, luaQuote(briefing))
 	text = strings.ReplaceAll(text, `"__DCSM_BLUE_TASK__"`, luaQuote(blueTask))
-	text = strings.ReplaceAll(text, `"__DCSM_RANGE_SCRIPT__"`, luaQuote(rangeScript))
 	if strings.Contains(text, "__DCSM_") {
 		return nil, fmt.Errorf("dictionary template still contains a placeholder")
 	}

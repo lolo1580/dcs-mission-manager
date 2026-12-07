@@ -199,6 +199,24 @@ b = 2,
 	}
 }
 
+func TestParseLongComments(t *testing.T) {
+	doc := `
+a = 1, --[[ inline
+  long comment
+]] b = 2,
+--[==[ another
+comment with ]] inside ]==]
+c = 3,
+`
+	got, err := Parse([]byte(doc))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if got["a"] != float64(1) || got["b"] != float64(2) || got["c"] != float64(3) {
+		t.Fatalf("unexpected: %#v", got)
+	}
+}
+
 func TestParseStringEscapes(t *testing.T) {
 	doc := `s = "line\nbreak\t\"quoted\""`
 	got, err := Parse([]byte(doc))
