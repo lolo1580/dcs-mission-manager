@@ -28,6 +28,9 @@ services:
       DCSMANAGER_ADMIN_PASSWORD: "${DCSMANAGER_ADMIN_PASSWORD:?Set DCSMANAGER_ADMIN_PASSWORD in .env}"
       # Set to true when the container is behind an HTTPS reverse proxy.
       DCSMANAGER_SECURE_COOKIES: "${DCSMANAGER_SECURE_COOKIES:-false}"
+      # Native HTTPS: set both to serve TLS on the same port instead.
+      DCSMANAGER_TLS_CERT: "${DCSMANAGER_TLS_CERT:-}"
+      DCSMANAGER_TLS_KEY: "${DCSMANAGER_TLS_KEY:-}"
       DCSMANAGER_SMTP_HOST: "${DCSMANAGER_SMTP_HOST:-}"
       DCSMANAGER_SMTP_PORT: "${DCSMANAGER_SMTP_PORT:-587}"
       DCSMANAGER_SMTP_USER: "${DCSMANAGER_SMTP_USER:-}"
@@ -38,6 +41,8 @@ services:
       TZ: "${TZ:-UTC}"
     volumes:
       - dcsmanager_data:/data
+      # Mount the certificate pair read-only to enable DCSMANAGER_TLS_CERT/KEY.
+      # - ./certs:/certs:ro
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m,mode=1777
@@ -46,7 +51,13 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      # The port serves HTTPS when a certificate is configured. Try both: a
+      # plain-HTTP probe against a TLS listener only produces handshake errors.
+      test:
+        - CMD-SHELL
+        - >-
+          wget -qO- --no-check-certificate https://127.0.0.1:8080/api/health
+          >/dev/null 2>&1 || wget -qO- http://127.0.0.1:8080/api/health >/dev/null 2>&1
       interval: 30s
       timeout: 5s
       retries: 3
