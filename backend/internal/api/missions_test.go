@@ -164,6 +164,22 @@ func TestPublicPlanNotesHidesPathsAndDuplicates(t *testing.T) {
 	}
 }
 
+func TestAbsoluteMissionPath(t *testing.T) {
+	cases := map[string]bool{
+		`C:\Users\someone\Saved Games\DCS\Missions\Test.miz`: true,
+		`C:/Users/someone/Saved Games/DCS/Missions/Test.miz`: true,
+		`\\server\share\Test.miz`:                            true,
+		`/home/someone/Test.miz`:                             true,
+		`Saved Games/DCS/Missions/Test.miz`:                  false,
+		`Test.miz`:                                           false,
+	}
+	for path, want := range cases {
+		if got := absoluteMissionPath(path); got != want {
+			t.Errorf("absoluteMissionPath(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
 func TestMissionAirfields(t *testing.T) {
 	s, _, _ := missionTestServer(t)
 	rec := httptest.NewRecorder()

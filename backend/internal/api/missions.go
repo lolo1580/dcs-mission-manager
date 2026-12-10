@@ -341,7 +341,7 @@ func publicPlanNotes(notes string) string {
 	for _, line := range lines {
 		if strings.HasPrefix(line, "Mission file: ") {
 			path := strings.TrimSpace(strings.TrimPrefix(line, "Mission file: "))
-			if filepath.IsAbs(path) {
+			if absoluteMissionPath(path) {
 				line = "Mission file: " + filepath.Base(path)
 			}
 		}
@@ -354,6 +354,25 @@ func publicPlanNotes(notes string) string {
 		out = append(out, line)
 	}
 	return strings.TrimRight(strings.Join(out, "\n"), "\n")
+}
+
+// absoluteMissionPath recognises Linux and Windows paths independently of the
+// host OS. The server may run in a Linux container while its plan notes still
+// carry a Windows path produced by the desktop.
+func absoluteMissionPath(path string) bool {
+	if filepath.IsAbs(path) {
+		return true
+	}
+	if strings.HasPrefix(path, "/") || strings.HasPrefix(path, `\\`) {
+		return true
+	}
+	if len(path) >= 3 {
+		c := path[0]
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) && path[1] == ':' && (path[2] == '\\' || path[2] == '/') {
+			return true
+		}
+	}
+	return false
 }
 
 func missionPlanNotes(result missiongen.Result, req missionRequest) string {
