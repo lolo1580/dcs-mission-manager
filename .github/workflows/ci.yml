@@ -136,7 +136,10 @@ jobs:
         run: choco install innosetup --yes --no-progress
 
       - name: Build test installer
-        run: pwsh -File tools/build-installer.ps1 -SkipBuild -TestBuild
+        # Not -SkipBuild: the staging folder must contain a freshly built exe
+        # plus the docs/assets, otherwise the setup packages a stale or missing
+        # payload and the test below fails for the wrong reason.
+        run: pwsh -File tools/build-installer.ps1 -TestBuild
 
       - name: Test installer
         run: pwsh -File tools/test-installer.ps1
