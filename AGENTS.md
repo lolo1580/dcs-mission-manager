@@ -1,0 +1,15 @@
+# DCS Manager
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `lolo1580/dcs-mission-manager`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles keep their default names: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context repo: `GLOSSARY.md` and `docs/adr/` at the repository root. See `docs/agents/domain.md`.
