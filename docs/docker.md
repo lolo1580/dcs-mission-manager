@@ -99,14 +99,25 @@ SMTP, the button reports that email recovery is not configured; an administrator
 can still reset a password from **Administration**.
 
 ## 4. HTTPS and Internet exposure
-The container speaks plain HTTP. For anything beyond a trusted LAN, put it
-behind a reverse proxy that terminates TLS and set:
+The container serves plain HTTP from its entrypoint. Two supported ways to get
+HTTPS:
+
+* terminate TLS in a reverse proxy (recommended for a shared host), or
+* mount a certificate and key in the container and set
+  `DCSMANAGER_TLS_CERT` / `DCSMANAGER_TLS_KEY`; the same HTTPS port is then
+  served directly.
+
+In both cases set:
 
 ```env
 DCSMANAGER_SECURE_COOKIES=true
 ```
 
-Minimal Caddy example:
+Setting `DCSMANAGER_TLS_CERT` and `DCSMANAGER_TLS_KEY` also turns secure cookies
+on automatically. The container also sends `Strict-Transport-Security` once
+secure cookies are enabled.
+
+Minimal Caddy example (reverse proxy):
 
 ```caddyfile
 dcs.example.com {
@@ -117,6 +128,9 @@ dcs.example.com {
 Then run compose with `DCSMANAGER_PORT=127.0.0.1:8080` so the container port is
 not reachable directly. Sessions use `HttpOnly` cookies with `SameSite=Lax`, and
 every mutation is checked against the request `Origin`.
+
+`chmod 600 .env` on the host: the file holds the administrator password and the
+SMTP secret.
 
 ## 5. Backup and upgrade
 

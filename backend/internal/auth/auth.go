@@ -152,6 +152,19 @@ func ValidRole(role string) bool { return role == RoleAdmin || role == RoleMembe
 // ValidUsername reports whether name is an acceptable account name.
 func ValidUsername(name string) bool { return UsernamePattern.MatchString(name) }
 
+// dummyHash gives unknown usernames the same Argon2 cost as real accounts, so
+// login timing cannot be used to enumerate accounts.
+var dummyHash string
+
+func init() {
+	dummyHash, _ = HashPassword("dcsmanager-dummy-password-not-a-secret")
+}
+
+// VerifyDummy performs a throwaway password verification.
+func VerifyDummy(password string) {
+	_ = VerifyPassword(dummyHash, password)
+}
+
 // ValidEmail reports whether value is a plain email address (without a display
 // name), which is what the password-reset flow needs.
 func ValidEmail(value string) bool {

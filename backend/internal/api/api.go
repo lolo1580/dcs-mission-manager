@@ -270,7 +270,24 @@ func (s *Server) Handler() http.Handler {
 		h = s.tokenGuard(h)
 	}
 	h = s.originGuard(h)
+	h = s.securityHeaders(h)
 	return h
+}
+
+// securityHeaders applies browser protections that do not depend on the API
+// profile. CSP intentionally only declares frame-ancestors: the Svelte build
+// must keep working, while the UI must not be framed by another site.
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		if r.TLS != nil || s.cfg.SecureCookies {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // debugMiddleware records every API request (method, path, status) when debug is

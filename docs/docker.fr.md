@@ -103,14 +103,25 @@ passe depuis **Administration**.
 
 ## 4. HTTPS et exposition Internet
 
-Le conteneur parle HTTP en clair. Pour tout dépassement du LAN de confiance,
-place-le derrière un reverse proxy qui termine TLS et règle :
+Le conteneur sert du HTTP en clair depuis son entrypoint. Deux façons d’obtenir
+HTTPS :
+
+* terminer TLS dans un reverse proxy (recommandé sur un hôte partagé) ;
+* monter un certificat et sa clé dans le conteneur et régler
+  `DCSMANAGER_TLS_CERT` / `DCSMANAGER_TLS_KEY` : le même port sert alors
+  directement en HTTPS.
+
+Dans les deux cas, règle :
 
 ```env
 DCSMANAGER_SECURE_COOKIES=true
 ```
 
-Exemple Caddy minimal :
+Renseigner `DCSMANAGER_TLS_CERT` et `DCSMANAGER_TLS_KEY` active aussi
+automatiquement les cookies sécurisés. Le conteneur envoie également
+`Strict-Transport-Security` dès que les cookies sécurisés sont actifs.
+
+Exemple Caddy minimal (reverse proxy) :
 
 ```caddyfile
 dcs.example.com {
@@ -121,6 +132,9 @@ dcs.example.com {
 Lance alors compose avec `DCSMANAGER_PORT=127.0.0.1:8080` pour que le port du
 conteneur ne soit pas joignable directement. Les sessions utilisent des cookies
 `HttpOnly` en `SameSite=Lax`, et chaque mutation vérifie l’en-tête `Origin`.
+
+`chmod 600 .env` sur l’hôte : le fichier contient le mot de passe
+administrateur et le secret SMTP.
 
 ## 5. Sauvegarde et mise à jour
 

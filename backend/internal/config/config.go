@@ -81,6 +81,10 @@ type Config struct {
 	// SecureCookies marks the session cookie Secure. Set it when the server is
 	// reached through HTTPS (the documented reverse-proxy setup).
 	SecureCookies bool
+	// TLSCert and TLSKey enable native HTTPS when both are set. They are an
+	// alternative to terminating TLS in a reverse proxy.
+	TLSCert string
+	TLSKey  string
 	// SMTP configures password-recovery email. Empty host disables the feature.
 	SMTPHost     string
 	SMTPPort     int
@@ -269,7 +273,9 @@ func Load() Config {
 		ChartsDir:        env("DCSMANAGER_CHARTS_DIR", "./maps_dcs"),
 		AdminUser:        env("DCSMANAGER_ADMIN_USER", ""),
 		AdminPassword:    env("DCSMANAGER_ADMIN_PASSWORD", ""),
-		SecureCookies:    envBool("DCSMANAGER_SECURE_COOKIES", false),
+		SecureCookies:    envBool("DCSMANAGER_SECURE_COOKIES", false) || (env("DCSMANAGER_TLS_CERT", "") != "" && env("DCSMANAGER_TLS_KEY", "") != ""),
+		TLSCert:          env("DCSMANAGER_TLS_CERT", ""),
+		TLSKey:           env("DCSMANAGER_TLS_KEY", ""),
 		SMTPHost:         env("DCSMANAGER_SMTP_HOST", ""),
 		SMTPPort:         envInt("DCSMANAGER_SMTP_PORT", 587),
 		SMTPUser:         env("DCSMANAGER_SMTP_USER", ""),

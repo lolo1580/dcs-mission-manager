@@ -59,6 +59,7 @@ func (s *Server) tokenValid(w http.ResponseWriter, r *http.Request) bool {
 			Value:    want,
 			Path:     "/",
 			HttpOnly: true,
+			Secure:   s.cfg.SecureCookies,
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   30 * 24 * 3600,
 		})

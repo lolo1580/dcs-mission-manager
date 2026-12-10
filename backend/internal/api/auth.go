@@ -236,6 +236,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
+	// Reject malformed names before they can become unbounded limiter keys or
+	// audit rows. The response is the same as a bad password.
+	if !auth.ValidUsername(req.Username) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid username or password"})
+		return
+	}
 	key := loginKey(r, req.Username)
 	if !s.login.allow(key) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts, try again in a few minutes"})
@@ -243,7 +249,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := s.auth.UserByUsername(req.Username)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && (!user.Active || !auth.VerifyPassword(user.PasswordHash, req.Password))) {
+	if errors.Is(err, sql.ErrNoRows) {
+		// Do the expensive verification even for an unknown account, so response
+		// timing does not enumerate usernames.
+		auth.VerifyDummy(req.Password)
 		s.login.fail(key)
 		_ = s.auth.Audit(0, "login_failed", req.Username)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid username or password"})
@@ -251,6 +260,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if !user.Active || !auth.VerifyPassword(user.PasswordHash, req.Password) {
+		s.login.fail(key)
+		_ = s.auth.Audit(0, "login_failed", req.Username)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid username or password"})
 		return
 	}
 	s.login.reset(key)
@@ -924,6 +939,8 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 
 // ---- Login throttle -------------------------------------------------------
 
+const maxLoginKeys = 10000
+
 type loginLimiter struct {
 	mu       sync.Mutex
 	failures map[string][]time.Time
@@ -941,23 +958,43 @@ func loginKey(r *http.Request, username string) string {
 	return strings.ToLower(host + "|" + username)
 }
 
+func (l *loginLimiter) pruneLocked(now time.Time) {
+	cutoff := now.Add(-5 * time.Minute)
+	for key, times := range l.failures {
+		kept := times[:0]
+		for _, at := range times {
+			if at.After(cutoff) {
+				kept = append(kept, at)
+			}
+		}
+		if len(kept) == 0 {
+			delete(l.failures, key)
+		} else {
+			l.failures[key] = kept
+		}
+	}
+}
+
 func (l *loginLimiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	cutoff := time.Now().Add(-5 * time.Minute)
-	var list []time.Time
-	for _, at := range l.failures[key] {
-		if at.After(cutoff) {
-			list = append(list, at)
-		}
+	l.pruneLocked(time.Now())
+	times, known := l.failures[key]
+	if !known && len(l.failures) >= maxLoginKeys {
+		// The map is full of recent, distinct usernames. Refusing new keys is
+		// better than growing without bound; established keys keep their limit.
+		return false
 	}
-	l.failures[key] = list
-	return len(list) < 5
+	return len(times) < 5
 }
 
 func (l *loginLimiter) fail(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.pruneLocked(time.Now())
+	if _, known := l.failures[key]; !known && len(l.failures) >= maxLoginKeys {
+		return
+	}
 	l.failures[key] = append(l.failures[key], time.Now())
 }
 

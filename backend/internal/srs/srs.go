@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -416,11 +417,21 @@ func (a *Announcer) runExe(ctx context.Context, args []string) error {
 
 func (a *Announcer) renderExternal(ctx context.Context, text string) (string, error) {
 	out := filepath.Join(os.TempDir(), fmt.Sprintf("dcsmanager-announce-%d.wav", time.Now().UnixNano()))
-	cmdline := strings.ReplaceAll(a.cfg.TTSCommand, "{text}", text)
-	cmdline = strings.ReplaceAll(cmdline, "{out}", out)
+	// Do not interpolate the announcement text into the shell command. Pass it
+	// through the environment and reference it from the template instead; a
+	// callsign or LLM comment must never become command syntax.
+	textRef, outRef := `%DCSM_TTS_TEXT%`, `%DCSM_TTS_OUT%`
+	if runtime.GOOS != "windows" {
+		textRef, outRef = `"$DCSM_TTS_TEXT"`, `"$DCSM_TTS_OUT"`
+	}
+	cmdline := strings.ReplaceAll(a.cfg.TTSCommand, "{text}", textRef)
+	cmdline = strings.ReplaceAll(cmdline, "{out}", outRef)
 	runCtx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
 	defer cancel()
-	if err := runShell(runCtx, cmdline); err != nil {
+	if err := runShell(runCtx, cmdline, []string{
+		"DCSM_TTS_TEXT=" + text,
+		"DCSM_TTS_OUT=" + out,
+	}); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(out); err != nil {

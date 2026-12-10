@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -26,9 +27,12 @@ func runCommand(ctx context.Context, exe string, args []string) error {
 	return nil
 }
 
-// runShell runs a TTS command template through cmd.exe.
-func runShell(ctx context.Context, cmdline string) error {
+// runShell runs a TTS command template through cmd.exe. The text and output
+// path are passed through the environment, never interpolated into the command
+// line, so a callsign or LLM comment cannot inject shell metacharacters.
+func runShell(ctx context.Context, cmdline string, env []string) error {
 	cmd := exec.CommandContext(ctx, "cmd", "/C", cmdline)
+	cmd.Env = append(os.Environ(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

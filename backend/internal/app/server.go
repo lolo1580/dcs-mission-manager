@@ -90,6 +90,10 @@ func RunServer() error {
 				if err := database.PrunePasswordResets(time.Now().UnixMilli()); err != nil {
 					log.Printf("password resets: prune: %v", err)
 				}
+				auditCutoff := time.Now().AddDate(0, 0, -90).UnixMilli()
+				if err := database.PruneAudit(auditCutoff); err != nil {
+					log.Printf("audit: prune: %v", err)
+				}
 			}
 		}
 	}()
@@ -112,9 +116,17 @@ func RunServer() error {
 			log.Printf("server: shutdown: %v", err)
 		}
 	}()
-	log.Printf("server: web app on http://%s", cfg.HTTPAddr)
-	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	var serveErr error
+	if cfg.TLSCert != "" && cfg.TLSKey != "" {
+		log.Printf("server: web app on https://%s (TLS enabled)", cfg.HTTPAddr)
+		log.Printf("server: certificate %s", cfg.TLSCert)
+		serveErr = httpServer.ListenAndServeTLS(cfg.TLSCert, cfg.TLSKey)
+	} else {
+		log.Printf("server: web app on http://%s", cfg.HTTPAddr)
+		serveErr = httpServer.ListenAndServe()
+	}
+	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+		return serveErr
 	}
 	return nil
 }
