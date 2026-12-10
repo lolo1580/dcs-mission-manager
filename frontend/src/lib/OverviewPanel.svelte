@@ -17,6 +17,7 @@
   let health = null;
   let trend = [];
   let range = null;
+  let syncSettings = null;
   let loading = true;
   let error = '';
 
@@ -45,7 +46,7 @@
     loading = true;
     error = '';
     try {
-      const [ov, ca, mi, de, mo, he, tr, ra] = await Promise.all([
+      const [ov, ca, mi, de, mo, he, tr, ra, sy] = await Promise.all([
         getJSON('/api/stats/overview'),
         getJSON('/api/career'),
         getJSON('/api/history/missions?limit=50'),
@@ -54,6 +55,7 @@
         getJSON('/api/health'),
         optional('/api/stats/trend?limit=14'),
         optional('/api/range/overview?days=30'),
+        optional('/api/sync/settings'),
       ]);
       overview = ov?.enabled === false ? null : ov;
       career = ca;
@@ -64,6 +66,7 @@
       health = he;
       trend = tr?.missions ?? [];
       range = ra?.enabled === false ? null : ra?.overview ?? null;
+      syncSettings = sy;
     } catch (err) {
       error = err.message;
     } finally {
@@ -280,10 +283,25 @@
 
       <Card title={$t('overview.storage')}>
         <div class="status-row">
-          <Badge tone="amber">{$t('overview.storageLocal')}</Badge>
+          {#if syncSettings?.serverUrl && syncSettings?.hasToken}
+            <Badge tone="green">{$t('overview.storageSynced')}</Badge>
+          {:else}
+            <Badge tone="amber">{$t('overview.storageLocal')}</Badge>
+          {/if}
           {#if health?.version}<span class="meta">v{health.version}</span>{/if}
         </div>
-        <p class="meta storage-hint">{$t('overview.storageHint')}</p>
+        {#if syncSettings?.serverUrl && syncSettings?.hasToken}
+          <p class="meta storage-hint">
+            {$t('overview.storageSyncedHint', { server: syncSettings.serverUrl })}
+          </p>
+          {#if syncSettings.lastSync}
+            <p class="meta storage-hint">
+              {$t('sync.lastSync', { date: new Date(syncSettings.lastSync).toLocaleString() })}
+            </p>
+          {/if}
+        {:else}
+          <p class="meta storage-hint">{$t('overview.storageHint')}</p>
+        {/if}
       </Card>
     </div>
   {/if}

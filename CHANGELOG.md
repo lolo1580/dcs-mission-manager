@@ -82,6 +82,11 @@ multi-user server.
 - CI covers formatting, vet, tests, frontend build, Windows binary smoke test,
   Docker health check, installer smoke test and version-metadata consistency.
 
+### Fixed
+
+- The Overview storage card now reflects a configured server sync instead of
+  always claiming that the Docker web app is not configured.
+
 ### Notes
 
 - This release resets the public version line to **0.1.0**. The 2.x numbers were

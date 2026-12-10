@@ -88,6 +88,12 @@ serveur multi-utilisateurs optionnel.
   Windows, health check Docker, smoke test de l’installateur et cohérence des
   métadonnées de version.
 
+### Corrigé
+
+- La carte « Données & synchro » de la vue d’ensemble reflète désormais un
+  serveur de synchronisation configuré, au lieu d’afficher systématiquement que
+  la web app Docker n’est pas configurée.
+
 ### Notes
 
 - Cette version remet la ligne publique à **0.1.0**. Les numéros 2.x étaient des
