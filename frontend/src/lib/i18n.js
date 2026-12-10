@@ -553,6 +553,7 @@ const en = {
   'login.sendReset': 'Send reset link',
   'login.resetSent': 'If the account exists, a reset link has been sent.',
   'login.backToLogin': 'Back to sign in',
+  'login.sessionExpired': 'Your session has expired. Sign in again.',
   'reset.title': 'Choose a new password',
   'reset.hint': 'Enter the new password twice. The link can only be used once.',
   'reset.newPassword': 'New password',
@@ -1741,6 +1742,7 @@ const fr = {
   'login.sendReset': 'Envoyer le lien',
   'login.resetSent': 'Si le compte existe, un lien de réinitialisation a été envoyé.',
   'login.backToLogin': 'Retour à la connexion',
+  'login.sessionExpired': 'Ta session a expiré. Reconnecte-toi.',
   'reset.title': 'Choisir un nouveau mot de passe',
   'reset.hint': 'Saisis deux fois le nouveau mot de passe. Le lien ne peut servir qu’une fois.',
   'reset.newPassword': 'Nouveau mot de passe',
@@ -2434,6 +2436,9 @@ const fr = {
 };
 
 const DICTS = { en, fr };
+
+/** Exposed for the consistency test; components use `t` / `translate`. */
+export { DICTS };
 
 /**
  * Translate a key, with optional `{placeholder}` substitution.

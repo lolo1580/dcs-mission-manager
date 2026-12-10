@@ -1,6 +1,6 @@
 <script>
   import logo from '../assets/logo.png';
-  import { login } from './session.js';
+  import { login, sessionError } from './session.js';
   import { t, lang, LANGUAGES, setLang } from './i18n.js';
 
   let username = '';
@@ -87,7 +87,11 @@
       {/if}
     {/if}
 
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if error}
+      <p class="error">{error}</p>
+    {:else if $sessionError}
+      <p class="error">{$sessionError === 'session-expired' ? $t('login.sessionExpired') : $sessionError}</p>
+    {/if}
 
     {#if mode !== 'sent'}
       <button class="btn primary submit" type="submit" disabled={busy}>

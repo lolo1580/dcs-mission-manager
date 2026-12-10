@@ -400,6 +400,7 @@
     if (!item) return;
     const checked = progress.checked.includes(item.uid);
     progress = {
+      ...progress,
       checked: checked
         ? progress.checked.filter((uid) => uid !== item.uid)
         : [...progress.checked, item.uid],
@@ -436,7 +437,7 @@
     } else if (event.key === 'Enter') {
       event.preventDefault();
       toggle(activeItem);
-    } else if (event.key.toLowerCase() === 'r') {
+    } else if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'r') {
       event.preventDefault();
       resetRun();
     }

@@ -63,13 +63,13 @@
     if (!form) return;
     const { ttsVoiceCustom, ...rest } = form;
     const voice = (ttsVoiceCustom || '').trim() || form.ttsVoice;
-    await saveSRSSettings({
+    const saved = await saveSRSSettings({
       ...rest,
       enabled: !!form.enabled,
       aiComment: !!form.aiComment,
       ttsVoice: voice,
     });
-    initForm(get(srsSettings));
+    if (saved) initForm(get(srsSettings));
   }
 
   function onVoiceChange() {

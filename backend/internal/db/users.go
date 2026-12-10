@@ -189,6 +189,12 @@ func (d *DB) PruneSessions(now int64) error {
 	return err
 }
 
+// PruneAudit removes audit entries older than cutoff.
+func (d *DB) PruneAudit(cutoff int64) error {
+	_, err := d.sql.Exec(`DELETE FROM audit_log WHERE real_ts < ?`, cutoff)
+	return err
+}
+
 // ---- API tokens -----------------------------------------------------------
 
 // CreateAPIToken stores a hashed personal token and returns its metadata.

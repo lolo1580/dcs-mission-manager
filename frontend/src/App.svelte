@@ -35,6 +35,7 @@
     isServer,
     isAdmin,
     loadSession,
+    refreshSession,
     logout,
   } from './lib/session.js';
 
@@ -87,6 +88,7 @@
     const stopRouter = resetPath ? () => {} : initRouter();
     let stopStream = null;
     let updateTimer = null;
+    let sessionTimer = null;
     let cancelled = false;
 
     loadSession().then(() => {
@@ -95,11 +97,15 @@
       checkForUpdates();
       updateTimer = setInterval(() => checkForUpdates(), 12 * 60 * 60 * 1000);
     });
+    sessionTimer = setInterval(() => {
+      if (get(isServer)) refreshSession();
+    }, 60 * 1000);
     return () => {
       cancelled = true;
       stopRouter();
       if (stopStream) stopStream();
       if (updateTimer) clearInterval(updateTimer);
+      if (sessionTimer) clearInterval(sessionTimer);
     };
   });
 

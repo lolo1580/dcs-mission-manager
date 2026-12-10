@@ -162,7 +162,7 @@
               <p class="meta">{dateOf(latestDate)}</p>
               {#if latestDebrief}
                 <div class="last-stats">
-                  <span><b>{summary(latestDebrief).kills ?? 0}</b>{$t('debriefs.kills')}</span>
+                  <span><b>{summary(latestDebrief).kills ?? 0}</b>{$t('debriefs.missionKills')}</span>
                   <span><b>{summary(latestDebrief).landings ?? 0}</b>{$t('debriefs.landings')}</span>
                   <span><b>{durationText(latestDebrief.parsed?.missionTime ?? 0)}</b>{$t('debriefs.duration')}</span>
                 </div>

@@ -21,10 +21,15 @@ export async function loadSession() {
   sessionError.set('');
   try {
     const healthResponse = await fetch('/api/health', { headers: { Accept: 'application/json' } });
-    if (!healthResponse.ok) throw new Error(`${healthResponse.status}`);
-    const health = await healthResponse.json();
-    appMode.set(health.mode ?? 'desktop');
-    if (health.mode !== 'server') {
+    // A 503 still carries the profile in its body (a server whose database is
+    // down). Parse it before deciding which shell to render, otherwise the
+    // desktop navigation is shown without a login.
+    const health = await healthResponse.json().catch(() => ({}));
+    if (health?.mode) appMode.set(health.mode);
+    if (!healthResponse.ok) {
+      sessionError.set(health?.error ?? `${healthResponse.status}`);
+    }
+    if (health?.mode !== 'server') {
       sessionUser.set(null);
       return;
     }
@@ -56,6 +61,7 @@ export async function login(username, password) {
     throw new Error(detail);
   }
   const body = await response.json();
+  sessionError.set('');
   sessionUser.set(body.user);
   return body.user;
 }
@@ -70,8 +76,17 @@ export async function logout() {
 
 export async function refreshSession() {
   if (get(appMode) !== 'server') return;
-  const response = await fetch('/api/auth/session');
-  if (!response.ok) return;
-  const body = await response.json();
-  sessionUser.set(body.user ?? null);
+  try {
+    const response = await fetch('/api/auth/session');
+    if (response.status === 401) {
+      sessionUser.set(null);
+      sessionError.set('session-expired');
+      return;
+    }
+    if (!response.ok) return;
+    const body = await response.json();
+    sessionUser.set(body.user ?? null);
+  } catch {
+    /* transient server error: keep the current session */
+  }
 }

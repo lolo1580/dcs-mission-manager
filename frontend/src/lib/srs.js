@@ -96,8 +96,10 @@ export async function saveSRSSettings(settings) {
     srsStatus.set(body.status ?? null);
     srsSaved.set(true);
     window.setTimeout(() => srsSaved.set(false), 4000);
+    return true;
   } catch (error) {
     srsError.set(error.message);
+    return false;
   } finally {
     srsSaving.set(false);
   }
