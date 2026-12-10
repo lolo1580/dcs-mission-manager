@@ -52,11 +52,71 @@ func (d *DB) BackfillDebriefStats() error {
 		return err
 	}
 	for _, rec := range recs {
+		if err := d.repairDebriefKills(rec); err != nil {
+			return err
+		}
 		if err := d.importDebriefStats(rec); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// repairDebriefKills corrects rows imported by older builds, which copied the
+// mission-wide kill total into the player's stats for a single-pilot flight.
+func (d *DB) repairDebriefKills(rec model.Debrief) error {
+	if rec.MissionID == 0 {
+		return nil
+	}
+	for _, name := range debriefPilots(rec) {
+		playerID, err := d.UpsertPlayer("", name)
+		if err != nil {
+			return err
+		}
+		kills := pilotKillCount(rec.Parsed.Events, name)
+		if _, err := d.sql.Exec(`UPDATE player_stats
+			SET kills_air = ?, kills_car = 0, kills_ship = 0
+			WHERE mission_id = ? AND player_id = ?
+			  AND (kills_air <> ? OR kills_car <> 0 OR kills_ship <> 0)`,
+			kills, rec.MissionID, playerID, kills); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func debriefPilots(rec model.Debrief) []string {
+	pilots := rec.Parsed.Summary.Pilots
+	if len(pilots) == 0 && strings.TrimSpace(rec.Parsed.Callsign) != "" {
+		pilots = []string{rec.Parsed.Callsign}
+	}
+	out := make([]string, 0, len(pilots))
+	for _, name := range pilots {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// pilotKillCount counts the kill events attributed to one pilot. The debrief
+// summary.kills is mission-wide and must not be used as a player score.
+func pilotKillCount(events []model.DebriefEvent, pilot string) int {
+	pilot = strings.TrimSpace(pilot)
+	if pilot == "" {
+		return 0
+	}
+	count := 0
+	for _, ev := range events {
+		if !strings.EqualFold(strings.TrimSpace(ev.InitiatorPilot), pilot) {
+			continue
+		}
+		switch strings.ToLower(ev.Type) {
+		case "kill", "shot down", "killed":
+			count++
+		}
+	}
+	return count
 }
 
 // importDebriefStats turns the debrief summary into player_stats rows. DCS
@@ -74,17 +134,7 @@ func (d *DB) importDebriefStats(rec model.Debrief) error {
 			WHERE id = ? AND (name = '' OR name = 'tempMission'
 			OR name = 'Unknown mission' OR name = 'Session without mission')`, name, rec.MissionID)
 	}
-	var existing int
-	if err := d.sql.QueryRow(`SELECT COUNT(*) FROM player_stats WHERE mission_id = ?`, rec.MissionID).Scan(&existing); err != nil {
-		return err
-	}
-	if existing > 0 {
-		return nil
-	}
-	pilots := rec.Parsed.Summary.Pilots
-	if len(pilots) == 0 && strings.TrimSpace(rec.Parsed.Callsign) != "" {
-		pilots = []string{rec.Parsed.Callsign}
-	}
+	pilots := debriefPilots(rec)
 	if len(pilots) == 0 {
 		return nil
 	}
@@ -99,21 +149,27 @@ func (d *DB) importDebriefStats(rec model.Debrief) error {
 	}
 
 	for _, name := range pilots {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			continue
-		}
 		playerID, err := d.UpsertPlayer("", name)
 		if err != nil {
 			return err
 		}
+		// Live snapshots are preferred; only add the missing pilot. The repair
+		// pass updates the kill count of rows that already exist.
+		var existing int
+		if err := d.sql.QueryRow(`SELECT COUNT(*) FROM player_stats
+			WHERE mission_id = ? AND player_id = ?`, rec.MissionID, playerID).Scan(&existing); err != nil {
+			return err
+		}
+		if existing > 0 {
+			continue
+		}
 		p := model.Player{Name: name, UnitType: unitType, Side: side}
+		p.KillsAir = pilotKillCount(rec.Parsed.Events, name)
 		if len(pilots) == 1 {
 			// The summary is mission-wide. With one pilot it is that pilot's.
 			p.Landings = rec.Parsed.Summary.Landings
 			p.Crashes = rec.Parsed.Summary.Crashes
 			p.Ejects = rec.Parsed.Summary.Ejections
-			p.KillsAir = rec.Parsed.Summary.Kills
 		} else {
 			// With several pilots, only per-event counts are attributable.
 			for _, ev := range rec.Parsed.Events {
@@ -127,8 +183,6 @@ func (d *DB) importDebriefStats(rec model.Debrief) error {
 					p.Crashes++
 				case "eject", "ejection":
 					p.Ejects++
-				case "shot down", "kill", "killed":
-					p.KillsAir++
 				}
 			}
 		}

@@ -86,6 +86,12 @@ multi-user server.
 
 - The Overview storage card now reflects a configured server sync instead of
   always claiming that the Docker web app is not configured.
+- Flights now uses the debrief mission time for start, end and duration when the
+  live session was interrupted, and shows "Debrief recovered" instead of an
+  interrupted session when a debrief is available.
+- Player kills are counted from the debrief kill events and shown separately
+  from the mission-wide kill total. Older player-stat rows imported with the
+  mission total are repaired on startup.
 
 ### Notes
 

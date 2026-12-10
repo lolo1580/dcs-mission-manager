@@ -6,6 +6,12 @@
 
   $: summary = debrief?.parsed?.summary ?? {};
   $: events = debrief?.parsed?.events ?? [];
+  $: player = debrief?.parsed?.callsign || summary.pilots?.[0] || '';
+  $: playerKills = player
+    ? events.filter((event) =>
+        ['kill', 'shot down', 'killed'].includes(event.type)
+        && (event.initiatorPilot ?? '').toLowerCase() === player.toLowerCase()).length
+    : 0;
 
   function eventColor(type) {
     switch (type) {
@@ -64,7 +70,8 @@
   <div class="stats">
     <div><span>{summary.takeoffs ?? 0}</span>{$t('debriefs.takeoffs')}</div>
     <div><span>{summary.landings ?? 0}</span>{$t('debriefs.landings')}</div>
-    <div><span>{summary.kills ?? 0}</span>{$t('debriefs.kills')}</div>
+    <div><span>{playerKills}</span>{$t('debriefs.playerKills')}</div>
+    <div><span>{summary.kills ?? 0}</span>{$t('debriefs.missionKills')}</div>
     <div><span>{summary.crashes ?? 0}</span>{$t('debriefs.crashes')}</div>
     <div><span>{summary.ejections ?? 0}</span>{$t('debriefs.ejections')}</div>
     <div><span>{fmtTime(debrief.parsed?.missionTime ?? 0)}</span>{$t('debriefs.duration')}</div>

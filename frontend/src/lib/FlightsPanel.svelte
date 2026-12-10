@@ -68,12 +68,15 @@
       }
     }
 
-    const flights = missionList.map((mission) => ({
-      key: `m${mission.id}`,
-      mission,
-      debrief: byMission.get(mission.id) ?? null,
-      at: mission.endedAt || mission.startedAt || 0,
-    }));
+    const flights = missionList.map((mission) => {
+      const debrief = byMission.get(mission.id) ?? null;
+      return {
+        key: `m${mission.id}`,
+        mission,
+        debrief,
+        at: flightTimes({ mission, debrief }).end || mission.endedAt || mission.startedAt || 0,
+      };
+    });
 
     if (includeOrphans) {
       const known = new Set(missionList.map((mission) => mission.id));
@@ -118,6 +121,7 @@
     selectedKey = flights[0].key;
   }
   $: selected = flights.find((flight) => flight.key === selectedKey) ?? null;
+  $: selectedTimes = selected ? flightTimes(selected) : null;
 
   function dateOf(ms) {
     if (!ms) return '—';
@@ -130,10 +134,39 @@
     });
   }
 
-  function duration(mission) {
-    if (!mission?.startedAt) return '—';
-    const end = mission.endedAt || mission.lastActivityAt || mission.startedAt;
-    const total = Math.max(0, Math.round((end - mission.startedAt) / 1000));
+  // A live session can be closed long before the debrief arrives, or the other
+  // way around. When both exist, prefer the live span if it matches the debrief
+  // duration; otherwise rebuild the span from the debrief's mission time.
+  function flightTimes(flight) {
+    const mission = flight?.mission;
+    const debrief = flight?.debrief;
+    const missionTime = Number(debrief?.parsed?.missionTime) || 0;
+    const started = mission?.startedAt || 0;
+    const ended = mission?.endedAt || mission?.lastActivityAt || 0;
+    const liveMs = started && ended ? Math.max(0, ended - started) : 0;
+
+    if (missionTime > 0) {
+      const debriefMs = missionTime * 1000;
+      if (liveMs > 0 && Math.abs(liveMs - debriefMs) <= Math.max(60000, debriefMs * 0.02)) {
+        return { start: started, end: ended, durationMs: liveMs, fromDebrief: false };
+      }
+      const end = debrief?.createdAt || ended || started;
+      return { start: end - debriefMs, end, durationMs: debriefMs, fromDebrief: true };
+    }
+
+    const end = ended || debrief?.createdAt || started;
+    return {
+      start: started,
+      end,
+      durationMs: started && end ? Math.max(0, end - started) : 0,
+      fromDebrief: false,
+    };
+  }
+
+  function durationText(ms) {
+    if (!ms || ms < 0) return '—';
+    const total = Math.round(ms / 1000);
+    if (total < 60) return `${total} s`;
     if (total >= 3600) {
       const hours = Math.floor(total / 3600);
       const minutes = Math.floor((total % 3600) / 60);
@@ -151,13 +184,11 @@
   }
 
   function flightTime(flight) {
-    return flight.mission?.endedAt || flight.mission?.startedAt || flight.debrief?.createdAt || 0;
+    return flightTimes(flight).end;
   }
 
   function flightDuration(flight) {
-    const mission = flight.mission;
-    if (!mission?.startedAt) return 0;
-    return Math.max(0, (mission.endedAt || Date.now()) - mission.startedAt);
+    return flightTimes(flight).durationMs;
   }
 
   function openReplay(missionId) {
@@ -241,7 +272,7 @@
               <span class="row-head">
                 <span class="name">{title(flight)}</span>
                 {#if flight.mission?.source === 'test'}<Badge tone="amber">{$t('flights.sourceTest')}</Badge>{/if}
-                {#if flight.mission?.abandoned}<Badge tone="amber">{$t('flights.abandoned')}</Badge>{/if}
+                {#if flight.mission?.abandoned && !flight.debrief}<Badge tone="amber">{$t('flights.abandoned')}</Badge>{/if}
                 {#if flight.debrief}<Badge tone="blue">{$t('flights.debrief')}</Badge>{/if}
               </span>
               <span class="sub">
@@ -250,8 +281,8 @@
                 {#if flight.mission?.uploader}· {flight.mission.uploader}{/if}
               </span>
               <span class="sub">
-                {duration(flight.mission)}
-                {#if flight.debrief}· {summary(flight).kills ?? 0} {$t('debriefs.kills')} · {fmtTime(flight.debrief.parsed?.missionTime ?? 0)}{/if}
+                {durationText(flightDuration(flight))}
+                {#if flight.debrief}· {summary(flight).kills ?? 0} {$t('debriefs.missionKills')} · {fmtTime(flight.debrief.parsed?.missionTime ?? 0)}{/if}
               </span>
             </button>
           </li>
@@ -277,14 +308,16 @@
             {/if}
           </header>
 
-          {#if selected.mission}
+          {#if selectedTimes}
             <div class="meta-grid">
-              <div><span>{$t('flights.started')}</span>{dateOf(selected.mission.startedAt)}</div>
-              <div><span>{$t('flights.ended')}</span>{selected.mission.endedAt ? dateOf(selected.mission.endedAt) : $t('flights.inProgress')}</div>
-              <div><span>{$t('flights.duration')}</span>{duration(selected.mission)}</div>
-              <div><span>{$t('flights.winner')}</span>{selected.mission.winner || '—'}</div>
-              {#if selected.mission.abandoned}
-                <div><span>{$t('flights.status')}</span>{$t('flights.abandoned')}</div>
+              <div><span>{$t('flights.started')}</span>{dateOf(selectedTimes.start)}</div>
+              <div><span>{$t('flights.ended')}</span>{selectedTimes.end ? dateOf(selectedTimes.end) : $t('flights.inProgress')}</div>
+              <div><span>{$t('flights.duration')}</span>{durationText(selectedTimes.durationMs)}</div>
+              {#if selected.mission}
+                <div><span>{$t('flights.winner')}</span>{selected.mission.winner || '—'}</div>
+              {/if}
+              {#if selected.mission?.abandoned}
+                <div><span>{$t('flights.status')}</span>{selected.debrief ? $t('flights.recovered') : $t('flights.abandoned')}</div>
               {/if}
             </div>
           {/if}

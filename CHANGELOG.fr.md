@@ -93,6 +93,12 @@ serveur multi-utilisateurs optionnel.
 - La carte « Données & synchro » de la vue d’ensemble reflète désormais un
   serveur de synchronisation configuré, au lieu d’afficher systématiquement que
   la web app Docker n’est pas configurée.
+- Flights utilise désormais la durée du débrief pour le début, la fin et la
+  durée quand la session live a été interrompue, et affiche « Débrief récupéré »
+  au lieu d’une session interrompue lorsqu’un débrief est disponible.
+- Les kills du joueur sont comptés depuis les événements du débrief et affichés
+  séparément du total de la mission. Les anciennes lignes de statistiques
+  importées avec le total sont réparées au démarrage.
 
 ### Notes
 

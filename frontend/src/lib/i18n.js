@@ -140,6 +140,8 @@ const en = {
   'debriefs.takeoffs': 'Takeoffs',
   'debriefs.landings': 'Landings',
   'debriefs.kills': 'Kills',
+  'debriefs.playerKills': 'Player kills',
+  'debriefs.missionKills': 'Mission kills',
   'debriefs.crashes': 'Crashes',
   'debriefs.ejections': 'Ejections',
   'debriefs.duration': 'Duration',
@@ -815,6 +817,7 @@ const en = {
   'flights.ended': 'Ended',
   'flights.inProgress': 'In progress',
   'flights.abandoned': 'Interrupted session',
+  'flights.recovered': 'Debrief recovered',
 
   'nav.school': 'School',
   'tab.school': 'School',
@@ -1324,6 +1327,8 @@ const fr = {
   'debriefs.takeoffs': 'Décollages',
   'debriefs.landings': 'Atterrissages',
   'debriefs.kills': 'Kills',
+  'debriefs.playerKills': 'Kills joueur',
+  'debriefs.missionKills': 'Kills mission',
   'debriefs.crashes': 'Crashes',
   'debriefs.ejections': 'Éjections',
   'debriefs.duration': 'Durée',
@@ -2000,6 +2005,7 @@ const fr = {
   'flights.ended': 'Fin',
   'flights.inProgress': 'En cours',
   'flights.abandoned': 'Session interrompue',
+  'flights.recovered': 'Débrief récupéré',
 
   'nav.school': 'École',
   'tab.school': 'École',
