@@ -346,6 +346,7 @@ func Run(onReady func(addr string)) error {
 	// Persist messages as they arrive, and mirror them over SSE.
 	writer := ingest.New(database, liveStore)
 	writer.SetSourceFunc(sessionSource)
+	writer.SetSessionResetFunc(detector.Reset)
 	debriefs := debriefstore.New(database)
 	// A corrupt assembled debrief is written beside the database so it can be
 	// examined, rather than dropped with only its first log line.

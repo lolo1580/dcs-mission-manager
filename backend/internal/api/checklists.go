@@ -131,16 +131,17 @@ func (s *Server) saveChecklist(w http.ResponseWriter, r *http.Request, uid strin
 	}
 	if uid != "" {
 		c.UID = uid
-		existing, err := s.db.ChecklistFor(uid, ownerID, admin)
-		if errors.Is(err, sql.ErrNoRows) {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "checklist not found"})
-			return
-		}
+	}
+	// The collection POST also accepts a full checklist with a uid. Never trust
+	// that uid for writes: look up the real owner, including soft-deleted rows,
+	// and enforce the same rule as the /{uid} route.
+	if c.UID != "" {
+		existingOwner, found, err := s.db.ChecklistOwner(c.UID)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		if !canEditDocument(ownerID, admin, existing.OwnerID) {
+		if found && !canEditDocument(ownerID, admin, existingOwner) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "only the owner can edit this checklist"})
 			return
 		}

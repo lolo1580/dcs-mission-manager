@@ -93,14 +93,15 @@ do
       local udp = socket.udp()
       if udp then
         udp:settimeout(0)
-        local connected, cerr = pcall(udp.setpeername, udp, CONFIG.host, targetPort)
-        if connected then
-          local sent = pcall(udp.send, udp, json)
+        local okConnect, connected, cerr = pcall(udp.setpeername, udp, CONFIG.host, targetPort)
+        if okConnect and connected then
+          local okSend, sent, serr = pcall(udp.send, udp, json)
           pcall(udp.close, udp)
-          if sent then return true end
+          if okSend and sent then return true end
+          say("UDP send failed: " .. tostring(serr or sent))
         else
           pcall(udp.close, udp)
-          say("UDP connect failed: " .. tostring(cerr))
+          say("UDP connect failed: " .. tostring(cerr or connected))
         end
       end
     end

@@ -79,6 +79,7 @@ type Store interface {
 	Checklists(limit int) ([]checklist.Checklist, error)
 	ChecklistsFor(ownerID int64, admin bool, limit int) ([]checklist.Checklist, error)
 	Checklist(uid string) (checklist.Checklist, error)
+	ChecklistOwner(uid string) (int64, bool, error)
 	ChecklistFor(uid string, ownerID int64, admin bool) (checklist.Checklist, error)
 	DeleteChecklist(uid string) error
 	DeleteChecklistFor(uid string, ownerID int64, admin bool) error

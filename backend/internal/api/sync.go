@@ -363,6 +363,13 @@ func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
 	}
 	admin := user.Role == auth.RoleAdmin
 	since, _ := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64)
+	// Read the upper bound before querying. A write that lands while the four
+	// queries run must be picked up by the next pull, not skipped.
+	startCursor, err := s.auth.SyncCursor()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
 	plans, err := s.auth.SyncFlightPlans(since, user.ID, admin, 500)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -383,11 +390,20 @@ func (s *Server) handleSyncPull(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	cursor, err := s.auth.SyncCursor()
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
+	truncated := make([]int64, 0, 4)
+	if len(plans) >= 500 {
+		truncated = append(truncated, plans[len(plans)-1].SyncRevision)
 	}
+	if len(checklists) >= 500 {
+		truncated = append(truncated, checklists[len(checklists)-1].SyncRevision)
+	}
+	if len(prefs) >= 500 {
+		truncated = append(truncated, prefs[len(prefs)-1].SyncRevision)
+	}
+	if len(runs) >= 500 {
+		truncated = append(truncated, runs[len(runs)-1].SyncRevision)
+	}
+	cursor := nextSyncCursor(startCursor, since, truncated)
 	if plans == nil {
 		plans = []flightplan.Plan{}
 	}
@@ -749,6 +765,26 @@ func mergeChecklist(winner, loser checklist.Checklist, choices map[string]string
 	}
 	merged.ID, merged.Revision, merged.SyncRevision, merged.DeletedAt = 0, 0, 0, 0
 	return merged, nil
+}
+
+// nextSyncCursor keeps the pull keyset safe when one document type is
+// truncated. Advancing to the global cursor would skip rows from a type whose
+// page ended earlier; use the lowest last revision among truncated pages, and
+// repeat those rows on the next pull if necessary. Upserts make repeats safe.
+func nextSyncCursor(start, since int64, truncated []int64) int64 {
+	cursor := start
+	if len(truncated) > 0 {
+		cursor = truncated[0]
+		for _, revision := range truncated[1:] {
+			if revision < cursor {
+				cursor = revision
+			}
+		}
+	}
+	if cursor < since {
+		return since
+	}
+	return cursor
 }
 
 func documentMap(value any) (map[string]any, error) {

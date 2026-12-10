@@ -64,6 +64,14 @@ func TestDetectorLatches(t *testing.T) {
 	if !d.Observe([]byte(`{"type":"ownship","name":"Cellar"}`)) {
 		t.Fatal("the latch should keep the session marked as simulated")
 	}
+
+	d.Reset()
+	if d.Observed() {
+		t.Fatal("Reset should start a new session")
+	}
+	if d.Observe([]byte(`{"type":"ownship","name":"Cellar"}`)) {
+		t.Fatal("a real flight after Reset must not stay tagged test")
+	}
 }
 
 // TestForced checks the environment override, including rejection of a bad value

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"dcsmanager/internal/auth"
 	"dcsmanager/internal/checklist"
 	"dcsmanager/internal/db"
 )
@@ -90,6 +92,46 @@ func TestChecklistAPICRUD(t *testing.T) {
 	s.handleChecklists(rec, httptest.NewRequest(http.MethodGet, "/api/checklists/"+saved.UID, nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("deleted get: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestChecklistCollectionCannotOverwriteAnotherOwner(t *testing.T) {
+	database, err := db.Open(filepath.Join(t.TempDir(), "checklist-auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+
+	saved, err := database.SaveChecklistFor(1, checklist.Checklist{
+		Name:  "Owner checklist",
+		Phase: "prestart",
+		Items: []checklist.Item{{Text: "Battery", Response: "ON"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{db: database, mode: "server"}
+	body, _ := json.Marshal(checklist.Checklist{
+		UID:   saved.UID,
+		Name:  "Hijacked",
+		Phase: "prestart",
+		Items: []checklist.Item{{Text: "Battery", Response: "OFF"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/checklists", strings.NewReader(string(body)))
+	req = req.WithContext(context.WithValue(req.Context(), authContextKey{}, auth.User{ID: 2, Role: auth.RoleMember}))
+	rec := httptest.NewRecorder()
+	s.handleChecklists(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	got, err := database.Checklist(saved.UID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "Owner checklist" {
+		t.Fatalf("checklist was overwritten: %q", got.Name)
 	}
 }
 

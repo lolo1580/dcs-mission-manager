@@ -1,7 +1,9 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"dcsmanager/internal/checklist"
@@ -120,6 +122,20 @@ func (d *DB) ChecklistsFor(ownerID int64, admin bool, limit int) ([]checklist.Ch
 // Checklist reads one checklist by uid, without an ownership filter.
 func (d *DB) Checklist(uid string) (checklist.Checklist, error) {
 	return d.ChecklistFor(uid, 0, false)
+}
+
+// ChecklistOwner returns the owner of a checklist, including a soft-deleted
+// one. It is used to authorize writes before SaveChecklistFor updates by uid.
+func (d *DB) ChecklistOwner(uid string) (int64, bool, error) {
+	var owner sql.NullInt64
+	err := d.sql.QueryRow(`SELECT owner_id FROM checklists WHERE uid = ?`, uid).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return owner.Int64, true, nil
 }
 
 // ChecklistFor reads a checklist the account may see.

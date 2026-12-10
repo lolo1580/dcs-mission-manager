@@ -28,6 +28,9 @@ type Writer struct {
 	sourceFn func() string
 	// missionID is the mission written to, or 0 when none is open.
 	missionID int64
+	// sessionReset is called at mission boundaries so per-session detectors do
+	// not leak a "test" verdict into the next flight.
+	sessionReset func()
 }
 
 // New creates a writer backed by the given database and live store.
@@ -41,6 +44,23 @@ func (w *Writer) SetSourceFunc(fn func() string) {
 	w.mu.Lock()
 	w.sourceFn = fn
 	w.mu.Unlock()
+}
+
+// SetSessionResetFunc installs a per-mission reset hook. It is called after the
+// source for a new mission has been captured, and when a mission ends.
+func (w *Writer) SetSessionResetFunc(fn func()) {
+	w.mu.Lock()
+	w.sessionReset = fn
+	w.mu.Unlock()
+}
+
+func (w *Writer) resetSession() {
+	w.mu.Lock()
+	fn := w.sessionReset
+	w.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (w *Writer) currentSource() string {
@@ -87,6 +107,9 @@ func (w *Writer) handleMission(m model.Message) {
 			return
 		}
 		w.setMissionID(id)
+		// The source for this mission has been captured. Future missions must
+		// start with a clean detector even if this one was simulated.
+		w.resetSession()
 		return
 	}
 	if m.Phase == "end" {
@@ -94,6 +117,7 @@ func (w *Writer) handleMission(m model.Message) {
 			log.Printf("ingest: end mission: %v", err)
 		}
 		w.setMissionID(0)
+		w.resetSession()
 	}
 }
 

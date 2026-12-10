@@ -99,9 +99,9 @@ do
   -- the datagram left the process.
   function DCSM_RANGE_SEND(json)
     if type(json) ~= "string" or json == "" then return "empty" end
-    local ok, err = pcall(udp.send, udp, json)
-    if not ok then
-      say("UDP send failed: " .. tostring(err))
+    local ok, sent, err = pcall(udp.send, udp, json)
+    if not ok or not sent then
+      say("UDP send failed: " .. tostring(err or sent))
       return "error"
     end
     return "ok"
@@ -110,9 +110,9 @@ do
   function DCSM_LANDING_SEND(json)
     if type(json) ~= "string" or json == "" then return "empty" end
     if not landingUdp then return "no-socket" end
-    local ok, err = pcall(landingUdp.send, landingUdp, json)
-    if not ok then
-      say("landing UDP send failed: " .. tostring(err))
+    local ok, sent, err = pcall(landingUdp.send, landingUdp, json)
+    if not ok or not sent then
+      say("landing UDP send failed: " .. tostring(err or sent))
       return "error"
     end
     return "ok"

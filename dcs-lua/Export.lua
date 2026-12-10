@@ -114,10 +114,12 @@ do
     if conn and conn.setpayloadsize then
       pcall(conn.setpayloadsize, conn, 65507)
     end
-    local ok, err = pcall(conn.setpeername, conn, host, udpPort)
-    if not ok then
+    -- LuaSocket returns (nil, err) on failure without raising. pcall only
+    -- reports exceptions, so both the call result and the socket result matter.
+    local ok, connected, err = pcall(conn.setpeername, conn, host, udpPort)
+    if not ok or not connected then
       conn = nil
-      return false, tostring(err)
+      return false, tostring(err or connected)
     end
     return true
   end
@@ -132,10 +134,12 @@ do
         return false
       end
     end
-    local ok, err = pcall(conn.send, conn, payload)
-    if not ok then
-      -- Never swallow this again: silence was the real bug.
-      if sendFailures < 3 then say("UDP send failed: " .. tostring(err)) end
+    local ok, sent, err = pcall(conn.send, conn, payload)
+    if not ok or not sent then
+      -- Never swallow this again: silence was the real bug. send() returns
+      -- (nil, err) on failure without raising, so checking only pcall's first
+      -- value would report every failed datagram as a success.
+      if sendFailures < 3 then say("UDP send failed: " .. tostring(err or sent)) end
       sendFailures = sendFailures + 1
       conn = nil -- force a reconnect on the next attempt
       return false

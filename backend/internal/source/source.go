@@ -84,6 +84,15 @@ func (d *Detector) Observed() bool {
 	return d.fired
 }
 
+// Reset starts a new mission session. The latch is intentionally per-session:
+// without this, one test-tool packet would mark every later real flight as test
+// for the lifetime of the process.
+func (d *Detector) Reset() {
+	d.mu.Lock()
+	d.fired = false
+	d.mu.Unlock()
+}
+
 // Forced returns the source requested by the DCSMANAGER_SOURCE environment variable,
 // or "" when the variable is unset or invalid. An explicit override always wins
 // over detection, so it can be used to tag a session that uses different
