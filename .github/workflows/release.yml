@@ -1,11 +1,11 @@
 name: Release
 
 # Triggered by pushing a version tag, e.g.:
-#   git tag v1.0.0-beta.1
-#   git push origin v1.0.0-beta.1
+#   git tag v0.1.0
+#   git push origin v0.1.0
 #
-# Tags containing a pre-release suffix (beta, rc, alpha) are published as GitHub
-# pre-releases, so they are never advertised as the latest stable build.
+# Tags containing a pre-release suffix (beta, rc, alpha), and 0.x versions, are
+# published as GitHub pre-releases, so they are never advertised as latest stable.
 on:
   push:
     tags:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (e.g. v1.0.0-beta.1)'
+        description: 'Tag to release (e.g. v0.1.0)'
         required: true
 
 permissions:
@@ -49,15 +49,18 @@ jobs:
           } else {
             $tag = $env:GITHUB_REF_NAME
           }
-          # "v1.0.0-beta.1" -> "1.0.0-beta.1"
+          # "v0.1.0" -> "0.1.0"
           $version = $tag -replace '^v', ''
           $projectVersion = (Get-Content VERSION -Raw).Trim()
           if ($version -ne $projectVersion) { throw "Tag $tag does not match VERSION ($projectVersion)" }
-          $prerelease = if ($version -match '[A-Za-z]') { 'true' } else { 'false' }
+          $prerelease = if ($version -match '[A-Za-z]' -or $version -match '^0\.') { 'true' } else { 'false' }
           "tag=$tag"             >> $env:GITHUB_OUTPUT
           "version=$version"     >> $env:GITHUB_OUTPUT
           "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
           Write-Host "Building $tag (version $version, prerelease $prerelease)"
+
+      - name: Version metadata consistent
+        run: node tools/check-version.mjs
 
       - name: Embedded Lua scripts up to date
         run: node tools/gen-lua-embed.mjs --check

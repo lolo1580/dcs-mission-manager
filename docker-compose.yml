@@ -13,8 +13,8 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        VERSION: "${DCSMANAGER_VERSION:-2.3.0}"
-    image: ghcr.io/lolo1580/dcs-mission-manager:${DCSMANAGER_VERSION:-2.3.0}
+        VERSION: "${DCSMANAGER_VERSION:-0.1.0}"
+    image: ghcr.io/lolo1580/dcs-mission-manager:${DCSMANAGER_VERSION:-0.1.0}
     restart: unless-stopped
     stop_grace_period: 30s
     ports:

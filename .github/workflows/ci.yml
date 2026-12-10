@@ -31,6 +31,9 @@ jobs:
           go-version-file: ${{ env.GO_VERSION_FILE }}
           cache-dependency-path: backend/go.sum
 
+      - name: Version metadata consistent
+        run: node tools/check-version.mjs
+
       - name: gofmt (no diff allowed)
         working-directory: backend
         run: |

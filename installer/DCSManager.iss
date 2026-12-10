@@ -1,6 +1,6 @@
 ; DCS Manager custom per-user setup. Inno Setup 6.7+.
 #ifndef AppVersion
-  #define AppVersion "1.0.0-beta.12"
+  #define AppVersion "0.1.0"
 #endif
 #ifndef StageDir
   #define StageDir "..\dist\staging"
