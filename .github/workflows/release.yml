@@ -4,8 +4,8 @@ name: Release
 #   git tag v0.1.0
 #   git push origin v0.1.0
 #
-# Tags containing a pre-release suffix (beta, rc, alpha), and 0.x versions, are
-# published as GitHub pre-releases, so they are never advertised as latest stable.
+# Tags containing a pre-release suffix (beta, rc, alpha) are published as GitHub
+# pre-releases. A 0.x version is a normal release so the update checker can see it.
 on:
   push:
     tags:
@@ -28,6 +28,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-go@v5
         with:
@@ -53,7 +55,7 @@ jobs:
           $version = $tag -replace '^v', ''
           $projectVersion = (Get-Content VERSION -Raw).Trim()
           if ($version -ne $projectVersion) { throw "Tag $tag does not match VERSION ($projectVersion)" }
-          $prerelease = if ($version -match '[A-Za-z]' -or $version -match '^0\.') { 'true' } else { 'false' }
+          $prerelease = if ($version -match '[A-Za-z]') { 'true' } else { 'false' }
           "tag=$tag"             >> $env:GITHUB_OUTPUT
           "version=$version"     >> $env:GITHUB_OUTPUT
           "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
@@ -64,6 +66,14 @@ jobs:
 
       - name: Embedded Lua scripts up to date
         run: node tools/gen-lua-embed.mjs --check
+
+      - name: Go tests
+        working-directory: backend
+        run: go test -race ./...
+
+      - name: Frontend tests
+        working-directory: frontend
+        run: npm ci && npm test
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress

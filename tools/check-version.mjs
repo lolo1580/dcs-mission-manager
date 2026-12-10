@@ -48,6 +48,18 @@ for (const match of compose.matchAll(/\$\{DCSMANAGER_VERSION:-([^}]+)\}/g)) {
   expect('docker-compose.yml default', match[1]);
 }
 
+// The Windows resource object is committed and is not rebuilt by go build. A
+// stale .syso silently gives the exe the previous FileVersion in Explorer.
+const sysoPath = path.join(root, 'backend/cmd/dcsmanager/rsrc_windows_amd64.syso');
+if (fs.existsSync(sysoPath)) {
+  const syso = fs.readFileSync(sysoPath);
+  if (!syso.includes(Buffer.from(version, 'utf16le'))) {
+    failures.push('backend/cmd/dcsmanager/rsrc_windows_amd64.syso: version mismatch (run build.ps1 -Target winres)');
+  }
+} else {
+  failures.push('backend/cmd/dcsmanager/rsrc_windows_amd64.syso: missing');
+}
+
 if (failures.length) {
   console.error('Version metadata is inconsistent:');
   for (const failure of failures) console.error(`  ${failure}`);

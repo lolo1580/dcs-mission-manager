@@ -27,7 +27,7 @@ function Build-Frontend {
     Write-Host '==> Building frontend' -ForegroundColor Cyan
     Push-Location (Join-Path $root 'frontend')
     try {
-        npm install; Assert-Ok
+        npm ci; Assert-Ok
         npm run build; Assert-Ok
     }
     finally {
@@ -53,9 +53,13 @@ function Build-Winres {
     }
     $version = (Select-String -Path (Join-Path $root 'VERSION') -Pattern '^\s*(.+)$').Matches.Groups[1].Value.Trim()
     if (-not $version) { $version = 'dev' }
+    $numeric = '0.0.0.0'
+    if ($version -match '^(\d+)\.(\d+)\.(\d+)') {
+        $numeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+    }
     Push-Location (Join-Path $root 'backend\cmd\dcsmanager')
     try {
-        & $tool.Source make --arch amd64 --file-version $version --product-version $version; Assert-Ok
+        & $tool.Source make --arch amd64 --file-version $numeric --product-version $numeric; Assert-Ok
     }
     finally {
         Pop-Location

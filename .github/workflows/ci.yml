@@ -85,6 +85,11 @@ jobs:
       - name: Test helpers
         run: npm test
 
+      - name: Lua syntax check
+        run: |
+          npm install --no-save luaparse
+          node ../tools/check-lua.mjs --strict
+
       - name: Build
         run: npm run build
 
@@ -127,6 +132,15 @@ jobs:
       - name: Smoke test (runs and serves the UI)
         run: pwsh -File tools/smoke-serve.ps1
 
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build test installer
+        run: pwsh -File tools/build-installer.ps1 -SkipBuild -TestBuild
+
+      - name: Test installer
+        run: pwsh -File tools/test-installer.ps1
+
   # ---------------------------------------------------------------------------
   # Docker image: build it and check that the container reaches a healthy state.
   # This catches a broken Dockerfile or healthcheck before a release.
@@ -134,6 +148,7 @@ jobs:
   docker:
     name: Docker image
     runs-on: ubuntu-latest
+    needs: [backend, frontend]
     permissions:
       contents: read
       packages: write
@@ -183,13 +198,10 @@ jobs:
       - name: Publish main image (amd64)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          VERSION="$(tr -d '\r\n' < VERSION)"
           docker tag dcsmanager-web:ci ghcr.io/${{ github.repository }}:main
           docker tag dcsmanager-web:ci ghcr.io/${{ github.repository }}:sha-${GITHUB_SHA::7}
-          docker tag dcsmanager-web:ci ghcr.io/${{ github.repository }}:"$VERSION"
           docker push ghcr.io/${{ github.repository }}:main
           docker push ghcr.io/${{ github.repository }}:sha-${GITHUB_SHA::7}
-          docker push ghcr.io/${{ github.repository }}:"$VERSION"
 
       - name: Cleanup
         if: always()

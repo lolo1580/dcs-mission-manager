@@ -465,18 +465,22 @@ func (in *Installer) Uninstall() ([]Result, error) {
 		}
 	}
 
-	// Hooks/dcsmanager.lua: our own file, safe to delete.
-	hooksPath := filepath.Join(in.SavedGames, "Scripts", "Hooks", "dcsmanager.lua")
-	if _, err := os.Stat(hooksPath); err == nil {
-		if !in.DryRun {
-			if err := os.Remove(hooksPath); err != nil {
-				return results, err
+	// Hooks/dcsmanager.lua and Hooks/dcsmanager-range.lua: our own files, safe
+	// to delete. The range hook is installed by DefaultTargets and must not be
+	// left behind to keep scoring landings and injecting a RANGE after uninstall.
+	for _, rel := range []string{
+		filepath.Join("Scripts", "Hooks", "dcsmanager.lua"),
+		filepath.Join("Scripts", "Hooks", "dcsmanager-range.lua"),
+	} {
+		path := filepath.Join(in.SavedGames, rel)
+		if _, err := os.Stat(path); err == nil {
+			if !in.DryRun {
+				if err := os.Remove(path); err != nil {
+					return results, err
+				}
 			}
+			results = append(results, Result{DestRel: rel, Action: "removed"})
 		}
-		results = append(results, Result{
-			DestRel: filepath.Join("Scripts", "Hooks", "dcsmanager.lua"),
-			Action:  "removed",
-		})
 	}
 
 	panelRel := filepath.Join("Scripts", "DCSManager", "PanelCommands.lua")

@@ -9,7 +9,7 @@ RUN cd frontend && npm ci
 COPY frontend ./frontend
 RUN cd frontend && npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS backend
 ARG VERSION
 ARG TARGETOS=linux
 ARG TARGETARCH
@@ -23,7 +23,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -buil
     -ldflags="-s -w -X main.Version=${VERSION}" \
     -o /out/dcsmanager ./cmd/dcsmanager
 
-FROM alpine:3.21
+FROM alpine:3.23
 ARG VERSION
 RUN apk add --no-cache ca-certificates tzdata \
     && adduser -D -u 10001 -h /app dcs \

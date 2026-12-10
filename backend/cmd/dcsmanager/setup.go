@@ -9,8 +9,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
+	"time"
 	"unicode/utf16"
 )
 
@@ -19,7 +21,10 @@ func checkSetup(withLua bool) error {
 	if err != nil {
 		return err
 	}
-	if running {
+	// Background `dcsmanager mcp` children share the executable name but do not
+	// listen on the HTTP address. They are replaceable by Inno's Restart Manager
+	// and must not produce the misleading "close DCS Manager" message.
+	if running && managerListening() {
 		return fmt.Errorf("ferme DCS Manager et sa version portable avant de poursuivre")
 	}
 	if withLua {
@@ -33,6 +38,20 @@ func checkSetup(withLua bool) error {
 	}
 	return nil
 }
+func managerListening() bool {
+	cfg := config.Load()
+	addr := cfg.HTTPAddr
+	if addr == "" {
+		addr = "127.0.0.1:8080"
+	}
+	conn, err := net.DialTimeout("tcp", addr, 300*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
 func runSetupCheck(args []string) int {
 	flags := flag.NewFlagSet("setup-check", flag.ContinueOnError)
 	lua := flags.Bool("install-lua", false, "check DCS too")

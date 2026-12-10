@@ -266,6 +266,21 @@ func runLuaCommand(args []string, mode string) int {
 	ins := install.New(resolvedLua, resolvedSG)
 	ins.DryRun = *dryRun
 
+	// The GUI and the installer refuse to touch scripts while DCS is running.
+	// Keep the CLI consistent: overwriting a loaded Export.lua/hook only takes
+	// effect on the next DCS launch and is easy to misdiagnose.
+	if (mode == "install" || mode == "uninstall") && !*dryRun {
+		running, err := install.DCSRunning()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "impossible de vérifier DCS : %v\n", err)
+			return 1
+		}
+		if running {
+			fmt.Fprintln(os.Stderr, "ferme DCS avant d’installer ou de retirer les scripts Lua")
+			return 1
+		}
+	}
+
 	if resolvedLua == "" {
 		fmt.Println("Scripts  : embedded in the binary")
 	} else {

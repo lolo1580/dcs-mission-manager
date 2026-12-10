@@ -228,6 +228,9 @@ func TestUninstallRemovesBlockAndKeepsRest(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(sg, "Scripts", "Hooks", "dcsmanager.lua")); !os.IsNotExist(err) {
 		t.Fatal("Hooks/dcsmanager.lua should be removed")
 	}
+	if _, err := os.Stat(filepath.Join(sg, "Scripts", "Hooks", "dcsmanager-range.lua")); !os.IsNotExist(err) {
+		t.Fatal("Hooks/dcsmanager-range.lua should be removed")
+	}
 	if _, err := os.Stat(filepath.Join(sg, "Scripts", "DCSManager", "PanelCommands.lua")); !os.IsNotExist(err) {
 		t.Fatal("panel plugin should be removed")
 	}

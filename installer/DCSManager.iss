@@ -2,6 +2,9 @@
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric "0.1.0.0"
+#endif
 #ifndef StageDir
   #define StageDir "..\dist\staging"
 #endif
@@ -40,8 +43,8 @@ UninstallDisplayIcon={app}\dcsmanager.exe
 LicenseFile=..\LICENSE
 OutputDir={#OutputPath}
 OutputBaseFilename=DCSManager-Setup-{#AppVersion}
-VersionInfoVersion={#AppVersion}
-VersionInfoProductVersion={#AppVersion}
+VersionInfoVersion={#AppVersionNumeric}
+VersionInfoProductVersion={#AppVersionNumeric}
 Compression=lzma2
 SolidCompression=yes
 ChangesEnvironment=yes
@@ -136,23 +139,51 @@ begin
   Result := Pos(';' + Uppercase(Param) + ';', ';' + Uppercase(PathValue) + ';') = 0;
 end;
 
+function NormalizePathEntry(Value: String): String;
+begin
+  Value := Trim(Value);
+  if (Length(Value) >= 2) and (Value[1] = '"') and (Value[Length(Value)] = '"') then
+    Value := Copy(Value, 2, Length(Value) - 2);
+  while (Length(Value) > 0) and (Value[Length(Value)] = '\') do
+    Delete(Value, Length(Value), 1);
+  Result := Uppercase(Value);
+end;
+
+procedure AppendPathPart(Part: String; AppDir: String; var OutValue: String; var Changed: Boolean);
+begin
+  if Trim(Part) = '' then Exit;
+  if NormalizePathEntry(Part) = AppDir then
+    Changed := True
+  else
+  begin
+    if OutValue <> '' then OutValue := OutValue + ';';
+    OutValue := OutValue + Part;
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  PathValue, AppDir: String;
-  P: Integer;
+  PathValue, AppDir, Part, OutValue: String;
+  I, Start: Integer;
+  Changed: Boolean;
 begin
   if CurUninstallStep <> usPostUninstall then Exit;
   if not RegQueryStringValue(HKCU, 'Environment', 'Path', PathValue) then Exit;
-  AppDir := ExpandConstant('{app}');
-  P := Pos(Uppercase(AppDir), Uppercase(PathValue));
-  if P = 0 then Exit;
-  Delete(PathValue, P, Length(AppDir));
-  StringChangeEx(PathValue, ';;', ';', True);
-  if (Length(PathValue) > 0) and (PathValue[1] = ';') then
-    Delete(PathValue, 1, 1);
-  if (Length(PathValue) > 0) and (PathValue[Length(PathValue)] = ';') then
-    Delete(PathValue, Length(PathValue), 1);
-  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', PathValue);
+  AppDir := NormalizePathEntry(ExpandConstant('{app}'));
+  OutValue := '';
+  Changed := False;
+  Start := 1;
+  for I := 1 to Length(PathValue) do
+  begin
+    if PathValue[I] = ';' then
+    begin
+      AppendPathPart(Copy(PathValue, Start, I - Start), AppDir, OutValue, Changed);
+      Start := I + 1;
+    end;
+  end;
+  AppendPathPart(Copy(PathValue, Start, Length(PathValue) - Start + 1), AppDir, OutValue, Changed);
+  if Changed then
+    RegWriteExpandStringValue(HKCU, 'Environment', 'Path', OutValue);
 end;
 
 function Quote(Value: String): String;
@@ -322,4 +353,9 @@ begin
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
       FmtMessage(CustomMessage('DataNotice'), [DataRoot]);
   end;
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  if ConfigurationOK then Result := 0 else Result := 1;
 end;
