@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -342,7 +343,7 @@ func publicPlanNotes(notes string) string {
 		if strings.HasPrefix(line, "Mission file: ") {
 			path := strings.TrimSpace(strings.TrimPrefix(line, "Mission file: "))
 			if absoluteMissionPath(path) {
-				line = "Mission file: " + filepath.Base(path)
+				line = "Mission file: " + missionBaseName(path)
 			}
 		}
 		if strings.HasPrefix(line, "Warning: ") {
@@ -359,6 +360,10 @@ func publicPlanNotes(notes string) string {
 // absoluteMissionPath recognises Linux and Windows paths independently of the
 // host OS. The server may run in a Linux container while its plan notes still
 // carry a Windows path produced by the desktop.
+func missionBaseName(p string) string {
+	return path.Base(strings.ReplaceAll(p, `\`, "/"))
+}
+
 func absoluteMissionPath(path string) bool {
 	if filepath.IsAbs(path) {
 		return true
