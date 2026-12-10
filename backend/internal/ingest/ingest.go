@@ -101,15 +101,16 @@ func (w *Writer) handleMission(m model.Message) {
 		// was left open (interrupted manager, lost end message), close it rather
 		// than merging the new flight into it. An identical repeated start is kept
 		// as the same flight.
+		// Clear the previous mission's verdict first: StartMission captures the
+		// source now, and a stale "test" latch would tag a real flight. The UDP
+		// path upgrades the row to "test" as soon as simulated telemetry appears.
+		w.resetSession()
 		id, err := w.db.StartMission(m.Name, theatre, w.currentSource())
 		if err != nil {
 			log.Printf("ingest: start mission: %v", err)
 			return
 		}
 		w.setMissionID(id)
-		// The source for this mission has been captured. Future missions must
-		// start with a clean detector even if this one was simulated.
-		w.resetSession()
 		return
 	}
 	if m.Phase == "end" {

@@ -163,7 +163,7 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  PathValue, AppDir, Part, OutValue: String;
+  PathValue, AppDir, OutValue: String;
   I, Start: Integer;
   Changed: Boolean;
 begin
