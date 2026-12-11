@@ -70,6 +70,16 @@ install/upgrade/uninstall cycle. A local pass does not excuse a red CI.
   repository or in fixtures.
 - SQLite only. The server is stateless: everything lives in the volume.
 
+## External projects
+
+- **MOOSE** (GPL-3.0): optional and user-supplied through `DCSMANAGER_MOOSE_LUA`.
+  It is embedded into generated training missions, never vendored in this
+  repository. The range hook depends on exact signatures (`OnAfterImpact`,
+  `OnAfterStrafeResult`), so a MOOSE update can break scoring.
+- **DCS-BIOS** (GPL-3.0): coexists through UDP 7778 and the `Export.lua` chain.
+- **DCS Mission Intel / MINT** (no declared license): reference only, never copy
+  its code; see issue #9.
+
 ## Sources
 
 - **This repository** is the primary source: `docs/architecture.md`,
