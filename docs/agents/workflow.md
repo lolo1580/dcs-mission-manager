@@ -35,6 +35,20 @@ flowchart LR
   K --> A
 ```
 
+## Skill precedence
+
+The repository ships its own skills in `.opencode/skills` for this workflow:
+`triage`, `to-spec`, `to-tickets`, `implement`, `tdd`, `code-review`, `pr`,
+`retro`, `diagnosing-bugs`, `handoff`, `wayfinder`. A generic pack is also
+installed globally (67 skills). For this repository the local skills win; the
+generic ones are used only for their domain, for example `golang-pro`,
+`javascript-pro`, `sql-pro`, `debugging-wizard`, `secure-code-guardian`,
+`test-master` or `devops-engineer`.
+
+The pack's `/discovery/*`, `/planning/*`, `/execution/*` and
+`/retrospectives/*` commands assume Jira/Atlassian. This repository tracks work
+in GitHub Issues: do not use those commands here.
+
 ## Stages
 
 | Stage | Trigger | Skill | Output | Gate |
