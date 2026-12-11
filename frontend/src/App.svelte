@@ -214,7 +214,7 @@
       </div>
     </header>
 
-    {#if !$isServer}
+    {#if !$isServer && $routeID !== 'replay'}
       {#if $feedStatus === 'waiting'}
         <div class="pause-banner" title={$t('app.feedWaitingNote')}>
           <div class="pause-inner">
