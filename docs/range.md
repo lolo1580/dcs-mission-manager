@@ -36,6 +36,12 @@ Ports: `7776/udp` telemetry, `7779/tcp` events, `5005/udp` range passes.
 - `Scripts/Hooks/dcsmanager-range.lua`
 - `Config/dcsmanager-range.cfg` (created once; later edits are preserved)
 
+The hook and the generator are tested with **MOOSE 2.9.19** (`Moose.lua`,
+9.87 MB, released 2026-10-11). MOOSE does not print its release number: the file
+starts with `*** MOOSE GITHUB Commit Hash ID: <date>-<hash> ***`, which DCS also
+writes to `dcs.log`. If scoring stops after a MOOSE update, note that line and
+check that the handler signatures used below still exist.
+
 Then edit `Saved Games\DCS\Config\dcsmanager-range.cfg`:
 
 ```lua

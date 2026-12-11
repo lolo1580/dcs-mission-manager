@@ -38,6 +38,13 @@ de tir. `7778` appartient à DCS-BIOS et n'est jamais utilisé.
 - `Config/dcsmanager-range.cfg` (créé une fois, les éditions suivantes sont
   conservées)
 
+Le hook et le générateur sont testés avec **MOOSE 2.9.19** (`Moose.lua`,
+9,87 Mo, publié le 11/10/2026). MOOSE n'affiche pas son numéro de version : le
+fichier commence par `*** MOOSE GITHUB Commit Hash ID: <date>-<hash> ***`, que
+DCS écrit aussi dans `dcs.log`. Si la notation s'arrête après une mise à jour de
+MOOSE, relève cette ligne et vérifie que les signatures de handler ci-dessous
+existent toujours.
+
 Éditer ensuite `Saved Games\DCS\Config\dcsmanager-range.cfg` :
 
 ```lua

@@ -72,6 +72,9 @@ DCSMANAGER_MOOSE_LUA=D:\DCS Mod\Tech\Moose.lua
 
 The manager also looks in `Saved Games\DCS\Scripts\Moose.lua`,
 `Saved Games\DCS\Mods\Tech\Moose\Moose.lua` and under the detected DCS install.
+Tested with MOOSE 2.9.19 (released 2026-10-11); MOOSE identifies itself by
+commit hash, not by release number, so note the `MOOSE GITHUB Commit Hash ID`
+line in `dcs.log` when reporting a scoring problem.
 When no MOOSE file is found, the mission is still generated and playable with
 visible targets, but the response contains a warning and range scoring stays
 inactive. The mission-start trigger uses **DO SCRIPT FILE** to run

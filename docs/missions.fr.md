@@ -72,7 +72,11 @@ DCSMANAGER_MOOSE_LUA=D:\DCS Mod\Tech\Moose.lua
 
 Le gestionnaire cherche aussi `Saved Games\DCS\Scripts\Moose.lua`,
 `Saved Games\DCS\Mods\Tech\Moose\Moose.lua` et sous l'installation DCS
-détectée. Sans MOOSE, la mission est quand même générée et jouable avec des
+détectée. Testé avec **MOOSE 2.9.19** (publié le 11/10/2026) ; MOOSE s'identifie
+par un hash de commit, pas par un numéro de version, donc relève la ligne
+`MOOSE GITHUB Commit Hash ID` dans `dcs.log` pour signaler un problème de
+notation.
+Sans MOOSE, la mission est quand même générée et jouable avec des
 cibles visibles, mais la réponse contient un avertissement et la notation reste
 inactive. Le trigger de départ utilise **DO SCRIPT FILE** pour exécuter
 `l10n/DEFAULT/dcsmanager-range.lua`. Ce fichier définit `DCSM_TRAINING = true`,
