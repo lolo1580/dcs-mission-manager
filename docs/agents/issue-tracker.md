@@ -34,6 +34,19 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 Create a GitHub issue.
 
+## Development tracking
+
+- Board (private): <https://github.com/users/lolo1580/projects/5> — one item per
+  open issue, Status = `Todo` / `In Progress` / `Done`.
+- Milestones: `0.1.1 — Correctifs et opérations` (production and hardening) and
+  `0.2.0 — Fiabilité et tests` (regression tests, coverage, accessibility).
+- Area labels: `area:backend`, `area:frontend`, `area:infra`, `area:docs`.
+  Triage keeps the five canonical labels from `triage-labels.md`.
+- One issue = one verifiable deliverable. The body states Context, Objective
+  and acceptance criteria as a task list; the issue is closed only when every
+  box is checked or explicitly dropped.
+- Record the outcome in a comment: commit/PR link, measured result, follow-up.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.
