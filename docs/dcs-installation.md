@@ -29,7 +29,9 @@ dcsmanager_send_interval = 1.0
 > **Running alongside DCS-BIOS.** DCS-BIOS listens for commands on UDP 7778, so
 > the manager uses 7776 for its own telemetry. That is what lets the two run at
 > the same time; changing this port back to 7778 would make one of them fail to
-> start.
+> start. Both scripts chain the export handlers they find, so either can be
+> installed first; the manager appends its marked block after the DCS-BIOS
+> `dofile` line (`TestInstallKeepsDCSBIOSLoader`).
 
 ## Step 2 — Export.lua (telemetry)
 

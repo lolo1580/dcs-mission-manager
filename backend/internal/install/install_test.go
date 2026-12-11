@@ -534,3 +534,54 @@ func TestFindSavedGamesPrefersOpenBeta(t *testing.T) {
 		t.Fatal("a detected path should not be empty")
 	}
 }
+
+// A DCS-BIOS installation adds one dofile line at the end of the user's
+// Export.lua. The manager appends its marked block after that line, so both
+// scripts load and chain their export handlers. The README promises this
+// coexistence; keep it covered.
+func TestInstallKeepsDCSBIOSLoader(t *testing.T) {
+	in, sg := setup(t)
+	loader := `dofile(lfs.writedir() .. [[Scripts\DCS-BIOS\BIOS.lua]])`
+	original := "-- Tacview telemetry\nlocal tacview = true\n" + loader + "\n"
+	exportPath := filepath.Join(sg, "Scripts", "Export.lua")
+	mustWrite(t, exportPath, original)
+
+	if _, err := in.Install(DefaultTargets()); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+	readExport := func() string {
+		t.Helper()
+		data, err := os.ReadFile(exportPath)
+		if err != nil {
+			t.Fatalf("read Export.lua: %v", err)
+		}
+		return string(data)
+	}
+
+	content := readExport()
+	if got := strings.Count(content, loader); got != 1 {
+		t.Fatalf("the DCS-BIOS loader must survive install: found %d occurrence(s)", got)
+	}
+	if got := strings.Count(content, BeginMarker); got != 1 {
+		t.Fatalf("want exactly one managed block, found %d", got)
+	}
+	if strings.Index(content, loader) > strings.Index(content, BeginMarker) {
+		t.Fatal("the managed block must come after the DCS-BIOS loader")
+	}
+
+	// Reinstalling must not stack a second block.
+	if _, err := in.Install(DefaultTargets()); err != nil {
+		t.Fatalf("second install: %v", err)
+	}
+	if got := strings.Count(readExport(), BeginMarker); got != 1 {
+		t.Fatalf("second install left %d blocks", got)
+	}
+
+	if _, err := in.Uninstall(); err != nil {
+		t.Fatalf("uninstall: %v", err)
+	}
+	after := readExport()
+	if strings.TrimSpace(after) != strings.TrimSpace(original) {
+		t.Fatalf("uninstall must restore the original file:\n--- got ---\n%s\n--- want ---\n%s", after, original)
+	}
+}

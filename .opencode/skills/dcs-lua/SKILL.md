@@ -70,5 +70,13 @@ mission in DCS, confirming the first packet reaches the server (`udp` log line,
 live unit count) and that `dcs.log` stays quiet. When testing with the test
 tools, the session is tagged `test` and must not be mistaken for a real flight.
 
+## Other export scripts
+
+Tacview, SRS and DCS-BIOS all edit the same `Export.lua`. The installer merges a
+marked block and never overwrites the rest; both sides chain the handlers they
+find. DCS-BIOS also owns UDP 7778, which is why the manager listens on 7776.
+DCS-BIOS is GPL-3.0 while this repository is MIT: interoperate through the
+documented port and the export chain, never copy its Lua into `dcs-lua/`.
+
 See `docs/telemetry.md`, `docs/range.md` and `docs/landing.md` for the wire
 format and the scoring rules.
