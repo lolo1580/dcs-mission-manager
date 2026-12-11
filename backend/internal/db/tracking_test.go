@@ -162,3 +162,33 @@ func TestMissionByID(t *testing.T) {
 		t.Fatalf("mission = %+v", mission)
 	}
 }
+
+// TestMissionTrackNormalizesLegacyCoalition keeps replays recorded before the
+// export scripts were normalised readable: those rows still say "Enemies" and
+// "Allies", which used to render as an unknown (yellow) side.
+func TestMissionTrackNormalizesLegacyCoalition(t *testing.T) {
+	database := replayDB(t)
+	missionID, err := database.StartMission("Legacy", "Caucasus", SourceTest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	samples := []model.Sample{
+		{UnitID: "u1", Name: "Viper", Type: "F-16C_50", Coalition: "Enemies",
+			Lat: 42, Lng: 41, RealTS: 1000, Ownship: true},
+		{UnitID: "u2", Name: "Flanker", Type: "Su-27", Coalition: "Allies",
+			Lat: 42.1, Lng: 41.1, RealTS: 2000},
+	}
+	if err := database.SaveSamples(missionID, samples); err != nil {
+		t.Fatal(err)
+	}
+	track, err := database.MissionTrack(missionID, 100, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"u1": "red", "u2": "blue"}
+	for _, unit := range track.Units {
+		if unit.Coalition != want[unit.UnitID] {
+			t.Errorf("%s coalition = %q, want %q", unit.UnitID, unit.Coalition, want[unit.UnitID])
+		}
+	}
+}

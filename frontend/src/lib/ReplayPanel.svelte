@@ -19,6 +19,7 @@
     formatHeading,
     unitLabel,
     coalitionColor,
+    normalizeCoalition,
     trackDuration,
   } from './replay.js';
 
@@ -312,7 +313,7 @@
   }
 
   function coalitionLabel(coalition) {
-    const key = `replay.coalition.${(coalition ?? '').toLowerCase()}`;
+    const key = `replay.coalition.${normalizeCoalition(coalition)}`;
     return $t(key);
   }
 </script>

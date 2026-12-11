@@ -97,3 +97,29 @@ func TestOptionsObjectIsAccepted(t *testing.T) {
 		t.Fatalf("options = %v", m.Options)
 	}
 }
+
+// TestNormalizeCoalition covers both spellings: the DCS export API reports
+// Enemies/Allies/Neutrals, the wire format documents red/blue/neutral.
+func TestNormalizeCoalition(t *testing.T) {
+	cases := map[string]string{
+		"Enemies":  "red",
+		"enemies":  "red",
+		"red":      "red",
+		"1":        "red",
+		"Allies":   "blue",
+		"allies":   "blue",
+		"blue":     "blue",
+		"2":        "blue",
+		"Neutrals": "neutral",
+		"neutrals": "neutral",
+		"neutral":  "neutral",
+		"0":        "neutral",
+		"":         "",
+		"WTF":      "wtf",
+	}
+	for input, want := range cases {
+		if got := NormalizeCoalition(input); got != want {
+			t.Errorf("NormalizeCoalition(%q) = %q, want %q", input, got, want)
+		}
+	}
+}

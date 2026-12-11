@@ -61,6 +61,18 @@ do
   local coalitions = { blue = true, red = true }
   local ownshipLat, ownshipLng = nil, nil
 
+  -- DCS export functions report coalitions as "Enemies", "Allies" and
+  -- "Neutrals", while the wire format and the UI use red/blue/neutral. Before
+  -- this, the world filter compared "Enemies" with "blue"/"red", so every
+  -- world unit was dropped and only the ownship was ever recorded.
+  local function normalizeCoalition(value)
+    local text = tostring(value or ""):lower()
+    if text == "enemies" or text == "red" or text == "1" then return "red" end
+    if text == "allies" or text == "blue" or text == "2" then return "blue" end
+    if text == "neutrals" or text == "neutral" or text == "0" then return "neutral" end
+    return text
+  end
+
   if lfs and lfs.writedir then
     local cfgPath = lfs.writedir() .. "Config/dcsmanager.cfg"
     local ok, chunk = pcall(loadfile, cfgPath)
@@ -80,7 +92,9 @@ do
       if env.dcsmanager_world_enabled ~= nil then worldEnabled = env.dcsmanager_world_enabled end
       if type(env.dcsmanager_coalitions) == "table" then
         coalitions = {}
-        for _, c in ipairs(env.dcsmanager_coalitions) do coalitions[c] = true end
+        for _, c in ipairs(env.dcsmanager_coalitions) do
+          coalitions[normalizeCoalition(c)] = true
+        end
       end
     end
   end
@@ -237,7 +251,7 @@ do
       '"lat":%.6f,"lng":%.6f,"alt":%.2f,"heading":%.2f,"modelTime":%.2f%s}',
       jsonEscape(name),
       jsonEscape(data.Name or "unknown"),
-      jsonEscape(data.Coalition or "unknown"),
+      jsonEscape(normalizeCoalition(data.Coalition or "unknown")),
       ownshipLat, ownshipLng,
       data.LatLongAlt.Alt or 0,
       data.Heading or 0,
@@ -276,7 +290,7 @@ do
     for id, o in pairs(objects) do
       if count >= maxObjects then break end
       if type(o) == "table" and o.LatLongAlt then
-        local co = o.Coalition or "neutral"
+        local co = normalizeCoalition(o.Coalition)
         local include = coalitions[co] == true
         if include then
           local lat, lng = o.LatLongAlt.Lat, o.LatLongAlt.Long

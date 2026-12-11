@@ -133,3 +133,29 @@ func TestSourceDetectorSeesRawPayload(t *testing.T) {
 		t.Fatalf("detector should not run on world snapshots, got %d calls", len(seen))
 	}
 }
+
+// TestCoalitionNamesAreNormalizedAtIngest covers the export API spelling. The
+// world filter compares these values with the configured list, so leaving them
+// raw used to drop every world unit and colour the ownship as unknown.
+func TestCoalitionNamesAreNormalizedAtIngest(t *testing.T) {
+	store := state.New(time.Minute, 0)
+	l := NewListener(store, category.New(""))
+
+	l.handle(&Message{Type: "ownship", Name: "Player", UnitType: "F-16C_50",
+		Coalition: "Enemies", Lat: 41.5, Lng: 41.8})
+	l.handle(&Message{Type: "world", Units: []World{
+		{ID: "1", Type: "Su-27", Coalition: "Allies", Lat: 41.6, Lng: 41.9},
+		{ID: "2", Type: "T-72B", Coalition: "Neutrals", Lat: 41.7, Lng: 42.0},
+	}})
+
+	got := map[string]string{}
+	for _, u := range store.Snapshot() {
+		got[u.ID] = u.Coalition
+	}
+	want := map[string]string{"ownship": "red", "1": "blue", "2": "neutral"}
+	for id, coalition := range want {
+		if got[id] != coalition {
+			t.Errorf("%s coalition = %q, want %q", id, got[id], coalition)
+		}
+	}
+}

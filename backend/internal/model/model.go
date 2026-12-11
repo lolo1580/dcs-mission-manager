@@ -2,7 +2,10 @@
 // backend, and persisted to the database.
 package model
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // Message is one newline-delimited JSON object received over TCP from DCS.
 //
@@ -148,6 +151,23 @@ func (p Player) SideName() string {
 	default:
 		return "spectator"
 	}
+}
+
+// NormalizeCoalition maps the coalition values found in the wild to the
+// documented "red" / "blue" / "neutral" set. DCS export functions return
+// "Enemies", "Allies" and "Neutrals", while the DCS Manager wire format and the
+// UI use red/blue/neutral. Normalising here keeps stored tracks, the world
+// filter and the replay legend in agreement.
+func NormalizeCoalition(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "enemies", "red", "1":
+		return "red"
+	case "allies", "blue", "2":
+		return "blue"
+	case "neutrals", "neutral", "0":
+		return "neutral"
+	}
+	return strings.ToLower(strings.TrimSpace(value))
 }
 
 // Event is a game event captured from onGameEvent and persisted.

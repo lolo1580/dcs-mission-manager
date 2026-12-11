@@ -19,6 +19,7 @@ import (
 	"net"
 
 	"dcsmanager/internal/category"
+	"dcsmanager/internal/model"
 	"dcsmanager/internal/state"
 )
 
@@ -134,7 +135,7 @@ func (l *Listener) handle(m *Message) {
 			Type:      m.UnitType,
 			Label:     m.Name,
 			Category:  l.classifier.Classify(m.UnitType),
-			Coalition: m.Coalition,
+			Coalition: model.NormalizeCoalition(m.Coalition),
 			Country:   m.Country,
 			Lat:       m.Lat,
 			Lng:       m.Lng,
@@ -155,7 +156,7 @@ func (l *Listener) handle(m *Message) {
 				ID:        w.ID,
 				Type:      w.Type,
 				Category:  l.classifier.Classify(w.Type),
-				Coalition: w.Coalition,
+				Coalition: model.NormalizeCoalition(w.Coalition),
 				Country:   w.Country,
 				Lat:       w.Lat,
 				Lng:       w.Lng,

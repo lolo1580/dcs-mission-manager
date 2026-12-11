@@ -25,6 +25,12 @@ rest of the user's file.
 
 ## Transport rules
 
+- **Coalitions are canonical on the wire.** DCS export functions report
+  `Enemies` / `Allies` / `Neutrals`; the wire format and the UI use
+  `red` / `blue` / `neutral`. Normalise before filtering and before sending, or
+  the world filter silently drops every unit and the replay colours the ownship
+  as unknown. The backend normalises again at ingest and on read.
+
 - **LuaSocket returns, it does not raise.** `conn:send()` yields
   `(nil, err)` on failure and `1` on success. `pcall` only wraps exceptions, so
   check both: `local ok, sent, err = pcall(conn.send, conn, payload)`.

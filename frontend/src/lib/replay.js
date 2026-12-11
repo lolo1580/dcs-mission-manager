@@ -134,8 +134,28 @@ export function unitLabel(unit) {
   return unit?.name || unit?.type || unit?.unitId || '?';
 }
 
+/** Canonical coalition name: DCS export reports Enemies/Allies/Neutrals. */
+export function normalizeCoalition(coalition) {
+  switch (String(coalition ?? '').trim().toLowerCase()) {
+    case 'enemies':
+    case 'red':
+    case '1':
+      return 'red';
+    case 'allies':
+    case 'blue':
+    case '2':
+      return 'blue';
+    case 'neutrals':
+    case 'neutral':
+    case '0':
+      return 'neutral';
+    default:
+      return String(coalition ?? '').trim().toLowerCase();
+  }
+}
+
 export function coalitionColor(coalition) {
-  switch ((coalition ?? '').toLowerCase()) {
+  switch (normalizeCoalition(coalition)) {
     case 'blue':
       return '#5aa9ff';
     case 'red':

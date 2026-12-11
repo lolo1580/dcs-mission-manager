@@ -172,7 +172,9 @@ func (d *DB) MissionTrack(missionID int64, limit int, units []string) (model.Mis
 			Name:      a.name,
 			Type:      a.typ,
 			Category:  a.category,
-			Coalition: a.coalition,
+			// Rows written before the export scripts were fixed still carry
+			// "Enemies"/"Allies"; normalise on read so old replays render.
+			Coalition: model.NormalizeCoalition(a.coalition),
 			Ownship:   a.ownship,
 			Points:    points,
 		})
@@ -198,6 +200,7 @@ func (d *DB) MissionTrack(missionID int64, limit int, units []string) (model.Mis
 			_ = losses.Close()
 			return track, err
 		}
+		loss.Coalition = model.NormalizeCoalition(loss.Coalition)
 		track.Losses = append(track.Losses, loss)
 		if track.From == 0 || loss.TS < track.From {
 			track.From = loss.TS
