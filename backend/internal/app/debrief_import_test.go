@@ -64,3 +64,41 @@ func TestImportLastDebrief(t *testing.T) {
 		t.Fatalf("after second import: %+v, %v", list, err)
 	}
 }
+
+// TestImportLastDebriefClosesTheMissionItCreates covers the startup path where no
+// session is open: the import creates the mission. That mission used to stay
+// open, so the tracker appended the next flight's samples to an already finished
+// debrief mission.
+func TestImportLastDebriefClosesTheMissionItCreates(t *testing.T) {
+	root := t.TempDir()
+	database, err := db.Open(filepath.Join(root, "import-only.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+
+	savedGames := filepath.Join(root, "Saved Games")
+	if err := os.MkdirAll(filepath.Join(savedGames, "Logs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(savedGames, "Logs", "debrief.log"), []byte(testDebrief), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	importLastDebrief(database, config.Config{SavedGames: savedGames, Theatre: "Caucasus"})
+
+	if open := database.OpenMissionID(); open != 0 {
+		t.Fatalf("mission %d should be closed after the debrief import", open)
+	}
+	list, err := database.Debriefs(1)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("debriefs = %+v, %v", list, err)
+	}
+	mission, err := database.MissionByID(list[0].MissionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mission.EndedAt == 0 {
+		t.Fatal("the imported mission must carry an end time")
+	}
+}

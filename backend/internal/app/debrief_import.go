@@ -73,6 +73,7 @@ func importLastDebrief(database db.Store, cfg config.Config) {
 		}
 	}
 	name := debriefMissionName(data)
+	created := false
 	if missionID == 0 {
 		if name == "" {
 			name = "Imported debrief"
@@ -82,6 +83,7 @@ func importLastDebrief(database db.Store, cfg config.Config) {
 			log.Printf("debrief: startup import mission: %v", err)
 			return
 		}
+		created = true
 	}
 
 	saved, err := database.SaveDebrief(model.Debrief{
@@ -97,7 +99,11 @@ func importLastDebrief(database db.Store, cfg config.Config) {
 		log.Printf("debrief: startup import save: %v", err)
 		return
 	}
-	if openID != 0 && missionID == openID {
+	// An imported debrief describes a finished flight. Leaving the mission open
+	// makes the tracker treat it as the current session and append live samples
+	// to an old flight: the replay then mixes two sorties. This also covers the
+	// case where the import itself created the mission (openID was zero).
+	if created || (openID != 0 && missionID == openID) {
 		if err := database.EndOpenMission(""); err != nil {
 			log.Printf("debrief: startup import close mission: %v", err)
 		}
