@@ -96,3 +96,37 @@ export function resetRangeFilters() {
   rangePilot.set('');
   rangeDays.set(30);
 }
+export const rangeStatus = writable(null);
+export const rangeTesting = writable(false);
+export const rangeTestResult = writable(null);
+
+/** Listener counters, so the UI can show why a pass did or did not arrive. */
+export async function loadRangeStatus() {
+  try {
+    rangeStatus.set(await getJSON('/api/range/status'));
+  } catch {
+    rangeStatus.set(null);
+  }
+}
+
+/** Inject one realistic pass through the whole chain, without DCS. */
+export async function simulateRangePass() {
+  rangeTesting.set(true);
+  rangeTestResult.set(null);
+  try {
+    const response = await fetch('/api/range/simulate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ kind: 'bomb' }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || `${response.status}`);
+    rangeTestResult.set(body);
+    await loadRange();
+    await loadRangeStatus();
+  } catch (error) {
+    rangeTestResult.set({ error: error.message });
+  } finally {
+    rangeTesting.set(false);
+  }
+}

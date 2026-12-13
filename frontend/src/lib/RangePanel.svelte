@@ -6,7 +6,8 @@
     rangeAutoRefresh, rangeRevision,
     rangeOverview, rangeGroups, rangePasses, rangeSessions, rangeBias, rangeAIUsage,
     rangeEnabled, rangeLoading, rangeError,
-    loadRange, loadDebrief, resetRangeFilters,
+    rangeStatus, rangeTesting, rangeTestResult,
+    loadRange, loadRangeStatus, loadDebrief, simulateRangePass, resetRangeFilters,
   } from './range.js';
 
   let debrief = null;
@@ -25,6 +26,7 @@
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       loadRange();
+      loadRangeStatus();
     }, 600);
   }
 
@@ -44,12 +46,17 @@
 
   onMount(() => {
     loadRange();
+    loadRangeStatus();
     pollTimer = setInterval(() => {
-      if ($rangeAutoRefresh && !document.hidden) loadRange();
+      if ($rangeAutoRefresh && !document.hidden) {
+        loadRange();
+        loadRangeStatus();
+      }
     }, 30000);
     const onVisible = () => {
       if ($rangeAutoRefresh && !document.hidden) {
         loadRange();
+        loadRangeStatus();
       }
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -128,6 +135,42 @@
   {#if $rangeError}
     <p class="error">{$t('range.error')} {$rangeError}</p>
   {/if}
+
+  <section class="card ingestion">
+    <div class="card-head">
+      <h3>{$t('range.ingestStatus')}</h3>
+      <button class="link" on:click={loadRangeStatus}>{$t('range.refresh')}</button>
+    </div>
+    {#if $rangeStatus}
+      <dl class="status-grid">
+        <div><dt>{$t('range.listener')}</dt><dd>{$rangeStatus.enabled ? ($rangeStatus.ingest?.listening ? $t('range.listening') : $t('range.stopped')) : $t('range.disabled')}</dd></div>
+        <div><dt>{$t('range.address')}</dt><dd>{$rangeStatus.ingest?.addr || '—'}</dd></div>
+        <div><dt>{$t('range.received')}</dt><dd>{num($rangeStatus.ingest?.received)}</dd></div>
+        <div><dt>{$t('range.accepted')}</dt><dd>{num($rangeStatus.ingest?.accepted)}</dd></div>
+        <div><dt>{$t('range.invalid')}</dt><dd>{num($rangeStatus.ingest?.invalid)}</dd></div>
+        <div><dt>{$t('range.dropped')}</dt><dd>{num($rangeStatus.ingest?.dropped)}</dd></div>
+        <div><dt>{$t('range.lastPass')}</dt><dd>{$rangeStatus.ingest?.lastPassAt ? moment($rangeStatus.ingest.lastPassAt) : $t('range.never')}</dd></div>
+      </dl>
+      {#if $rangeStatus.ingest?.lastError}
+        <p class="error">{$t('range.lastError')} {$rangeStatus.ingest.lastError}</p>
+      {/if}
+    {:else}
+      <p class="muted">{$t('range.statusUnavailable')}</p>
+    {/if}
+    <div class="test-row">
+      <button class="refresh" on:click={simulateRangePass} disabled={$rangeTesting}>
+        {$rangeTesting ? $t('range.testing') : $t('range.test')}
+      </button>
+      {#if $rangeTestResult?.error}
+        <span class="error">{$t('range.testFailed')} {$rangeTestResult.error}</span>
+      {:else if $rangeTestResult?.pass}
+        <span class="ok">{$t('range.testOk', {
+          distance: num($rangeTestResult.pass.distanceM, 0),
+          quality: $t(QUALITY_KEY[$rangeTestResult.pass.quality] ?? 'range.q.none'),
+        })}</span>
+      {/if}
+    </div>
+  </section>
 
   {#if !$rangeEnabled}
     <p class="empty">{$t('range.disabled')}</p>
@@ -516,5 +559,12 @@
   }
   .sessions .name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sessions .training-badge { margin-left: 0.35rem; padding: 0.02rem 0.3rem; border-radius: 999px; background: var(--border); color: var(--muted); font-size: 0.62rem; text-transform: uppercase; }
+
+  .ingestion { flex: 0 0 auto; }
+  .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.35rem 0.6rem; margin: 0 0 0.4rem; }
+  .status-grid dt { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .status-grid dd { margin: 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .test-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .ok { color: var(--green, #3fb950); font-size: 0.78rem; }
 
 </style>

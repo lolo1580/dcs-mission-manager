@@ -328,6 +328,15 @@ curl -X POST http://127.0.0.1:8080/api/range/ingest \
   off, `no-moose` tant que MOOSE n'est pas chargé, et `no-targets` si la liste
   est vide. Le bootstrap est retenté toutes les 15 s, donc charger MOOSE en
   cours de mission fonctionne.
+- **Gestionnaire fermé pendant une passe** : le hook écrit le JSON dans
+  `Scripts/DCSManager/range-spool.jsonl` (plafond 512 Ko) et le rejoue toutes
+  les 15 s. Le backend déduplique sur `(session, seq)`, donc un rejeu ne crée
+  pas de doublon. `dcs.log` affiche `pass spooled` puis `spool: replayed`.
+- **L'écouteur répond-il ?** La carte **État de l'ingestion** de la page du
+  camp de tir montre l'adresse, les compteurs reçus/ingérés/invalides/abandonnés,
+  la dernière passe et la dernière erreur. **Tester l'ingestion** injecte une
+  passe dans toute la chaîne (UDP, validation, SQLite, API) sans DCS ; la ligne
+  de test est purgée ensuite.
 - **Coordonnées fausses** : `center` et `targets` sont en degrés décimaux, pas
   en X/Y de l'éditeur de mission. Utiliser l'outil de coordonnées.
 - **Outils MCP en échec** : le gestionnaire doit tourner ; vérifier

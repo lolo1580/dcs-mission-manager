@@ -324,6 +324,15 @@ curl -X POST http://127.0.0.1:8080/api/range/ingest \
   hook logs `disabled by Config/...` when the config is off, `no-moose` until
   MOOSE is loaded, and `no-targets` when the target list is empty. The bootstrap
   is retried every 15 seconds, so loading MOOSE mid-mission works.
+- **Manager closed when a pass was scored**: the hook spools the JSON to
+  `Scripts/DCSManager/range-spool.jsonl` (512 KB cap) and replays it every
+  15 seconds. The backend dedups on `(session, seq)`, so a replay cannot
+  duplicate a pass. `dcs.log` reports `pass spooled` then `spool: replayed`.
+- **Is the listener alive?** The **Ingestion status** card on the range page
+  shows the address, received/accepted/invalid/dropped counters, the last pass
+  and the last error. **Test ingestion** injects one pass through the whole
+  chain (UDP, validation, SQLite, API) without DCS; the test row is purged
+  afterwards.
 - **MOOSE is loaded after mission start**: the retry loop handles it. A mission
   script only works if MOOSE is already loaded when it runs.
 - **Wrong coordinates**: `center` and `targets` are decimal degrees, not the

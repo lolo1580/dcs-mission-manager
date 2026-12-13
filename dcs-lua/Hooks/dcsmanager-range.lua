@@ -78,17 +78,77 @@ do
     say("UDP connect failed: " .. tostring(cerr))
   end
 
+  -- Failed datagrams are spooled to disk and replayed on the next poll. A pass
+  -- scored while the manager is closed must not be lost; the backend dedups on
+  -- (session, seq), so a replay is safe.
+  local spoolPath
+  if lfs and lfs.writedir then
+    local dir = lfs.writedir() .. "Scripts/DCSManager"
+    if lfs.mkdir then pcall(lfs.mkdir, dir) end
+    spoolPath = dir .. "/range-spool.jsonl"
+  end
+  local SPOOL_MAX = 512 * 1024
+
+  local function spool(json)
+    if not spoolPath or not io then return false end
+    local f = io.open(spoolPath, "a")
+    if not f then return false end
+    local size = f:seek("end") or 0
+    if size > SPOOL_MAX then
+      f:close()
+      say("spool full, dropping a pass")
+      return false
+    end
+    f:write(json, "\n")
+    f:close()
+    return true
+  end
+
+  local function retrySpool()
+    if not spoolPath or not io then return end
+    local f = io.open(spoolPath, "r")
+    if not f then return end
+    local lines = {}
+    for line in f:lines() do
+      if line ~= "" then lines[#lines + 1] = line end
+    end
+    f:close()
+    if #lines == 0 then return end
+    local unsent = {}
+    local sent = 0
+    for _, json in ipairs(lines) do
+      local ok, delivered = pcall(udp.send, udp, json)
+      if ok and delivered then
+        sent = sent + 1
+      else
+        unsent[#unsent + 1] = json
+      end
+    end
+    local out = io.open(spoolPath, "w")
+    if out then
+      for _, json in ipairs(unsent) do out:write(json, "\n") end
+      out:close()
+    end
+    if sent > 0 then say("spool: replayed " .. sent .. " pass(es)") end
+  end
+
   -- Called from the mission state. Returns "ok" so the caller can tell whether
-  -- the datagram left the process.
+  -- the datagram left the process (or was safely spooled).
   function DCSM_RANGE_SEND(json)
     if type(json) ~= "string" or json == "" then return "empty" end
     local ok, sent, err = pcall(udp.send, udp, json)
     if not ok or not sent then
+      if spool(json) then
+        say("UDP send failed, pass spooled: " .. tostring(err or sent))
+        return "ok"
+      end
       say("UDP send failed: " .. tostring(err or sent))
       return "error"
     end
     return "ok"
   end
+
+  retrySpool()
 
   ---------------------------------------------------------------------------
   -- Configuration -> Lua literal for the injected bootstrap
@@ -394,6 +454,7 @@ return "ok"
     local now = os.time()
     if now < nextPoll then return end
     nextPoll = now + 15
+    retrySpool()
     local result = inject()
     if result == "ok" and not started then
       started = true
