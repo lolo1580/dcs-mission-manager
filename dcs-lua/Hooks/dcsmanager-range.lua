@@ -194,8 +194,8 @@ local function targetFor(name)
 end
 
 -- MOOSE gives a bearing (radial) and a distance, not impact coordinates.
--- A flat-earth approximation is accurate enough for a map pin and for SRS
--- line-of-sight over a few kilometres.
+-- A flat-earth approximation is accurate enough for a map pin and for a
+-- line-of-sight of a few kilometres.
 local function impactCoordinate(t, radial, distance)
   if not t or not t.lat or not t.lng then return nil, nil end
   local rad = math.rad(radial or 0)

@@ -280,7 +280,7 @@ func buckets(source map[string][]float64) []BiasBucket {
 	return out
 }
 
-// ClockHour converts a bearing to the radio "o'clock" position (1..12).
+// ClockHour converts a bearing to the "o'clock" clock position (1..12).
 func ClockHour(bearingDeg float64) int {
 	hour := int(math.Round(bearingDeg/30)) % 12
 	if hour == 0 {

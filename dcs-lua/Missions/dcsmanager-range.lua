@@ -10,7 +10,7 @@
 
   Edit CONFIG below (coordinates in decimal degrees, distances in metres).
   Set DCSM_TRAINING = true in the mission state, or add the mission name to
-  CONFIG.trainingMissions, so SRS can restrict itself to training missions.
+  CONFIG.trainingMissions, so the session is marked as training.
   Exact MOOSE handler signatures:
     function range:OnAfterImpact(From, Event, To, result, player)
     function range:OnAfterStrafeResult(From, Event, To, player, result)

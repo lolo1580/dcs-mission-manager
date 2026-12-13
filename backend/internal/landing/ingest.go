@@ -147,7 +147,7 @@ func (l *Listener) Ingest(payload []byte) (model.Landing, error) {
 		}
 		item = saved
 		if !created {
-			// A retransmitted datagram must not trigger a second radio call.
+			// A retransmitted datagram must not create a second landing.
 			l.duplicates.Add(1)
 			l.clearError()
 			return item, nil

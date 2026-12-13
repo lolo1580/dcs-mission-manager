@@ -108,8 +108,8 @@ func NewListener(store Store) *Listener {
 func (l *Listener) SetOnPass(fn func(model.RangeSession, model.RangePass)) { l.onPass = fn }
 
 // SetCommenter installs the optional AI comment generator. When it is set, the
-// pass is persisted first and announced after the comment is generated, so the
-// radio uses the AI sentence. The socket reader never waits for the LLM.
+// pass is persisted first and the comment is attached afterwards. The socket
+// reader never waits for the LLM.
 func (l *Listener) SetCommenter(c Commenter) {
 	l.commenterMu.Lock()
 	l.commenter = c
