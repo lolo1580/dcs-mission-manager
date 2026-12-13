@@ -130,3 +130,27 @@ DLC = {
 		t.Errorf("Caucasus parsed wrong: %+v", caucasus)
 	}
 }
+
+// TestDuplicateCatalogueEntriesAreMerged covers the real inventory, where DCS
+// lists the same terrain twice (owned and not). Two rows shared one Svelte key
+// and crashed the modules panel.
+func TestDuplicateCatalogueEntriesAreMerged(t *testing.T) {
+	root := map[string]any{
+		"DLC": map[string]any{
+			"terrains": []any{
+				map[string]any{"modulId": "AFGHANISTAN_terrain", "title": "Afghanistan", "have": "1"},
+				map[string]any{"modulId": "AFGHANISTAN_terrain", "title": "Afghanistan", "have": "0"},
+			},
+		},
+	}
+	inv := parseModuleInventory(root)
+	if len(inv.Modules) != 1 {
+		t.Fatalf("modules = %d, want 1 merged entry: %+v", len(inv.Modules), inv.Modules)
+	}
+	if !inv.Modules[0].Owned {
+		t.Fatal("the owned occurrence must win")
+	}
+	if inv.Owned != 1 || inv.Total != 1 {
+		t.Fatalf("counts = owned %d, total %d", inv.Owned, inv.Total)
+	}
+}

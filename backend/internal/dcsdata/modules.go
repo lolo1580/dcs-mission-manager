@@ -185,6 +185,10 @@ func parseModuleInventory(root map[string]any) ModuleInventory {
 	}
 
 	var out ModuleInventory
+	// DCS's catalogue can list the same content twice (for example a terrain
+	// that appears once owned and once not). Merge by category and stable id so
+	// the list and its keyed rendering stay unique.
+	seen := make(map[string]int)
 	for _, section := range []string{"terrains", "moduls", "campaigns", "bundles"} {
 		for _, entry := range asList(dlc[section]) {
 			m, ok := entry.(map[string]any)
@@ -210,9 +214,23 @@ func parseModuleInventory(root map[string]any) ModuleInventory {
 			if mod.Title == "" && mod.ID == "" {
 				continue
 			}
-			if mod.Owned {
-				out.Owned++
+			key := section + "|" + mod.ID
+			if mod.ID == "" {
+				key = section + "|" + strings.ToLower(mod.Title)
 			}
+			if index, ok := seen[key]; ok {
+				existing := &out.Modules[index]
+				existing.Owned = existing.Owned || mod.Owned
+				existing.matchKeys = dedupeKeys(append(existing.matchKeys, mod.matchKeys...)...)
+				if existing.Description == "" {
+					existing.Description = mod.Description
+				}
+				if existing.Image == "" {
+					existing.Image = mod.Image
+				}
+				continue
+			}
+			seen[key] = len(out.Modules)
 			out.Modules = append(out.Modules, mod)
 		}
 	}
@@ -229,6 +247,12 @@ func parseModuleInventory(root map[string]any) ModuleInventory {
 		}
 		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
 	})
+	out.Owned = 0
+	for _, m := range out.Modules {
+		if m.Owned {
+			out.Owned++
+		}
+	}
 	out.Total = len(out.Modules)
 	return out
 }
