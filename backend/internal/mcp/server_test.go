@@ -32,14 +32,14 @@ func TestInitializeAndToolsList(t *testing.T) {
 		Method:  "tools/list",
 	})
 	tools := list.Result.(map[string]any)["tools"].([]Tool)
-	if len(tools) != 16 {
-		t.Fatalf("tools = %d, want 16", len(tools))
+	if len(tools) != 13 {
+		t.Fatalf("tools = %d, want 13", len(tools))
 	}
 	names := map[string]bool{}
 	for _, tool := range tools {
 		names[tool.Name] = true
 	}
-	for _, want := range []string{"get_recent_range_passes", "analyze_weapon_accuracy", "debrief_last_session", "range_ai_usage", "landing_overview", "get_recent_landings", "create_training_mission", "create_mission", "list_mission_airfields"} {
+	for _, want := range []string{"get_recent_range_passes", "analyze_weapon_accuracy", "debrief_last_session", "range_ai_usage", "create_training_mission", "create_mission", "list_mission_airfields"} {
 		if !names[want] {
 			t.Fatalf("missing tool %q", want)
 		}
@@ -88,39 +88,6 @@ func TestToolCallProxiesAPI(t *testing.T) {
 	}
 	if gotAuth != "Bearer secret" {
 		t.Fatalf("authorization = %q", gotAuth)
-	}
-}
-
-func TestLandingToolCallProxiesAPI(t *testing.T) {
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/landing/recent" {
-			t.Errorf("path = %s", r.URL.Path)
-		}
-		if r.URL.Query().Get("airfield") != "Kutaisi" || r.URL.Query().Get("limit") != "5" {
-			t.Errorf("query = %s", r.URL.RawQuery)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"enabled":true,"landings":[{"airfield":"Kutaisi","score":96}]}`))
-	}))
-	defer api.Close()
-
-	srv := NewServer(Options{BaseURL: api.URL})
-	resp := srv.Handle(context.Background(), Request{
-		JSONRPC: "2.0",
-		ID:      json.RawMessage("5"),
-		Method:  "tools/call",
-		Params:  json.RawMessage(`{"name":"get_recent_landings","arguments":{"airfield":"Kutaisi","limit":5}}`),
-	})
-	if resp == nil || resp.Error != nil {
-		t.Fatalf("call: %+v", resp)
-	}
-	result := resp.Result.(map[string]any)
-	if result["isError"] != false {
-		t.Fatalf("isError = %v", result["isError"])
-	}
-	content := result["content"].([]map[string]string)
-	if !strings.Contains(content[0]["text"], `"score": 96`) {
-		t.Fatalf("content = %q", content[0]["text"])
 	}
 }
 

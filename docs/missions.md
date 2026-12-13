@@ -91,8 +91,7 @@ The generated mission uses the standalone mission script, which needs a UDP
 transport. Run `dcsmanager install-lua` so the hook can provide the GUI bridge,
 and disable the **global** range scoring (`dcsmanager_range_enabled = false`)
 when you fly generated missions: otherwise the hook and the embedded mission
-script would create two RANGE objects and score each pass twice. The landing
-part of the hook can stay enabled; it also keeps the bridge available.
+script would create two RANGE objects and score each pass twice.
 
 ## Generated file
 

@@ -23,7 +23,6 @@ do
     enabled = true,
     host = "127.0.0.1",
     port = 5005,
-    landingPort = 5006,
 
     -- Missions whose name matches one of these entries are training missions.
     -- Exact match, case-insensitive; append * for a prefix match. The
@@ -83,7 +82,6 @@ do
   local function sendJson(payload, port)
     local targetPort = port or CONFIG.port
     local bridge = "DCSM_RANGE_SEND"
-    if targetPort == CONFIG.landingPort then bridge = "DCSM_LANDING_SEND" end
     local ok, json = pcall(net.lua2json, payload)
     if not ok or not json then
       say("net.lua2json unavailable")
@@ -353,94 +351,6 @@ do
         quality = result.invalid and "miss" or nil,
         missionTimeS = result.time or 0,
       },
-    })
-  end
-
-  -- Landing scores (S_EVENT_LAND).
-  local landingSeq = 0
-  local lastLandingAt = {}
-  if world and world.addEventHandler and world.event and world.event.S_EVENT_LAND then
-    world.addEventHandler({
-      onEvent = function(e)
-        if not e or e.id ~= world.event.S_EVENT_LAND or not e.initiator then return end
-        local okPlayer, player = pcall(e.initiator.getPlayerName, e.initiator)
-        if not okPlayer or not player or player == "" then return end
-        local unitName = nil
-        pcall(function() unitName = e.initiator:getName() end)
-        local u = nil
-        if UNIT and unitName then u = UNIT:FindByName(unitName) end
-        local v = nil
-        if u then
-          v = u:GetVelocityVec3()
-        else
-          pcall(function() v = e.initiator:getVelocity() end)
-        end
-        local sink = 0
-        if v and v.y then sink = -v.y end
-        local roll, pitch, speed = 0, 0, 0
-        local oriented = false
-        if u then
-          roll = u:GetRoll() or 0
-          pitch = u:GetPitch() or 0
-          speed = u:GetVelocityMPS() or 0
-          oriented = true
-        end
-        if not oriented then
-          -- Raw DCS orientation when the MOOSE wrapper is unavailable.
-          local pos = nil
-          pcall(function() pos = e.initiator:getPosition() end)
-          if pos and pos.x and pos.z then
-            pitch = math.deg(math.asin(math.max(-1, math.min(1, pos.x.y or 0))))
-            local cp = { x = -pos.x.z, y = 0, z = pos.x.x }
-            local dot = cp.x * pos.z.x + cp.z * pos.z.z
-            local norm = math.sqrt(cp.x * cp.x + cp.z * cp.z) *
-              math.sqrt(pos.z.x * pos.z.x + pos.z.y * pos.z.y + pos.z.z * pos.z.z)
-            if norm > 0 then
-              roll = math.deg(math.acos(math.max(-1, math.min(1, dot / norm))))
-              if pos.z.y > 0 then roll = -roll end
-            end
-          end
-          if v then
-            speed = math.sqrt((v.x or 0) ^ 2 + (v.y or 0) ^ 2 + (v.z or 0) ^ 2)
-          end
-        end
-        local aircraft = ""
-        pcall(function() aircraft = e.initiator:getTypeName() end)
-        local airfield = e.placeDisplayName or e.place or ""
-        if type(airfield) ~= "string" then airfield = tostring(airfield) end
-        local now = timer.getAbsTime()
-        -- Bounce detection is per aircraft, not per mission.
-        local landingKey = unitName or player
-        local previous = lastLandingAt[landingKey]
-        local bounced = previous and ((now - previous) <= 5) or false
-        lastLandingAt[landingKey] = now
-        landingSeq = landingSeq + 1
-        sendJson({
-          type = "landing",
-          session = {
-            uid = sessionUID,
-            name = missionName,
-            theatre = theatre,
-            aircraft = aircraft,
-            pilot = player,
-            callsign = player,
-            startedAt = startedAt,
-            training = isTrainingMission(),
-          },
-          landing = {
-            uid = "landing-" .. sessionUID .. "-" .. landingSeq,
-            aircraft = aircraft,
-            pilot = player,
-            callsign = player,
-            airfield = airfield,
-            sinkMps = sink,
-            rollDeg = roll,
-            pitchDeg = pitch,
-            speedMps = speed,
-            bounced = bounced,
-          },
-        }, CONFIG.landingPort)
-      end,
     })
   end
 

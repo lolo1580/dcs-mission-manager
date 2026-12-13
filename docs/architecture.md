@@ -93,7 +93,6 @@ dcsmanager version
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
 | `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
 | `internal/exporter` | Native exporter ingestion: batch validation, mission link, no MOOSE |
-| `internal/landing` | `S_EVENT_LAND` ingestion, touchdown scoring and history |
 | `internal/missiongen` | Playable `.miz` generator: project, airfield slot, range targets, optional MOOSE |
 | `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |
 | `internal/llm` | OpenAI-compatible LiteLLM client (AI comment, token usage) |
@@ -112,10 +111,7 @@ and a single worker validates and persists it, so a salvo never blocks DCS. The
 same data feeds the REST API, the MCP tools and the optional text comment.
 See `docs/range.md` for configuration and the Lua hook.
 
-Landing scores live in `landing_scores` (desktop only). The same hook reports
-`S_EVENT_LAND` on a second UDP port; `internal/landing` validates and scores
-each touchdown, then feeds the API and MCP tools. See
-`docs/landing.md`.
+
 
 ## Frontend
 

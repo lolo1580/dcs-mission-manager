@@ -40,7 +40,6 @@ import (
 	"dcsmanager/internal/exporter"
 	"dcsmanager/internal/ingest"
 	"dcsmanager/internal/install"
-	"dcsmanager/internal/landing"
 	"dcsmanager/internal/live"
 	"dcsmanager/internal/llm"
 	"dcsmanager/internal/model"
@@ -135,14 +134,11 @@ func Run(onReady func(addr string)) error {
 			importLastDebrief(database, cfg)
 			// Auto-test sessions are diagnostic only. Remove leftovers from a
 			// previous crash or from the old behaviour where they were kept.
-			if purged, err := database.PurgeSimulatedRangeSessions(); err != nil {
+			if removed, err := database.PurgeSimulatedRangeSessions(); err != nil {
 				log.Printf("range: purge simulated sessions: %v", err)
-			} else if purged.Sessions > 0 {
+			} else if removed.Sessions > 0 {
 				log.Printf("range: purged %d simulated session(s), %d pass(es), %d AI call(s)",
-					purged.Sessions, purged.Passes, purged.AICalls)
-			}
-			if removed, err := database.PurgeSimulatedLandings(); err == nil && removed > 0 {
-				log.Printf("landing: purged %d simulated touchdown(s)", removed)
+					removed.Sessions, removed.Passes, removed.AICalls)
 			}
 			// If the player configured a server, catch up in the background and
 			// retry periodically; each call is a no-op until sync is configured.
@@ -431,22 +427,6 @@ func Run(onReady func(addr string)) error {
 			exporterListener := exporter.NewListener(database)
 			go exporterListener.Serve(ctx, exporterConn)
 			log.Printf("exporter: listening on %s", cfg.ExporterUDPAddr)
-		}
-	}
-
-	// ---- Landing scores: S_EVENT_LAND -------------------------------------
-	if cfg.Mode != "server" && cfg.LandingUDPEnabled {
-		landingConn, err := landing.Listen(cfg.LandingUDPAddr)
-		if err != nil {
-			log.Printf("landing: disabled, listen on %s: %v", cfg.LandingUDPAddr, err)
-		} else {
-			landingListener := landing.NewListener(database)
-			landingListener.SetOnLanding(func(item model.Landing) {
-				srv.BroadcastMessage(map[string]any{"type": "landing", "landing": item})
-			})
-			srv.SetLanding(landingListener)
-			go landingListener.Serve(ctx, landingConn)
-			log.Printf("landing: listening on %s", cfg.LandingUDPAddr)
 		}
 	}
 

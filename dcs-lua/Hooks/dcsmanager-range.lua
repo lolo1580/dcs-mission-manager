@@ -30,10 +30,8 @@ do
   ---------------------------------------------------------------------------
   local cfg = {
     enabled = false,
-    landingEnabled = true,
     host = "127.0.0.1",
     udpPort = 5005,
-    landingPort = 5006,
     range = nil,
     trainingMissions = {},
   }
@@ -50,10 +48,6 @@ do
         if env.dcsmanager_range_enabled ~= nil then cfg.enabled = env.dcsmanager_range_enabled end
         cfg.host = env.dcsmanager_range_host or cfg.host
         cfg.udpPort = env.dcsmanager_range_udp_port or cfg.udpPort
-        cfg.landingPort = env.dcsmanager_landing_udp_port or cfg.landingPort
-        if env.dcsmanager_landing_enabled ~= nil then
-          cfg.landingEnabled = env.dcsmanager_landing_enabled
-        end
         cfg.range = env.dcsmanager_range or cfg.range
         local missions = env.dcsmanager_training_missions
         if type(missions) == "string" then missions = { missions } end
@@ -64,8 +58,8 @@ do
     end
   end
 
-  if not cfg.enabled and not cfg.landingEnabled then
-    say("range and landings disabled by Config/dcsmanager-range.cfg")
+  if not cfg.enabled then
+    say("range disabled by Config/dcsmanager-range.cfg")
     return
   end
 
@@ -86,15 +80,6 @@ do
     say("UDP connect failed: " .. tostring(cerr))
   end
 
-  local landingUdp = socket.udp()
-  if landingUdp then
-    landingUdp:settimeout(0)
-    local lconnected, lerr = landingUdp:setpeername(cfg.host, cfg.landingPort)
-    if not lconnected and lerr ~= "already connected" then
-      say("landing UDP connect failed: " .. tostring(lerr))
-    end
-  end
-
   -- Called from the mission state. Returns "ok" so the caller can tell whether
   -- the datagram left the process.
   function DCSM_RANGE_SEND(json)
@@ -102,17 +87,6 @@ do
     local ok, sent, err = pcall(udp.send, udp, json)
     if not ok or not sent then
       say("UDP send failed: " .. tostring(err or sent))
-      return "error"
-    end
-    return "ok"
-  end
-
-  function DCSM_LANDING_SEND(json)
-    if type(json) ~= "string" or json == "" then return "empty" end
-    if not landingUdp then return "no-socket" end
-    local ok, sent, err = pcall(landingUdp.send, landingUdp, json)
-    if not ok or not sent then
-      say("landing UDP send failed: " .. tostring(err or sent))
       return "error"
     end
     return "ok"
@@ -208,7 +182,6 @@ end
 local function send(payload, port)
   local targetPort = port or CFG.udpPort or 5005
   local bridge = "DCSM_RANGE_SEND"
-  if CFG.landingPort and targetPort == CFG.landingPort then bridge = "DCSM_LANDING_SEND" end
   local ok, json = pcall(net.lua2json, payload)
   if not ok or not json then return end
   -- Preferred path: the GUI hook owns the UDP socket.
@@ -227,102 +200,6 @@ local function send(payload, port)
       pcall(udp.close, udp)
     end
   end
-end
-
--- Landing scores: S_EVENT_LAND fires on touchdown. This runs even when the
--- range is disabled or MOOSE is absent; MOOSE only improves roll/pitch/speed.
-if CFG.landingEnabled ~= false and not _G.DCSM_LANDING_READY
-  and world and world.addEventHandler and world.event and world.event.S_EVENT_LAND then
-  local landingSeq = 0
-  local lastLandingAt = {}
-  world.addEventHandler({
-    onEvent = function(e)
-      if not e or e.id ~= world.event.S_EVENT_LAND or not e.initiator then return end
-      local okPlayer, player = pcall(e.initiator.getPlayerName, e.initiator)
-      if not okPlayer or not player or player == "" then return end
-
-      local unitName = nil
-      pcall(function() unitName = e.initiator:getName() end)
-      local u = nil
-      if UNIT and unitName then u = UNIT:FindByName(unitName) end
-
-      local velocity = nil
-      if u then
-        velocity = u:GetVelocityVec3()
-      else
-        pcall(function() velocity = e.initiator:getVelocity() end)
-      end
-      local sink = 0
-      if velocity and velocity.y then sink = -velocity.y end
-
-      local roll, pitch, speed = 0, 0, 0
-      local oriented = false
-      if u then
-        roll = u:GetRoll() or 0
-        pitch = u:GetPitch() or 0
-        speed = u:GetVelocityMPS() or 0
-        oriented = true
-      end
-      if not oriented then
-        -- Plain DCS API fallback when MOOSE is not loaded.
-        local pos = nil
-        pcall(function() pos = e.initiator:getPosition() end)
-        if pos and pos.x and pos.z then
-          pitch = math.deg(math.asin(math.max(-1, math.min(1, pos.x.y or 0))))
-          local cp = { x = -pos.x.z, y = 0, z = pos.x.x }
-          local dot = cp.x * pos.z.x + cp.z * pos.z.z
-          local norm = math.sqrt(cp.x * cp.x + cp.z * cp.z) *
-            math.sqrt(pos.z.x * pos.z.x + pos.z.y * pos.z.y + pos.z.z * pos.z.z)
-          if norm > 0 then
-            roll = math.deg(math.acos(math.max(-1, math.min(1, dot / norm))))
-            if pos.z.y > 0 then roll = -roll end
-          end
-        end
-        if velocity then
-          speed = math.sqrt((velocity.x or 0) ^ 2 + (velocity.y or 0) ^ 2 + (velocity.z or 0) ^ 2)
-        end
-      end
-
-      local aircraft = ""
-      pcall(function() aircraft = e.initiator:getTypeName() end)
-      local airfield = e.placeDisplayName or e.place or ""
-      if type(airfield) ~= "string" then airfield = tostring(airfield) end
-      local now = timer.getAbsTime()
-      -- Bounce detection is per aircraft: a formation landing must not mark
-      -- the second pilot as bounced.
-      local landingKey = unitName or player
-      local previous = lastLandingAt[landingKey]
-      local bounced = previous and ((now - previous) <= 5) or false
-      lastLandingAt[landingKey] = now
-      landingSeq = landingSeq + 1
-      send({
-        type = "landing",
-        session = {
-          uid = sessionUID,
-          name = missionName,
-          theatre = theatre,
-          aircraft = aircraft,
-          pilot = player,
-          callsign = player,
-          startedAt = CFG.startedAt,
-          training = isTrainingMission(),
-        },
-        landing = {
-          uid = "landing-" .. sessionUID .. "-" .. landingSeq,
-          aircraft = aircraft,
-          pilot = player,
-          callsign = player,
-          airfield = airfield,
-          sinkMps = sink,
-          rollDeg = roll,
-          pitchDeg = pitch,
-          speedMps = speed,
-          bounced = bounced,
-        },
-      }, CFG.landingPort)
-    end,
-  })
-  _G.DCSM_LANDING_READY = true
 end
 
 if not CFG.enabled then return "ok" end
@@ -480,10 +357,8 @@ return "ok"
     local now = os.time()
     local injected = {
       enabled = cfg.enabled,
-      landingEnabled = cfg.landingEnabled,
       host = cfg.host,
       udpPort = cfg.udpPort,
-      landingPort = cfg.landingPort,
       range = cfg.range,
       trainingMissions = cfg.trainingMissions,
       sessionUid = string.format("range-%d", now),
@@ -526,8 +401,6 @@ return "ok"
       started = true
       if cfg.enabled then
         say("MOOSE RANGE bootstrap accepted")
-      else
-        say("landing capture active (range disabled)")
       end
     end
   end

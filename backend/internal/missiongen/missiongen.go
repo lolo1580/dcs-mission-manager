@@ -267,7 +267,6 @@ func rangeConfigLua(p Params) string {
 	b.WriteString("  enabled = true,\n")
 	b.WriteString(`  host = "127.0.0.1",` + "\n")
 	b.WriteString("  port = 5005,\n")
-	b.WriteString("  landingPort = 5006,\n")
 	b.WriteString("  name = " + luaQuote(p.RangeName) + ",\n")
 	b.WriteString("  center = { lat = " + ftoa(p.CenterLat) + ", lng = " + ftoa(p.CenterLng) + " },\n")
 	b.WriteString("  radius = " + ftoa(p.RadiusM) + ",\n")

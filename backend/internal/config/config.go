@@ -108,10 +108,7 @@ type Config struct {
 	ExporterUDPEnabled bool
 	// RangeAIComment enables one persisted LLM sentence per pass.
 	RangeAIComment bool
-	// LandingUDPAddr receives S_EVENT_LAND touchdown scores.
-	LandingUDPAddr string
-	// LandingUDPEnabled toggles the landing listener.
-	LandingUDPEnabled bool
+
 	// MooseLua is the optional MOOSE.lua path embedded into generated training
 	// missions. Empty means range scoring is inactive in generated missions.
 	MooseLua string
@@ -249,8 +246,6 @@ func Load() Config {
 		ExporterUDPAddr:    env("DCSMANAGER_EXPORTER_UDP_ADDR", "127.0.0.1:5007"),
 		ExporterUDPEnabled: envBool("DCSMANAGER_EXPORTER_UDP_ENABLED", true),
 		RangeAIComment:     envBool("DCSMANAGER_RANGE_AI_COMMENT", true),
-		LandingUDPAddr:     env("DCSMANAGER_LANDING_UDP_ADDR", "127.0.0.1:5006"),
-		LandingUDPEnabled:  envBool("DCSMANAGER_LANDING_UDP_ENABLED", true),
 		MooseLua:           env("DCSMANAGER_MOOSE_LUA", ""),
 		MCPEnabled:         envBool("DCSMANAGER_MCP_ENABLED", true),
 		MCPTemplate:        env("DCSMANAGER_MCP_TEMPLATE", DefaultMCPTemplate),
@@ -264,10 +259,9 @@ func Load() Config {
 	}
 	if cfg.Mode == "server" {
 		// The server container never receives DCS telemetry and has no sound
-		// card: range and landing ingestion are desktop-only.
+		// card: range ingestion is desktop-only.
 		cfg.RangeUDPEnabled = false
 		cfg.ExporterUDPEnabled = false
-		cfg.LandingUDPEnabled = false
 	}
 	if executable, err := os.Executable(); err == nil {
 		if root, err := UserDataRoot(); err == nil {

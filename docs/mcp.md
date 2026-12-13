@@ -26,7 +26,7 @@ Environment variables: `DCSMANAGER_MCP_ENABLED` (default `true`) and
 `DCSMANAGER_MCP_TEMPLATE` (client template). Explicit variables win over the
 stored settings.
 
-The desktop tools are the range, landing and mission generators. The Docker
+The desktop tools are the range, mission and statistics tools. The Docker
 server has a separate, scoped MCP endpoint described below.
 
 ### Other MCP clients
@@ -75,7 +75,7 @@ mcp_servers:
 
 The server profile exposes its École & Culture G content through the Model
 Context Protocol at `POST /api/mcp`. The desktop keeps its own local
-range/landing MCP endpoint; this page covers the Docker server.
+range MCP endpoint; this page covers the Docker server.
 
 ## Token
 

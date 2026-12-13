@@ -23,7 +23,6 @@ import (
 	"dcsmanager/internal/db"
 	"dcsmanager/internal/dcsdata"
 	"dcsmanager/internal/debuglog"
-	"dcsmanager/internal/landing"
 	"dcsmanager/internal/live"
 	"dcsmanager/internal/state"
 	"dcsmanager/internal/stats"
@@ -103,7 +102,6 @@ type Server struct {
 	scripts         dcsdata.ScriptStatus
 	content         *content.Service
 	rangeIngest     *training.Listener
-	landingIngest   *landing.Listener
 	scriptInstallMu sync.Mutex
 	mcpMu           sync.RWMutex
 	mcpEnabled      *bool
@@ -469,10 +467,6 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/missions/airfields", s.handleMissionAirfields)
 	mux.HandleFunc("/api/missions/generate", s.handleMissionGenerate)
 	mux.HandleFunc("/api/missions/plans", s.handleMissionPlans)
-	mux.HandleFunc("/api/landing/overview", s.handleLandingOverview)
-	mux.HandleFunc("/api/landing/recent", s.handleLandingRecent)
-	mux.HandleFunc("/api/landing/status", s.handleLandingStatus)
-	mux.HandleFunc("/api/landing/simulate", s.handleLandingSimulate)
 	mux.HandleFunc("/api/mcp", s.handleMCP)
 	mux.HandleFunc("/api/mcp/settings", s.handleMCPSettings)
 	mux.HandleFunc("/api/backup", s.handleBackup)

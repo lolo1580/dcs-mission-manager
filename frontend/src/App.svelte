@@ -253,8 +253,6 @@
         <div class="view"><LazyPanel load={() => import('./lib/StatsPanel.svelte')} /></div>
       {:else if $routeID === 'range'}
         <div class="view"><LazyPanel load={() => import('./lib/RangePanel.svelte')} /></div>
-      {:else if $routeID === 'landings'}
-        <div class="view"><LazyPanel load={() => import('./lib/LandingPanel.svelte')} /></div>
       {:else if $routeID === 'checklists'}
         <div class="view"><LazyPanel load={() => import('./lib/ChecklistsPanel.svelte')} /></div>
       {:else if $routeID === 'mods'}
