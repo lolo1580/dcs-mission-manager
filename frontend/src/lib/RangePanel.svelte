@@ -267,6 +267,7 @@
                   <th>{$t('range.weaponCol')}</th>
                   <th>{$t('range.target')}</th>
                   <th class="right">{$t('range.distance')}</th>
+                  <th class="right">{$t('range.release')}</th>
                   <th class="right">{$t('range.clock')}</th>
                   <th class="right">{$t('range.precision')}</th>
                   <th>{$t('range.quality')}</th>
@@ -281,9 +282,12 @@
                     <td>{pass.weaponName || '—'}</td>
                     <td>{pass.targetName || '—'}</td>
                     <td class="right">
-                      {pass.weaponKind === 'gun' ? '—' : `${num(pass.distanceM, 0)} m`}
+                      {pass.weaponKind === 'gun' ? '-' : `${num(pass.distanceM, 0)} m`}
                     </td>
-                    <td class="right">{pass.weaponKind === 'gun' ? '—' : `${clock(pass)} h`}</td>
+                    <td class="right">
+                      {num(pass.altReleaseM, 0)} m · {num((pass.iasReleaseMs || 0) * 1.94384, 0)} kt
+                    </td>
+                    <td class="right">{pass.weaponKind === 'gun' ? '-' : `${clock(pass)} h`}</td>
                     <td class="right">
                       {pass.weaponKind === 'gun'
                         ? `${num(pass.roundsHit)}/${num(pass.roundsFired)} · ${num(pass.hitPct, 0)} %`
