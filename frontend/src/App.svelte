@@ -242,7 +242,7 @@
           <div class="view"><LazyPanel load={() => import('./lib/ServerOverview.svelte')} /></div>
         {/if}
       {:else if $routeID === 'overview'}
-        <div class="view"><OverviewPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/OverviewPanel.svelte')} /></div>
       {:else if $routeID === 'flights'}
         <div class="view"><LazyPanel load={() => import('./lib/FlightsPanel.svelte')} /></div>
       {:else if $routeID === 'replay'}
