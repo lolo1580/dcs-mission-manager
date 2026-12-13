@@ -31,6 +31,9 @@ type simulateRequest struct {
 	RoundsFire *int     `json:"roundsFired"`
 	RoundsHit  *int     `json:"roundsHit"`
 	Valid      *bool    `json:"valid"`
+	// SkipAI keeps the ingestion test fast: the LLM comment is optional and a
+	// slow or unreachable endpoint must not block the diagnostic button.
+	SkipAI bool `json:"skipAi,omitempty"`
 }
 
 type simulateStage struct {
@@ -138,7 +141,7 @@ func (s *Server) handleRangeSimulate(w http.ResponseWriter, r *http.Request) {
 	resp.Session, resp.Pass = session, pass
 
 	// 3. LiteLLM comment.
-	if s.rangeIngest.AIEnabled() {
+	if !req.SkipAI && s.rangeIngest.AIEnabled() {
 		llmStage := simulateStage{Name: "llm"}
 		start := time.Now()
 		enriched, comment, aiErr := s.rangeIngest.Enrich(ctx, session, pass)
@@ -156,8 +159,12 @@ func (s *Server) handleRangeSimulate(w http.ResponseWriter, r *http.Request) {
 		}
 		resp.Stages = append(resp.Stages, llmStage)
 	} else {
+		detail := "AI commenter is disabled"
+		if req.SkipAI {
+			detail = "skipped by the ingestion test"
+		}
 		resp.Stages = append(resp.Stages, simulateStage{
-			Name: "llm", Skipped: true, Detail: "AI commenter is disabled",
+			Name: "llm", Skipped: true, Detail: detail,
 		})
 	}
 

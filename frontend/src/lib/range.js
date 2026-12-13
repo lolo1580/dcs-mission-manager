@@ -117,7 +117,7 @@ export async function simulateRangePass() {
     const response = await fetch('/api/range/simulate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ kind: 'bomb' }),
+      body: JSON.stringify({ kind: 'bomb', skipAi: true }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || `${response.status}`);
