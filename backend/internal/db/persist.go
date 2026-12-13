@@ -82,7 +82,8 @@ func (d *DB) closeMission(id int64, winner string, at int64) error {
 				WHEN ? - last_activity_at > ? THEN 1
 				ELSE 0
 			END,
-			winner = ?
+			winner = ?,
+			sync_dirty = 1
 		WHERE id = ? AND ended_at IS NULL`,
 		at, stale, at, at, stale, winner, id,
 	)

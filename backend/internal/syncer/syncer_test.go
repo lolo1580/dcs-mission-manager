@@ -1,10 +1,16 @@
 package syncer
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"dcsmanager/internal/config"
+	"dcsmanager/internal/db"
 )
 
 func TestNormalizeURL(t *testing.T) {
@@ -80,5 +86,44 @@ func TestSettingsRoundTrip(t *testing.T) {
 	}
 	if switched.SyncCursor != 0 {
 		t.Fatalf("cursor was not reset after a server change: %+v", switched)
+	}
+}
+
+func TestUploadClearsTheOutbox(t *testing.T) {
+	root := t.TempDir()
+	database, err := db.Open(filepath.Join(root, "sync.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if _, err := database.StartMission("Sortie", "Caucasus", db.SourceLive); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.EndOpenMission(""); err != nil {
+		t.Fatal(err)
+	}
+
+	var counts []int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			Missions []json.RawMessage `json:"missions"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		counts = append(counts, len(payload.Missions))
+		_ = json.NewEncoder(w).Encode(map[string]any{"imported": len(payload.Missions)})
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, "token", "desk_test", database)
+	if _, err := client.Upload(context.Background()); err != nil {
+		t.Fatalf("first upload: %v", err)
+	}
+	if _, err := client.Upload(context.Background()); err != nil {
+		t.Fatalf("second upload: %v", err)
+	}
+	if len(counts) != 2 || counts[0] != 1 || counts[1] != 0 {
+		t.Fatalf("uploaded mission counts = %v, want [1 0]", counts)
 	}
 }

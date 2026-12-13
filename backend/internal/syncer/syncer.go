@@ -291,6 +291,10 @@ func (c *Client) Upload(ctx context.Context) (Result, error) {
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
 		return Result{}, err
 	}
+	// Clear the outbox only after the server accepted the batch.
+	if err := c.DB.MarkMissionsUploaded(missions); err != nil {
+		return result, err
+	}
 	return result, nil
 }
 

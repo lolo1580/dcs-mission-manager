@@ -86,6 +86,10 @@ CREATE TABLE IF NOT EXISTS missions (
 	-- when the next mission starts, which used to create multi-day durations.
 	last_activity_at INTEGER NOT NULL DEFAULT 0,
 	abandoned        INTEGER NOT NULL DEFAULT 0,
+	-- Outbox flag for the optional desktop-to-server upload. A finished mission
+	-- or a new debrief sets it; a successful upload clears it, so the periodic
+	-- sync no longer resends every mission.
+	sync_dirty INTEGER NOT NULL DEFAULT 1,
 	-- Import metadata: a mission uploaded by a desktop is identified by its
 	-- owner, the desktop that produced it and the desktop-side mission id.
 	owner_id    INTEGER,
@@ -657,6 +661,9 @@ func (d *DB) ensureSingleOpenMissionIndex() error {
 // database written before a column existed must be upgraded here.
 func (d *DB) migrations() error {
 	if err := d.ensureColumn("missions", "source", "TEXT NOT NULL DEFAULT 'live'"); err != nil {
+		return err
+	}
+	if err := d.ensureColumn("missions", "sync_dirty", "INTEGER NOT NULL DEFAULT 1"); err != nil {
 		return err
 	}
 	if err := d.ensureColumn("player_stats", "country", "TEXT"); err != nil {

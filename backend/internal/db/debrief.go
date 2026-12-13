@@ -35,6 +35,13 @@ func (d *DB) SaveDebrief(rec model.Debrief) (model.Debrief, error) {
 		return rec, err
 	}
 	_ = d.touchMission(rec.MissionID, rec.CreatedAt)
+	// A debrief can arrive after the mission was already uploaded. Mark the
+	// mission for the next sync so the server receives the new timeline.
+	if rec.MissionID != 0 {
+		if _, err := d.sql.Exec(`UPDATE missions SET sync_dirty = 1 WHERE id = ?`, rec.MissionID); err != nil {
+			log.Printf("db: mark mission %d dirty after debrief: %v", rec.MissionID, err)
+		}
+	}
 	// A solo or offline flight may have no live player snapshots. The debrief is
 	// then the only source of pilot/landing data, so import it for the statistics
 	// views. Importing is idempotent per mission.

@@ -51,7 +51,7 @@ func (d *DB) ExportMissions(limit int) ([]MissionExport, error) {
 		`SELECT id, name, COALESCE(theatre,''), COALESCE(source,'live'), started_at,
 		        COALESCE(ended_at,0), COALESCE(winner,''),
 		        COALESCE(last_activity_at,0), COALESCE(abandoned,0)
-		 FROM missions WHERE source = ? ORDER BY id DESC LIMIT ?`,
+		 FROM missions WHERE source = ? AND sync_dirty = 1 ORDER BY id DESC LIMIT ?`,
 		SourceLive, limit)
 	if err != nil {
 		return nil, err
@@ -348,4 +348,18 @@ func (d *DB) importDebrief(missionID int64, rec DebriefExport) error {
 		)
 		return err
 	}
+}
+
+// MarkMissionsUploaded clears the outbox flag after a successful upload. The
+// update is conditional on the last activity that was exported, so a mission
+// that received data while the request was in flight stays dirty.
+func (d *DB) MarkMissionsUploaded(missions []MissionExport) error {
+	for _, m := range missions {
+		if _, err := d.sql.Exec(
+			`UPDATE missions SET sync_dirty = 0 WHERE id = ? AND last_activity_at = ?`,
+			m.ExternalID, m.LastActivityAt); err != nil {
+			return err
+		}
+	}
+	return nil
 }
