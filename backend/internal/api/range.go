@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"dcsmanager/internal/db"
+	"dcsmanager/internal/model"
 	"dcsmanager/internal/training"
 )
 
@@ -277,5 +278,37 @@ func (s *Server) handleRangeIngest(w http.ResponseWriter, r *http.Request) {
 		"ok":        true,
 		"sessionId": session.ID,
 		"pass":      pass,
+	})
+}
+
+// handleRangeMission returns the accuracy counters recorded during one mission,
+// whatever its type (training, free flight, real sortie). The counters are the
+// same CEP and bias as the range page; a mission without scored passes returns
+// an empty overview.
+func (s *Server) handleRangeMission(w http.ResponseWriter, r *http.Request) {
+	if !s.rangeReady(w) {
+		return
+	}
+	idText := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/range/mission/"), "/")
+	id, err := strconv.ParseInt(idText, 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid mission id"})
+		return
+	}
+	passes, err := func() ([]model.RangePass, error) {
+		database, ok := s.db.(*db.DB)
+		if !ok {
+			return nil, nil
+		}
+		return database.RangePassesForMission(id, 5000)
+	}()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled":  true,
+		"overview": training.Summarize(passes),
+		"bias":     training.AnalyzeBias(passes),
 	})
 }

@@ -60,6 +60,8 @@ func (f *fakeStore) UpdateRangePassAI(passID int64, comment, modelName string, t
 
 func (f *fakeStore) SaveRangeAICall(int64, string, int, int, int, bool, string) error { return nil }
 
+func (f *fakeStore) OpenMissionID() int64 { return 7 }
+
 func TestIngestPersists(t *testing.T) {
 	store := newFakeStore()
 	l := NewListener(store)
@@ -195,5 +197,18 @@ func TestServeDropsWhenQueueFull(t *testing.T) {
 	}
 	if got := l.Stats().Dropped; got != 1 {
 		t.Fatalf("dropped = %d, want 1", got)
+	}
+}
+
+func TestIngestLinksThePassToTheOpenMission(t *testing.T) {
+	store := newFakeStore()
+	l := NewListener(store)
+	payload, _ := json.Marshal(bombEnvelope())
+	session, _, err := l.Ingest(payload)
+	if err != nil {
+		t.Fatalf("ingest: %v", err)
+	}
+	if session.MissionID != 7 {
+		t.Fatalf("mission id = %d, want the open mission (7)", session.MissionID)
 	}
 }

@@ -28,6 +28,9 @@ type Store interface {
 	SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePass, error)
 	UpdateRangePassAI(passID int64, comment, modelName string, tokensIn, tokensOut, latencyMs int, errText string) error
 	SaveRangeAICall(passID int64, modelName string, promptTokens, completionTokens, latencyMs int, ok bool, errText string) error
+	// OpenMissionID links a pass to the flight being recorded, so the accuracy
+	// counters can be shown on that mission, whatever its type.
+	OpenMissionID() int64
 }
 
 // Listener ingests range payloads from a UDP socket.
@@ -235,6 +238,9 @@ func (l *Listener) Ingest(payload []byte) (model.RangeSession, model.RangePass, 
 	session := env.ToSession()
 	pass := env.ToPass(0)
 	if l.store != nil {
+		if session.MissionID == 0 {
+			session.MissionID = l.store.OpenMissionID()
+		}
 		saved, err := l.store.SaveRangeSession(session)
 		if err != nil {
 			l.persistErrors.Add(1)

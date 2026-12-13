@@ -86,7 +86,9 @@ training when either condition is true:
 The hook sends `"training": true|false` in the session payload. The flag is
 metadata: passes are recorded for every mission that has the range configured,
 regardless of the flag. Training sessions show a **Training** badge in the
-session list.
+session list. The same counters (CEP 50/90, mean miss, gun accuracy and pass
+count) are shown on the **Flights** page for every mission with scored passes,
+whatever its type; `/api/range/mission/{id}` exposes them.
 
 The map/theatre alone cannot distinguish the two: a real mission can use the
 same Caucasus/Syria terrain. Use the flag or the name list. An older config

@@ -10,6 +10,7 @@ import (
 type RangeFilter struct {
 	SessionID  int64
 	SessionUID string
+	SessionIDs []int64
 	Aircraft   string
 	WeaponKind string
 	Pilot      string
@@ -173,6 +174,12 @@ func (d *DB) RangePasses(filter RangeFilter) ([]model.RangePass, error) {
 	if filter.SessionID > 0 {
 		query += ` AND p.session_id = ?`
 		args = append(args, filter.SessionID)
+	}
+	if len(filter.SessionIDs) > 0 {
+		query += ` AND p.session_id IN (` + questionMarks(len(filter.SessionIDs)) + `)`
+		for _, id := range filter.SessionIDs {
+			args = append(args, id)
+		}
 	}
 	if filter.SessionUID != "" {
 		query += ` AND s.uid = ?`
@@ -383,4 +390,48 @@ func scanRangePass(row interface{ Scan(...any) error }) (model.RangePass, error)
 		&p.AIComment, &p.AIModel, &p.AITokensIn, &p.AITokensOut, &p.AILatencyMs, &p.AIError,
 		&p.MissionTimeS, &p.RealTS, &p.CreatedAt)
 	return p, err
+}
+
+// RangeSessionIDsForMission resolves the range sessions recorded during one
+// mission. Sessions written before the mission link existed are matched by their
+// start time inside the mission window, with a short slack for clock drift.
+func (d *DB) RangeSessionIDsForMission(missionID int64) ([]int64, error) {
+	mission, err := d.MissionByID(missionID)
+	if err != nil {
+		return nil, err
+	}
+	end := mission.EndedAt
+	if end == 0 {
+		end = time.Now().UnixMilli()
+	}
+	start := mission.StartedAt - 120_000 // two minutes of slack
+	end += 120_000                      // sessions may start just after the mission row
+	rows, err := d.sql.Query(
+		`SELECT id FROM range_sessions
+		 WHERE deleted_at IS NULL AND uid NOT LIKE 'sim-%'
+		   AND (mission_id = ? OR (mission_id IS NULL AND started_at BETWEEN ? AND ?))`,
+		missionID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// RangePassesForMission returns every scored pass recorded during one mission,
+// whatever its type, so accuracy counters can be shown outside the range page.
+func (d *DB) RangePassesForMission(missionID int64, limit int) ([]model.RangePass, error) {
+	ids, err := d.RangeSessionIDsForMission(missionID)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return d.RangePasses(RangeFilter{SessionIDs: ids, Limit: limit})
 }

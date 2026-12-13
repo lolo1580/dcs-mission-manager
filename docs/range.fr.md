@@ -90,7 +90,10 @@ vraie :
 Le hook envoie `"training": true|false` dans la session. Ce drapeau est une
 métadonnée : les passes sont enregistrées pour toute mission où le range est
 configuré, quel que soit le drapeau. Les sessions d'entraînement affichent un
-badge **Entraînement** dans la liste.
+badge **Entraînement** dans la liste. Les mêmes compteurs (CEP 50/90, écart
+moyen, précision canon, nombre de passes) apparaissent sur la page **Vols**
+pour toute mission ayant des passes notées, quel que soit son type ;
+`/api/range/mission/{id}` les expose.
 
 La map/théâtre ne suffit pas : une mission réelle peut utiliser le même
 Caucase/Syrie. Utiliser le flag ou la liste de noms. Un ancien fichier sans

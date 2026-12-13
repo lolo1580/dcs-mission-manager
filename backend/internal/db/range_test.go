@@ -247,3 +247,68 @@ func TestRangeSessionUpsertKeepsEarliestStart(t *testing.T) {
 		t.Fatalf("name = %q, want new", second.Name)
 	}
 }
+
+// TestRangePassesForMissionLinksByIDAndTime covers both the explicit mission_id
+// written at ingest and the legacy rows, which only carry a start time.
+func TestRangePassesForMissionLinksByIDAndTime(t *testing.T) {
+	d := openTemp(t)
+	mid, err := d.StartMission("Free flight", "Caucasus", SourceLive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mission, err := d.MissionByID(mid)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	linked, err := d.SaveRangeSession(model.RangeSession{
+		UID: "linked", MissionID: mid, StartedAt: mission.StartedAt + 1000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SaveRangePass(linked.ID, model.RangePass{
+		Seq: 1, WeaponKind: "bomb", DistanceM: 12, RealTS: mission.StartedAt + 2000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	legacy, err := d.SaveRangeSession(model.RangeSession{
+		UID: "legacy", StartedAt: mission.StartedAt + 3000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SaveRangePass(legacy.ID, model.RangePass{
+		Seq: 1, WeaponKind: "gun", RoundsFired: 10, RoundsHit: 5, HitPct: 50,
+		RealTS: mission.StartedAt + 4000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	passes, err := d.RangePassesForMission(mid, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passes) != 2 {
+		t.Fatalf("passes = %d, want 2 (linked + legacy)", len(passes))
+	}
+
+	other, err := d.StartMission("Other", "Caucasus", SourceLive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Move the second mission far in the past: two missions can never overlap in
+	// DCS, but the test creates them milliseconds apart.
+	if _, err := d.sql.Exec(`UPDATE missions SET started_at = ?, ended_at = ? WHERE id = ?`,
+		mission.StartedAt-10*3600_000, mission.StartedAt-9*3600_000, other); err != nil {
+		t.Fatal(err)
+	}
+	passes, err = d.RangePassesForMission(other, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passes) != 0 {
+		t.Fatalf("unrelated mission returned %d passes", len(passes))
+	}
+}

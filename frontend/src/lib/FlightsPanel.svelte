@@ -25,6 +25,19 @@
   const sort = persisted('flights.sort', 'recent');
   let selectedKey = '';
   let pilots = [];
+  let accuracy = null;
+  let accuracyMission = 0;
+
+  async function loadAccuracy(id) {
+    accuracy = null;
+    if (!id) return;
+    try {
+      const body = await getJSON(`/api/range/mission/${id}`);
+      accuracy = body?.overview?.passes ? body : null;
+    } catch {
+      accuracy = null;
+    }
+  }
 
   async function getJSON(path) {
     const response = await fetch(path);
@@ -122,6 +135,11 @@
   }
   $: selected = flights.find((flight) => flight.key === selectedKey) ?? null;
   $: selectedTimes = selected ? flightTimes(selected) : null;
+  $: missionId = selected?.mission?.id ?? 0;
+  $: if (missionId !== accuracyMission) {
+    accuracyMission = missionId;
+    loadAccuracy(missionId);
+  }
 
   function dateOf(ms) {
     if (!ms) return '—';
@@ -318,6 +336,18 @@
               {/if}
               {#if selected.mission?.abandoned}
                 <div><span>{$t('flights.status')}</span>{selected.debrief ? $t('flights.recovered') : $t('flights.abandoned')}</div>
+              {/if}
+            </div>
+          {/if}
+
+          {#if accuracy?.overview?.passes}
+            <div class="meta-grid accuracy">
+              <div><span>{$t('flights.rangePasses')}</span>{accuracy.overview.passes}</div>
+              <div><span>{$t('flights.cep50')}</span>{accuracy.overview.cep50M.toFixed(0)} m</div>
+              <div><span>{$t('flights.cep90')}</span>{accuracy.overview.cep90M.toFixed(0)} m</div>
+              <div><span>{$t('flights.meanMiss')}</span>{accuracy.overview.meanDistanceM.toFixed(0)} m</div>
+              {#if accuracy.overview.gunPasses > 0}
+                <div><span>{$t('flights.gunAccuracy')}</span>{accuracy.overview.gunPct.toFixed(0)} %</div>
               {/if}
             </div>
           {/if}

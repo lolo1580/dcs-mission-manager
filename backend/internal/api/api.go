@@ -457,6 +457,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("/api/range/cep", s.handleRangeCEP)
 	mux.HandleFunc("/api/range/sessions", s.handleRangeSessions)
 	mux.HandleFunc("/api/range/sessions/", s.handleRangeSession)
+	mux.HandleFunc("/api/range/mission/", s.handleRangeMission)
 	mux.HandleFunc("/api/range/passes", s.handleRangePasses)
 	mux.HandleFunc("/api/range/bias", s.handleRangeBias)
 	mux.HandleFunc("/api/range/debrief", s.handleRangeDebrief)
