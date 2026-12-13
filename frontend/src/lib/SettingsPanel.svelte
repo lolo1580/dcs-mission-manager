@@ -9,7 +9,6 @@
   import BackupPanel from './BackupPanel.svelte';
   import DebugPanel from './DebugPanel.svelte';
   import SyncPanel from './SyncPanel.svelte';
-  import SRSPanel from './SRSPanel.svelte';
   import MCPPanel from './MCPPanel.svelte';
   import { t } from './i18n.js';
 
@@ -20,7 +19,6 @@
     { id: 'install', label: 'tab.install' },
     { id: 'modules', label: 'tab.modules' },
     { id: 'sync', label: 'sync.title' },
-    { id: 'srs', label: 'srs.title' },
     { id: 'mcp', label: 'mcp.title' },
     { id: 'backup', label: 'backup.title' },
     { id: 'debug', label: 'debug.title' },
@@ -41,8 +39,6 @@
       <ModulesPanel />
     {:else if section === 'sync'}
       <SyncPanel />
-    {:else if section === 'srs'}
-      <SRSPanel />
     {:else if section === 'mcp'}
       <MCPPanel />
     {:else if section === 'backup'}

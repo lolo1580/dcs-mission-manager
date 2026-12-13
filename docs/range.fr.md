@@ -1,32 +1,22 @@
-# Camp de tir - notation et annonces radio
+# Camp de tir - notation et débrief
 
 Le camp de tir transforme les résultats MOOSE `RANGE` en carnet
 d'entraînement : une ligne par passe (bombe, roquette ou canon), avec CEP, biais
-systématique, débrief instructeur, outils MCP pour un agent IA et, en option,
-des annonces radio temps réel via DCS-SimpleRadio-Standalone (SRS).
+systématique, débrief instructeur et outils MCP pour un agent IA.
 
 L'ingestion DCS est réservée au poste desktop : DCS envoie l'UDP au gestionnaire
-qui tourne sur la même machine Windows, et rien n'est envoyé au serveur. Un
-backend Linux peut néanmoins héberger le listener et utiliser
-`dcsmanager srs-agent` sur le PC Windows pour la radio ; voir
-« Backend Linux, SRS Windows ».
+qui tourne sur la même machine Windows, et rien n'est envoyé au serveur.
 
 ## Flux de données
 
+```mermaid
+flowchart LR
+  D[Mission DCS - MOOSE RANGE] --> H[Hooks/dcsmanager-range.lua]
+  H -->|UDP/JSON :5005| T[internal/training]
+  T --> DB[(range_sessions / range_passes)]
+  DB --> API[/api/range/*]
+  DB --> MCP[outils MCP]
 ```
-Mission DCS (MOOSE RANGE)
-        │  net.dostring_in("gui", …)
-        ▼
-Hooks/dcsmanager-range.lua  ── UDP/JSON :5005 ──►  internal/training
-                                                        │
-                                          SQLite range_sessions / range_passes
-                                                        │
-                         ┌──────────────────────────────┼──────────────────────────┐
-                         ▼                              ▼                          ▼
-                  /api/range/*                    outils MCP                 internal/srs
-                  (panneau Svelte)           (dcsmanager mcp, /api/mcp)   DCS-SR-ExternalAudio.exe
-```
-
 Ports : `7776/udp` télémétrie, `7779/tcp` événements, `5005/udp` passes du camp
 de tir. `7778` appartient à DCS-BIOS et n'est jamais utilisé.
 
@@ -85,8 +75,9 @@ socket UDP LuaSocket.
 
 ### Missions d'entraînement vs missions réelles
 
-Les données du range et la radio SRS sont deux choses distinctes. Une mission
-est considérée comme entraînement si l'une de ces conditions est vraie :
+Les données du range et le drapeau d'entraînement sont deux choses distinctes.
+Une mission est considérée comme entraînement si l'une de ces conditions est
+vraie :
 
 1. son état mission définit `DCSM_TRAINING = true`. Ajouter un trigger
    **MISSION START → DO SCRIPT** :
@@ -96,12 +87,10 @@ est considérée comme entraînement si l'une de ces conditions est vraie :
 2. son nom correspond à `dcsmanager_training_missions` (exact, insensible à la
    casse ; un `*` final signifie préfixe).
 
-Le hook envoie `"training": true|false` dans la session. Avec **Réglages →
-Radio SRS & IA → Annoncer uniquement en mission d'entraînement** (ou
-`DCSMANAGER_SRS_TRAINING_ONLY=true`, le défaut), SRS reste muet pour les passes
-et les atterrissages hors de ces missions. Le range continue d'être enregistré :
-seule la radio est coupée. Les sessions d'entraînement affichent un badge
-**Entraînement** dans la liste.
+Le hook envoie `"training": true|false` dans la session. Ce drapeau est une
+métadonnée : les passes sont enregistrées pour toute mission où le range est
+configuré, quel que soit le drapeau. Les sessions d'entraînement affichent un
+badge **Entraînement** dans la liste.
 
 La map/théâtre ne suffit pas : une mission réelle peut utiliser le même
 Caucase/Syrie. Utiliser le flag ou la liste de noms. Un ancien fichier sans
@@ -173,154 +162,52 @@ donc les retransmissions sont idempotentes.
 
 ## Auto-test sans DCS
 
-**Paramètres → Radio SRS & IA → Auto-test** injecte une passe bombe, roquette ou
-canon. L'endpoint est `POST /api/range/simulate` :
+`POST /api/range/simulate` injecte une passe bombe, roquette ou canon :
 
 ```json
-{ "kind": "bomb", "bypassSrs": true }
+{ "kind": "bomb" }
 ```
 
-Il envoie un vrai datagramme UDP au listener, attend la ligne en SQLite, exécute
-LiteLLM et Kokoro, puis envoie le résultat à SRS. La réponse contient une étape
-par brique avec sa latence (`udp`, `db`, `llm`, `tts`, `srs`), le texte IA, les
-tokens et le WAV généré en base64. Avec `bypassSrs=true`, l'exécutable est
-ignoré et l'interface joue le WAV localement ; sinon SRS est aussi testé.
-L'interface affiche les étapes et un lecteur audio. Les sessions simulées utilisent un UID `sim-`, sont volontairement masquées de
-l'historique Camp de tir, du CEP et des requêtes MCP, et sont **purgées**
+Il envoie un vrai datagramme UDP au listener, attend la ligne en SQLite et
+exécute éventuellement le commentaire IA. La réponse contient une étape par
+brique avec sa latence (`udp`, `db`, `llm`), le texte IA et les tokens. Les
+sessions simulées utilisent un UID `sim-`, sont volontairement masquées de
+l'historique du camp de tir, du CEP et des requêtes MCP, et sont **purgées**
 (passes et lignes d'audit IA incluses) immédiatement après la réponse. Une purge
 au démarrage nettoie les restes d'un crash ou d'une ancienne version.
 
-## Onglet Paramètres (recommandé)
+## Commentaire IA (optionnel)
 
-Ouvrir **Paramètres → Radio SRS & IA**. Tout est enregistré dans
-`settings.json` et appliqué immédiatement : aucune variable d'environnement,
-aucun redémarrage.
+Quand `DCSMANAGER_RANGE_AI_COMMENT=true` et `DCSMANAGER_RANGE_LLM_URL` est
+renseigné, chaque passe persistée part dans une file bornée (256, deux
+travailleurs). Le LLM renvoie une courte phrase d'instructeur, stockée dans
+`range_passes.ai_comment` avec `ai_model`, `ai_tokens_in`, `ai_tokens_out`,
+`ai_latency_ms` et `ai_error`. Chaque appel est aussi écrit dans
+`range_ai_calls`, qui alimente `/api/range/ai/usage`. Le listener UDP n'attend
+jamais le LLM : un échec est enregistré dans `ai_error` et la passe garde ses
+mesures. Il n'y a ni voix ni radio : le commentaire est du texte, affiché dans
+la page du camp de tir et exposé par l'API et MCP.
 
-- **Activer les annonces SRS**, **un commentaire IA par passe**, et
-  **annoncer uniquement en mission d'entraînement**.
-- Chemin de `DCS-SR-ExternalAudio.exe`, fréquence, modulation, coalition
-  (`red` = `-c 1`), port SRS, nom de l'émetteur et volume.
-- Moteur vocal (`http` pour Kokoro), URL, modèle, voix (`ff_siwis` /
-  `am_adam`), format et jeton.
-- URL, modèle (`nemotron-mini:4b`) et jeton LiteLLM.
-- URL et jeton de l'agent Windows si le backend est sous Linux.
-- **Tester l'annonce** émet une phrase fixe avec la configuration courante.
-
-Les variables d'environnement restent disponibles pour le CI et les setups
-avancés ; si l'une est définie explicitement, elle prioritaire sur la valeur
-enregistrée.
+La configuration est lue dans `settings.json` (`radio.aiComment`, `radio.llmUrl`,
+`radio.llmModel`, `radio.llmToken`, `radio.lang`) ou, en priorité, dans les
+variables `DCSMANAGER_RANGE_LLM_*`.
 
 ## Configuration backend
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | Adresse d'ingestion |
-| `DCSMANAGER_RANGE_UDP_ENABLED` | `true` | Active le listener (forcé off en mode serveur) |
-| `DCSMANAGER_RANGE_AI_COMMENT` | `true` | Génère une phrase IA persistée par passe |
-| `DCSMANAGER_SRS_ENABLED` | `false` | Active les annonces radio |
-| `DCSMANAGER_SRS_EXE` | auto-détection | Chemin de `DCS-SR-ExternalAudio.exe` |
-| `DCSMANAGER_SRS_FREQ` | `251.0` | Fréquence (MHz) |
-| `DCSMANAGER_SRS_MODULATION` | `AM` | `AM` ou `FM` |
-| `DCSMANAGER_SRS_COALITION` | `red` | `red` (1), `blue` (2) ou `spectators` (0) |
-| `DCSMANAGER_SRS_PORT` | `5002` | Port du serveur SRS local |
-| `DCSMANAGER_SRS_NAME` | `DCS Manager Range` | Nom de l'émetteur |
-| `DCSMANAGER_SRS_VOLUME` | `1.0` | Volume de `0` à `1` (pas en pourcentage) |
-| `DCSMANAGER_SRS_SPEED` | `1.0` | Vitesse de parole |
-| `DCSMANAGER_SRS_LANG` | `en-US` | Langue du texte/TTS (radio anglaise par défaut) |
-| `DCSMANAGER_SRS_GENDER` | *(vide)* | `male`/`female` optionnel |
-| `DCSMANAGER_SRS_VOICE` | *(vide)* | Voix Windows exacte (prioritaire sur langue/genre) |
-| `DCSMANAGER_SRS_TTS` | `native` | `native`, `external`, `http` ou `off` |
-| `DCSMANAGER_SRS_TTS_CMD` | *(vide)* | Template TTS externe avec `{text}` et `{out}` |
-| `DCSMANAGER_SRS_TTS_URL` | *(vide)* | URL Kokoro `/v1/audio/speech` (mode `http`) |
-| `DCSMANAGER_SRS_TTS_TOKEN` | *(vide)* | Jeton Bearer du TTS |
-| `DCSMANAGER_SRS_TTS_MODEL` | `kokoro` | Modèle TTS |
-| `DCSMANAGER_SRS_TTS_VOICE` | `am_adam` | Voix Kokoro anglaise ; voir la liste ci-dessous |
-| `DCSMANAGER_SRS_TTS_FORMAT` | `wav` | Format audio demandé |
-| `DCSMANAGER_SRS_TTS_TIMEOUT` | `10` | Timeout TTS (secondes) |
-| `DCSMANAGER_SRS_LLM_URL` | *(vide)* | Endpoint LiteLLM `/v1` pour les commentaires IA |
-| `DCSMANAGER_SRS_LLM_TOKEN` | *(vide)* | Jeton Bearer (`LITELLM_MASTER_KEY`) |
-| `DCSMANAGER_SRS_LLM_MODEL` | `nemotron-mini:4b` | Modèle |
-| `DCSMANAGER_SRS_LLM_TIMEOUT` | `25` | Timeout LLM (secondes ; le chargement à froid d'un 4B prend ~12 s) |
-| `DCSMANAGER_SRS_LLM_MAX_TOKENS` | `60` | Tokens de complétion maximum |
-| `DCSMANAGER_SRS_AGENT_URL` | *(vide)* | URL de l'agent SRS Windows (backend Linux) |
-| `DCSMANAGER_SRS_AGENT_TOKEN` | *(vide)* | Jeton Bearer de l'agent |
-| `DCSMANAGER_SRS_AGENT_LISTEN` | `127.0.0.1:7782` | Adresse d'écoute de l'agent |
-| `DCSMANAGER_SRS_COALESCE` | `aggregate` | `off`, `latest` ou `aggregate` |
-| `DCSMANAGER_SRS_MIN_GAP` | `4` | Secondes minimum entre deux annonces d'un pilote |
-| `DCSMANAGER_SRS_AGGREGATE_WINDOW` | `2` | Fenêtre de regroupement d'une salve |
-| `DCSMANAGER_SRS_TRANSMIT_AT_TARGET` | `true` | Ajoute `-L/-O/-A` au point d'impact |
-| `DCSMANAGER_SRS_TIMEOUT` | `30` | Timeout d'un appel audio externe (secondes) |
-| `DCSMANAGER_SRS_ANNOUNCE` | `all` | `all`, `scored` ou `poor` |
-| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Annoncer uniquement dans les missions marquées entraînement |
+| `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | Adresse d'ingestion du range |
+| `DCSMANAGER_RANGE_UDP_ENABLED` | `true` | Active le listener (forcé à off en mode serveur) |
+| `DCSMANAGER_RANGE_AI_COMMENT` | `true` | Génère un commentaire texte par passe |
+| `DCSMANAGER_RANGE_LLM_URL` | *(vide)* | Endpoint LiteLLM `/v1` pour le commentaire |
+| `DCSMANAGER_RANGE_LLM_TOKEN` | *(vide)* | Jeton Bearer |
+| `DCSMANAGER_RANGE_LLM_MODEL` | `nemotron-mini:4b` | Nom du modèle |
+| `DCSMANAGER_RANGE_LLM_TIMEOUT` | `25` | Délai du LLM (secondes) |
+| `DCSMANAGER_RANGE_LLM_MAX_TOKENS` | `60` | Tokens de complétion maximum |
+| `DCSMANAGER_RANGE_LLM_LANG` | `fr` | Langue du commentaire |
 
-L'auto-détection cherche dans `%ProgramFiles%\DCS-SimpleRadio-Standalone`,
-`%ProgramFiles(x86)%` et `%LOCALAPPDATA%\Programs`.
-
-### Voix Kokoro
-
-La radio est **en anglais uniquement** : le sélecteur propose des voix US et UK,
-femmes et hommes, avec une courte description du timbre, et accepte toujours un
-ID personnalisé. Choisir une voix US/UK règle aussi la langue du message sur
-`en-US` / `en-GB`.
-
-| Accent / type | Défaut | Exemples |
-|---|---|---|
-| Anglais US, femme | — | `af_heart`, `af_bella`, `af_nicole`, `af_sarah`, `af_sky`, `af_nova`, `af_jessica` |
-| Anglais US, homme | `am_adam` | `am_michael`, `am_onyx`, `am_liam`, `am_eric`, `am_echo`, `am_fenrir` |
-| Anglais UK, femme | — | `bf_emma`, `bf_isabella`, `bf_lily`, `bf_alice` |
-| Anglais UK, homme | `bm_george` | `bm_lewis`, `bm_daniel`, `bm_fable` |
-
-### Chaîne d'annonce
-
-`internal/srs` possède une file bornée (64) et un seul worker : deux annonces ne
-se superposent jamais. Une file pleine abandonne l'annonce et incrémente un
-compteur ; l'ingestion n'est jamais bloquée. En mode `aggregate`, les passes
-d'un même pilote dans la fenêtre deviennent un seul appel (« salve de 6 passes,
-distance moyenne 87 mètres »). `latest` ne garde que la dernière passe par
-pilote ; `off` annonce chaque passe.
-
-La phrase déterministe est utilisée par défaut :
-
-```
-Colt 1-1, impact 96 metres, 2 o'clock, excellent pass.
-Colt 1-1, strafe, 12 hits out of 30, 40 percent accuracy, fair pass.
-```
-
-Si `DCSMANAGER_SRS_LLM_URL` est défini, un court completion (timeout 3 s,
-60 jetons) peut la reformuler. Toute erreur retombe silencieusement sur la
-phrase déterministe. `DCSMANAGER_SRS_TTS=external` exécute le template configuré
-et passe le fichier audio avec `-i` ; sinon la voix Windows native est utilisée
-avec `-t`. La ligne de commande suit la référence DCS-SimpleTextToSpeech :
-`-f -m -c -p -n -h`, puis `-V` ou `-l/-g`, `-s`, `-v`, éventuellement
-`-L/-O/-A`, et enfin `-t` ou `-i`.
-
-## Commentaire IA et voix
-
-Avec `DCSMANAGER_RANGE_AI_COMMENT=true` et `DCSMANAGER_SRS_LLM_URL`, chaque passe
-persistée part dans une file IA bornée (256, deux workers). Le LLM renvoie une
-phrase d'instructeur courte, stockée dans `range_passes.ai_comment` avec
-`ai_model`, `ai_tokens_in`, `ai_tokens_out`, `ai_latency_ms` et `ai_error`.
-Chaque appel est aussi écrit dans `range_ai_calls`, exposé par
-`/api/range/ai/usage`. L'UDP n'attend jamais le LLM : en cas d'échec, la phrase
-déterministe est utilisée et la radio parle quand même.
-
-Avec `DCSMANAGER_SRS_TTS=http`, la phrase part vers Kokoro
-(`POST /v1/audio/speech`, `response_format=wav`). Le fichier est passé à
-`DCS-SR-ExternalAudio.exe` avec `-i`. La voix par défaut est `ff_siwis` en
-français, `am_adam` sinon. Un échec TTS retombe sur la voix Windows native
-(`-t`).
-
-### Backend Linux, SRS Windows
-
-Lancer `dcsmanager srs-agent` sur le PC Windows qui possède SRS. Le backend Linux
-définit `DCSMANAGER_SRS_AGENT_URL=http://<windows>:7782` et le même
-`DCSMANAGER_SRS_AGENT_TOKEN` ; il envoie le texte ou le WAV en base64 avec les
-coordonnées d'impact. L'agent écrit l'audio, lance
-`DCS-SR-ExternalAudio.exe` et renvoie l'erreur en cas d'échec. Configurer la
-fréquence, la modulation, la coalition et l'exécutable côté **agent** (ses
-propres variables `DCSMANAGER_SRS_*`) ; le backend Linux n'a besoin que de l'URL
-et du jeton. Garder l'agent sur le LAN, sans exposition publique.
-
+`DCSMANAGER_SRS_LLM_*` reste lu en repli pour ne pas casser un déploiement
+existant.
 ## API REST
 
 | Méthode | Route | Rôle |
@@ -336,9 +223,7 @@ et du jeton. Garder l'agent sur le LAN, sans exposition publique.
 | GET | `/api/range/ai/usage?days=30` | Appels LLM, tokens, latence et échecs |
 | GET | `/api/range/status` | Compteurs d'ingestion et IA |
 | POST | `/api/range/ingest` | Ingestion de test/fallback (desktop seulement) |
-| POST | `/api/range/simulate` | Auto-test : étapes UDP + DB + LLM + TTS + SRS (desktop seulement) |
-| GET | `/api/srs/status` | Configuration et compteurs de l'annonceur |
-| POST | `/api/srs/test` | Émet une phrase de test (desktop seulement) |
+| POST | `/api/range/simulate` | Auto-test : étapes UDP + DB + IA optionnelle (desktop seulement) |
 
 Filtres : `aircraft`, `weapon` (`bomb|rocket|gun`), `pilot`, `days`, `from`,
 `before` (millisecondes Unix ou RFC 3339), `limit`.
@@ -407,11 +292,6 @@ curl -X POST http://127.0.0.1:8080/api/range/ingest \
   cours de mission fonctionne.
 - **Coordonnées fausses** : `center` et `targets` sont en degrés décimaux, pas
   en X/Y de l'éditeur de mission. Utiliser l'outil de coordonnées.
-- **SRS muet** : utiliser le bouton de test, vérifier `exeFound`. Le volume est
-  un ratio (`1.0` = maximum), pas `100`. Le client SRS doit être connecté et
-  calé sur la fréquence/modulation/coalition configurée.
-- **SRS saturé ou superposé** : garder `aggregate`, augmenter `SRS_MIN_GAP`, ou
-  réduire la fenêtre. La file abandonne plutôt que de bloquer DCS.
 - **Outils MCP en échec** : le gestionnaire doit tourner ; vérifier
   `DCSMANAGER_MCP_API_URL` et le jeton API si l'interface est exposée hors
   loopback.

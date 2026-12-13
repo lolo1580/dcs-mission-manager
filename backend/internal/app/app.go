@@ -44,7 +44,6 @@ import (
 	"dcsmanager/internal/llm"
 	"dcsmanager/internal/model"
 	"dcsmanager/internal/source"
-	"dcsmanager/internal/srs"
 	"dcsmanager/internal/state"
 	"dcsmanager/internal/stats"
 	"dcsmanager/internal/tcp"
@@ -381,69 +380,30 @@ func Run(onReady func(addr string)) error {
 
 	go srv.RunBroadcast(ctx, time.Second)
 
-	// ---- Training range: MOOSE RANGE passes and radio announcements --------
+	// ---- Training range: MOOSE RANGE passes --------------------------------
 	// The desktop manager receives one JSON envelope per scored pass. The
 	// listener owns a bounded queue and a single worker, so a rocket salvo can
-	// never block DCS or the database. The SRS announcer is a second serial
-	// worker: only one process speaks at a time.
-	radio := srs.NewSwitcher(ctx)
-	radioStatus := radio.Configure(srs.Config{
-		Enabled:          cfg.SRSEnabled,
-		ExePath:          cfg.SRSExe,
-		Freq:             cfg.SRSFreq,
-		Modulation:       cfg.SRSModulation,
-		Coalition:        cfg.SRSCoalition,
-		Port:             cfg.SRSPort,
-		Name:             cfg.SRSName,
-		Volume:           cfg.SRSVolume,
-		Speed:            cfg.SRSSpeed,
-		Lang:             cfg.SRSLang,
-		Gender:           cfg.SRSGender,
-		Voice:            cfg.SRSVoice,
-		TTS:              cfg.SRSTTS,
-		TTSCommand:       cfg.SRSTTSCommand,
-		TTSURL:           cfg.SRSTTSURL,
-		TTSToken:         cfg.SRSTTSToken,
-		TTSModel:         cfg.SRSTTSModel,
-		TTSVoice:         cfg.SRSTTSVoice,
-		TTSFormat:        cfg.SRSTTSFormat,
-		TTSTimeout:       cfg.SRSTTSTimeout,
-		LLMURL:           cfg.SRSLLMURL,
-		LLMToken:         cfg.SRSLLMToken,
-		LLMModel:         cfg.SRSLLMModel,
-		AgentURL:         cfg.SRSAgentURL,
-		AgentToken:       cfg.SRSAgentToken,
-		Coalesce:         cfg.SRSCoalesce,
-		MinGap:           cfg.SRSMinGap,
-		AggregateWindow:  cfg.SRSAggregateWindow,
-		Timeout:          cfg.SRSTimeout,
-		TransmitAtTarget: cfg.SRSTransmitAtTarget,
-		Announce:         cfg.SRSAnnounce,
-		TrainingOnly:     cfg.SRSTrainingOnly,
-	})
-	srv.SetSRS(radio)
-	log.Printf("srs: enabled=%v, %s %s (coalition %d), exe found=%v",
-		cfg.SRSEnabled, cfg.SRSFreq, cfg.SRSModulation, cfg.SRSCoalition, radioStatus.ExeFound)
+	// never block DCS or the database. Passes are persisted and broadcast; the
+	// optional AI comment is text only.
 	if cfg.Mode != "server" && cfg.RangeUDPEnabled {
 		rangeConn, err := training.Listen(cfg.RangeUDPAddr)
 		if err != nil {
 			log.Printf("range: disabled, listen on %s: %v", cfg.RangeUDPAddr, err)
 		} else {
 			rangeListener := training.NewListener(database)
-			rangeListener.SetAnnouncer(radio)
-			if cfg.RangeAIComment && cfg.SRSLLMURL != "" {
+			if cfg.RangeAIComment && cfg.RangeLLMURL != "" {
 				commenter := training.NewLLMCommenter(llm.New(llm.Config{
-					BaseURL:   cfg.SRSLLMURL,
-					Token:     cfg.SRSLLMToken,
-					Model:     cfg.SRSLLMModel,
-					Timeout:   cfg.SRSLLMTimeout,
-					MaxTokens: cfg.SRSLLMMaxTokens,
-				}), cfg.SRSLang)
+					BaseURL:   cfg.RangeLLMURL,
+					Token:     cfg.RangeLLMToken,
+					Model:     cfg.RangeLLMModel,
+					Timeout:   cfg.RangeLLMTimeout,
+					MaxTokens: cfg.RangeLLMMaxTokens,
+				}), cfg.RangeLLMLang)
 				rangeListener.SetCommenter(commenter)
 				rangeListener.SetOnAIPass(func(pass model.RangePass) {
 					srv.BroadcastMessage(map[string]any{"type": "range_pass_ai", "pass": pass})
 				})
-				log.Printf("range: AI comments via %s (model %s)", cfg.SRSLLMURL, cfg.SRSLLMModel)
+				log.Printf("range: AI comments via %s (model %s)", cfg.RangeLLMURL, cfg.RangeLLMModel)
 			}
 			rangeListener.SetOnPass(func(session model.RangeSession, pass model.RangePass) {
 				srv.BroadcastMessage(map[string]any{
@@ -466,9 +426,6 @@ func Run(onReady func(addr string)) error {
 		} else {
 			landingListener := landing.NewListener(database)
 			landingListener.SetOnLanding(func(item model.Landing) {
-				if radio != nil {
-					radio.SayLanding(item)
-				}
 				srv.BroadcastMessage(map[string]any{"type": "landing", "landing": item})
 			})
 			srv.SetLanding(landingListener)

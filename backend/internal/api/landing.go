@@ -12,7 +12,6 @@ import (
 
 	"dcsmanager/internal/db"
 	"dcsmanager/internal/landing"
-	"dcsmanager/internal/srs"
 )
 
 // SetLanding installs the touchdown listener.
@@ -182,6 +181,5 @@ func (s *Server) handleLandingSimulate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"landing": item,
-		"phrase":  srs.LandingPhrase(item, s.cfg.SRSLang),
 	})
 }

@@ -116,45 +116,14 @@ type Config struct {
 	// MCPTemplate is the client configuration template shown in Settings.
 	MCPTemplate string
 
-	// SRS radio announcements. The executable is the DCS-SR-ExternalAudio.exe
-	// shipped with DCS-SimpleRadio-Standalone; announcements are desktop-only.
-	SRSEnabled          bool
-	SRSExe              string
-	SRSFreq             string
-	SRSModulation       string
-	SRSCoalition        int
-	SRSPort             int
-	SRSName             string
-	SRSVolume           float64
-	SRSSpeed            float64
-	SRSLang             string
-	SRSGender           string
-	SRSVoice            string
-	SRSTTS              string
-	SRSTTSCommand       string
-	SRSLLMURL           string
-	SRSLLMToken         string
-	SRSLLMModel         string
-	SRSLLMTimeout       time.Duration
-	SRSLLMMaxTokens     int
-	SRSTTSURL           string
-	SRSTTSToken         string
-	SRSTTSModel         string
-	SRSTTSVoice         string
-	SRSTTSFormat        string
-	SRSTTSTimeout       time.Duration
-	SRSAgentURL         string
-	SRSAgentToken       string
-	SRSAgentListen      string
-	SRSCoalesce         string
-	SRSMinGap           time.Duration
-	SRSAggregateWindow  time.Duration
-	SRSTimeout          time.Duration
-	SRSTransmitAtTarget bool
-	SRSAnnounce         string
-	// SRSTrainingOnly mutes range and landing calls outside a mission flagged
-	// as training.
-	SRSTrainingOnly bool
+	// Range AI comment (desktop only). A LiteLLM-compatible endpoint writes a
+	// short text comment for each scored pass. There is no voice or radio.
+	RangeLLMURL       string
+	RangeLLMToken     string
+	RangeLLMModel     string
+	RangeLLMTimeout   time.Duration
+	RangeLLMMaxTokens int
+	RangeLLMLang      string
 }
 
 // EmailRecovery reports whether password-reset emails can be sent.
@@ -223,20 +192,6 @@ func envFloat(key string, def float64) float64 {
 	return def
 }
 
-// coalitionValue maps the friendly coalition names to SRS's 0/1/2 encoding.
-func coalitionValue(v string) int {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "0", "spectator", "spectators":
-		return 0
-	case "1", "red":
-		return 1
-	case "2", "blue":
-		return 2
-	default:
-		return 2
-	}
-}
-
 func envBool(key string, def bool) bool {
 	if v := os.Getenv(key); v != "" {
 		switch strings.ToLower(v) {
@@ -293,59 +248,29 @@ func Load() Config {
 		MCPEnabled:        envBool("DCSMANAGER_MCP_ENABLED", true),
 		MCPTemplate:       env("DCSMANAGER_MCP_TEMPLATE", DefaultMCPTemplate),
 
-		SRSEnabled:          envBool("DCSMANAGER_SRS_ENABLED", false),
-		SRSExe:              env("DCSMANAGER_SRS_EXE", ""),
-		SRSFreq:             env("DCSMANAGER_SRS_FREQ", "251.0"),
-		SRSModulation:       strings.ToUpper(env("DCSMANAGER_SRS_MODULATION", "AM")),
-		SRSCoalition:        coalitionValue(env("DCSMANAGER_SRS_COALITION", "red")),
-		SRSPort:             envInt("DCSMANAGER_SRS_PORT", 5002),
-		SRSName:             env("DCSMANAGER_SRS_NAME", "DCS Manager Range"),
-		SRSVolume:           envFloat("DCSMANAGER_SRS_VOLUME", 1.0),
-		SRSSpeed:            envFloat("DCSMANAGER_SRS_SPEED", 1.0),
-		SRSLang:             env("DCSMANAGER_SRS_LANG", "en-US"),
-		SRSGender:           env("DCSMANAGER_SRS_GENDER", ""),
-		SRSVoice:            env("DCSMANAGER_SRS_VOICE", ""),
-		SRSTTS:              strings.ToLower(env("DCSMANAGER_SRS_TTS", "native")),
-		SRSTTSCommand:       env("DCSMANAGER_SRS_TTS_CMD", ""),
-		SRSLLMURL:           env("DCSMANAGER_SRS_LLM_URL", ""),
-		SRSLLMToken:         env("DCSMANAGER_SRS_LLM_TOKEN", ""),
-		SRSLLMModel:         env("DCSMANAGER_SRS_LLM_MODEL", "nemotron-mini:4b"),
-		SRSLLMTimeout:       envDuration("DCSMANAGER_SRS_LLM_TIMEOUT", 25*time.Second),
-		SRSLLMMaxTokens:     envInt("DCSMANAGER_SRS_LLM_MAX_TOKENS", 60),
-		SRSTTSURL:           env("DCSMANAGER_SRS_TTS_URL", ""),
-		SRSTTSToken:         env("DCSMANAGER_SRS_TTS_TOKEN", ""),
-		SRSTTSModel:         env("DCSMANAGER_SRS_TTS_MODEL", "kokoro"),
-		SRSTTSVoice:         env("DCSMANAGER_SRS_TTS_VOICE", ""),
-		SRSTTSFormat:        env("DCSMANAGER_SRS_TTS_FORMAT", "wav"),
-		SRSTTSTimeout:       envDuration("DCSMANAGER_SRS_TTS_TIMEOUT", 10*time.Second),
-		SRSAgentURL:         env("DCSMANAGER_SRS_AGENT_URL", ""),
-		SRSAgentToken:       env("DCSMANAGER_SRS_AGENT_TOKEN", ""),
-		SRSAgentListen:      env("DCSMANAGER_SRS_AGENT_LISTEN", "127.0.0.1:7782"),
-		SRSCoalesce:         strings.ToLower(env("DCSMANAGER_SRS_COALESCE", "aggregate")),
-		SRSMinGap:           envDuration("DCSMANAGER_SRS_MIN_GAP", 4*time.Second),
-		SRSAggregateWindow:  envDuration("DCSMANAGER_SRS_AGGREGATE_WINDOW", 2*time.Second),
-		SRSTimeout:          envDuration("DCSMANAGER_SRS_TIMEOUT", 30*time.Second),
-		SRSTransmitAtTarget: envBool("DCSMANAGER_SRS_TRANSMIT_AT_TARGET", true),
-		SRSAnnounce:         strings.ToLower(env("DCSMANAGER_SRS_ANNOUNCE", "all")),
-		SRSTrainingOnly:     envBool("DCSMANAGER_SRS_TRAINING_ONLY", true),
+		RangeLLMURL:       env("DCSMANAGER_RANGE_LLM_URL", env("DCSMANAGER_SRS_LLM_URL", "")),
+		RangeLLMToken:     env("DCSMANAGER_RANGE_LLM_TOKEN", env("DCSMANAGER_SRS_LLM_TOKEN", "")),
+		RangeLLMModel:     env("DCSMANAGER_RANGE_LLM_MODEL", env("DCSMANAGER_SRS_LLM_MODEL", "nemotron-mini:4b")),
+		RangeLLMTimeout:   envDuration("DCSMANAGER_RANGE_LLM_TIMEOUT", 25*time.Second),
+		RangeLLMMaxTokens: envInt("DCSMANAGER_RANGE_LLM_MAX_TOKENS", 60),
+		RangeLLMLang:      env("DCSMANAGER_RANGE_LLM_LANG", "fr"),
 	}
 	if cfg.Mode == "server" {
 		// The server container never receives DCS telemetry and has no sound
-		// card: range ingestion and radio announcements are desktop-only.
+		// card: range and landing ingestion are desktop-only.
 		cfg.RangeUDPEnabled = false
 		cfg.LandingUDPEnabled = false
-		cfg.SRSEnabled = false
 	}
 	if executable, err := os.Executable(); err == nil {
 		if root, err := UserDataRoot(); err == nil {
 			applyInstalledDefaults(&cfg, executable, root)
 		}
 	}
-	// The Settings tab stores radio configuration in settings.json. Apply it
+	// The Settings tab stores the optional AI comment in settings.json. Apply it
 	// for portable builds too; explicit DCSMANAGER_* variables still win.
 	if root, err := UserDataRoot(); err == nil {
 		if settings, err := ReadUserSettings(root); err == nil {
-			ApplyRadioSettings(&cfg, settings)
+			ApplyRangeAISettings(&cfg, settings)
 			ApplyMCPSettings(&cfg, settings)
 		}
 	}

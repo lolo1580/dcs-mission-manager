@@ -7,7 +7,7 @@ distinguer les vols d'entraînement des sorties réelles.
 Le journal des atterrissages note chaque touché à partir de l'état de l'avion
 au moment de `S_EVENT_LAND` : taux de descente, roulis, assiette et vitesse,
 plus l'aérodrome rapporté par DCS. Les données sont stockées en SQLite,
-affichées dans l'onglet **Atterrissages**, annoncées sur SRS et exposées aux
+affichées dans l'onglet **Atterrissages**, exposées aux
 agents MCP.
 
 La capture utilise le même hook que le camp de tir, mais un port UDP séparé
@@ -20,20 +20,14 @@ serveur.
 
 ## Flux de données
 
+```mermaid
+flowchart LR
+  D[État mission - S_EVENT_LAND] --> H[Hooks/dcsmanager-range.lua]
+  H -->|UDP/JSON :5006| L[internal/landing]
+  L --> DB[(landing_scores)]
+  DB --> API[/api/landing/*]
+  DB --> MCP[outils MCP]
 ```
-État mission DCS (S_EVENT_LAND)
-        │  net.dostring_in("gui", ...)
-        ▼
-Hooks/dcsmanager-range.lua ── UDP/JSON :5006 ──▶ internal/landing
-                                                       │
-                                             SQLite landing_scores
-                                                       │
-                         ┌─────────────────────────────┼──────────────────────┐
-                         ▼                             ▼                      ▼
-                   /api/landing/*                 outils MCP            internal/srs
-                   (panneau Svelte)          (dcsmanager mcp, /api/mcp)  DCS-SR-ExternalAudio.exe
-```
-
 Ports : `7776/udp` télémétrie, `7779/tcp` événements, `5005/udp` passes du
 camp de tir, `5006/udp` atterrissages.
 
@@ -153,32 +147,12 @@ L'onglet Atterrissages propose **Simuler un atterrissage**, via
 ```
 
 L'endpoint injecte une vraie enveloppe UDP, stocke la ligne, déclenche
-l'annonce SRS et renvoie l'atterrissage enregistré avec la phrase générée. Les
+renvoie l'atterrissage enregistré. Les
 lignes simulées utilisent un UID de session `sim-`, sont masquées de la vue
 d'ensemble, de l'historique et des requêtes MCP, puis sont **purgées
 immédiatement** après la réponse. Une purge au démarrage nettoie les restes
 d'un crash ou d'une ancienne version.
 
-## SRS
-
-Quand SRS est activé, chaque touché est annoncé par l'annonceur existant. Avec
-**Annoncer uniquement en mission d'entraînement** (défaut), un touché hors
-mission d'entraînement est enregistré mais pas annoncé ; idem pour les passes
-du camp de tir.
-
-```
-Colt 1-1, landing, 236 feet per minute, roll 2 degrees, Kutaisi, excellent landing.
-```
-
-Avec `DCSMANAGER_SRS_LANG=fr` :
-
-```
-Colt 1-1, atterrissage, 236 pieds par minute, roulis 2 degrés, Kutaisi, excellent atterrissage.
-```
-
-Un rebond ajoute `, avec rebond.`. L'appel utilise la même file sérialisée, la
-même voix Kokoro/SAPI et le même agent Windows que l'annonceur du camp de tir ;
-voir [range.fr.md](range.fr.md).
 
 ## Configuration du backend
 
@@ -186,10 +160,7 @@ voir [range.fr.md](range.fr.md).
 |---|---|---|
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | Adresse d'ingestion des atterrissages |
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Active le listener (forcé à l'arrêt en mode serveur) |
-| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Annoncer uniquement dans les missions d'entraînement |
 
-Les variables SRS sont partagées avec le camp de tir ; `DCSMANAGER_SRS_ENABLED`
-doit valoir `true` pour les annonces vocales.
 
 ## API REST
 
@@ -257,8 +228,6 @@ curl -X POST http://127.0.0.1:8080/api/landing/simulate \
   `Config/dcsmanager-range.cfg` existant est préservé ; les défauts
   d'atterrissage s'appliquent quand même.
 - **Des lignes existent mais le panneau est vide** : les lignes simulées sont
-  purgées par conception ; utilisez l'émetteur ou faites un vrai touché.
-- **SRS silencieux** : activez SRS dans les réglages et lancez le bouton de
   test. L'annonce d'atterrissage partage la configuration vocale du camp de tir.
 - **Outils MCP en échec** : le gestionnaire doit tourner ; vérifiez
   `DCSMANAGER_MCP_API_URL` et le jeton API si l'interface est exposée hors

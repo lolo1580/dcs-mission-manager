@@ -2,7 +2,6 @@ package api
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -11,17 +10,12 @@ import (
 	"time"
 
 	"dcsmanager/internal/db"
-	"dcsmanager/internal/srs"
 	"dcsmanager/internal/training"
 )
 
 // SetRange installs the training-range ingestion listener. It is nil when the
 // feature is disabled or when the manager runs in server mode.
 func (s *Server) SetRange(l *training.Listener) { s.rangeIngest = l }
-
-// SetSRS installs the radio controller. The switcher stays valid when the
-// Settings tab replaces the announcer at runtime.
-func (s *Server) SetSRS(a *srs.Switcher) { s.srs = a }
 
 // rangeReady reports whether range storage is available.
 func (s *Server) rangeReady(w http.ResponseWriter) bool {
@@ -284,29 +278,4 @@ func (s *Server) handleRangeIngest(w http.ResponseWriter, r *http.Request) {
 		"sessionId": session.ID,
 		"pass":      pass,
 	})
-}
-
-func (s *Server) handleSRSStatus(w http.ResponseWriter, _ *http.Request) {
-	if s.srs == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
-		return
-	}
-	writeJSON(w, http.StatusOK, s.srs.Status())
-}
-
-func (s *Server) handleSRSTest(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
-		return
-	}
-	if s.srs == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "SRS announcements are disabled"})
-		return
-	}
-	var body struct {
-		Text string `json:"text"`
-	}
-	_ = json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body)
-	s.srs.Say(body.Text)
-	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true})
 }

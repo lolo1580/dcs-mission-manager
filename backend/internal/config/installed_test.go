@@ -24,23 +24,28 @@ func TestApplyMCPSettings(t *testing.T) {
 	}
 }
 
-func TestApplyRadioTrainingOnly(t *testing.T) {
-	t.Setenv("DCSMANAGER_SRS_TRAINING_ONLY", "")
+func TestApplyRangeAISettings(t *testing.T) {
+	t.Setenv("DCSMANAGER_RANGE_AI_COMMENT", "")
+	t.Setenv("DCSMANAGER_RANGE_LLM_URL", "")
 	disabled := false
-	cfg := Config{SRSTrainingOnly: true}
-	ApplyRadioSettings(&cfg, UserSettings{Radio: RadioSettings{TrainingOnly: &disabled}})
-	if cfg.SRSTrainingOnly {
-		t.Fatal("saved trainingOnly=false was not applied")
+	cfg := Config{RangeAIComment: true}
+	ApplyRangeAISettings(&cfg, UserSettings{RangeAI: RangeAISettings{
+		AIComment: &disabled,
+		LLMURL:    "http://llm/v1",
+		LLMModel:  "model",
+	}})
+	if cfg.RangeAIComment || cfg.RangeLLMURL != "http://llm/v1" || cfg.RangeLLMModel != "model" {
+		t.Fatalf("cfg = %+v", cfg)
 	}
 
-	t.Setenv("DCSMANAGER_SRS_TRAINING_ONLY", "true")
-	cfg = Config{SRSTrainingOnly: true}
-	ApplyRadioSettings(&cfg, UserSettings{Radio: RadioSettings{TrainingOnly: &disabled}})
-	if !cfg.SRSTrainingOnly {
-		t.Fatal("explicit environment variable must win over the saved value")
+	t.Setenv("DCSMANAGER_RANGE_AI_COMMENT", "true")
+	t.Setenv("DCSMANAGER_RANGE_LLM_URL", "http://env/v1")
+	cfg = Config{RangeAIComment: true, RangeLLMURL: "http://env/v1"}
+	ApplyRangeAISettings(&cfg, UserSettings{RangeAI: RangeAISettings{AIComment: &disabled, LLMURL: "http://llm/v1"}})
+	if !cfg.RangeAIComment || cfg.RangeLLMURL != "http://env/v1" {
+		t.Fatal("explicit environment variables must win over the saved values")
 	}
 }
-
 func TestInstalledDefaultsAndEnvironmentPriority(t *testing.T) {
 	for _, key := range []string{"DCSMANAGER_DB_PATH", "DCSMANAGER_CHARTS_DIR", "DCSMANAGER_CATEGORIES", "DCSMANAGER_SAVED_GAMES", "DCSMANAGER_DCS_INSTALL"} {
 		t.Setenv(key, "")

@@ -94,10 +94,8 @@ dcsmanager version
 | `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
 | `internal/landing` | `S_EVENT_LAND` ingestion, touchdown scoring and history |
 | `internal/missiongen` | Playable `.miz` generator: project, airfield slot, range targets, optional MOOSE |
-| `internal/srs` | Serial SRS announcer (queue, phraseology, TTS, optional LLM rephrase) |
 | `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |
 | `internal/llm` | OpenAI-compatible LiteLLM client (AI comment, token usage) |
-| `internal/tts` | Kokoro/OpenAI-compatible speech client (`/v1/audio/speech`) |
 | `internal/syncer` | Optional desktop → server mission, checklist, preference and run sync |
 
 Checklist favourites/order live in `checklist_prefs` and follow the same
@@ -110,13 +108,12 @@ pruned after `DCSMANAGER_TRACK_RETENTION`.
 Training-range data lives in `range_sessions` and `range_passes` (desktop only).
 The UDP listener `internal/training` copies each datagram into a bounded queue
 and a single worker validates and persists it, so a salvo never blocks DCS. The
-same data feeds the REST API, the MCP tools and the optional SRS announcer
-(`internal/srs`), which serialises every call to `DCS-SR-ExternalAudio.exe`.
+same data feeds the REST API, the MCP tools and the optional text comment.
 See `docs/range.md` for configuration and the Lua hook.
 
 Landing scores live in `landing_scores` (desktop only). The same hook reports
 `S_EVENT_LAND` on a second UDP port; `internal/landing` validates and scores
-each touchdown, then feeds the API, SRS and MCP tools. See
+each touchdown, then feeds the API and MCP tools. See
 `docs/landing.md`.
 
 ## Frontend
@@ -128,7 +125,7 @@ built, a fallback page is served automatically.
 
 The UI is organised in addressable pages: **Overview**, **Flights** (missions
 and debriefs), **Replay** (desktop only), **Career**, **Statistics**, **Range**
-(desktop only: MOOSE RANGE passes, CEP, bias and SRS status), **Checklists**,
+(desktop only: MOOSE RANGE passes, CEP and bias), **Checklists**,
 **Mods & skins**, **Airfields** (reference data, frequencies and charts) and
 **Settings**, which groups the installed modules, the DCS-side
 install (scripts and mods), the profile backup and the debug log as sub-tabs. A

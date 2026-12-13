@@ -73,9 +73,7 @@ func TestLandingSimulateIsPurged(t *testing.T) {
 	if !body.OK || body.Landing.Score != 96 || body.Landing.Grade != "excellent" {
 		t.Fatalf("response = %+v", body)
 	}
-	if !strings.Contains(body.Phrase, "landing") {
-		t.Fatalf("phrase = %q", body.Phrase)
-	}
+
 	items, err := database.Landings(db.LandingFilter{})
 	if err != nil {
 		t.Fatal(err)

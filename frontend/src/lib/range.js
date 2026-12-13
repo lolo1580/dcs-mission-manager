@@ -32,9 +32,6 @@ export const rangeEnabled = writable(true);
 export const rangeLoading = writable(false);
 export const rangeError = writable('');
 
-export const srsStatus = writable(null);
-export const srsError = writable('');
-export const srsTesting = writable(false);
 
 function params(extra = {}) {
   const query = new URLSearchParams();
@@ -91,33 +88,6 @@ export async function loadRange() {
 export async function loadDebrief(lang) {
   const query = params({ lang: lang === 'fr' ? 'fr' : 'en' });
   return getJSON(`/api/range/debrief?${query}`);
-}
-
-export async function loadSRS() {
-  srsError.set('');
-  try {
-    srsStatus.set(await getJSON('/api/srs/status'));
-  } catch (error) {
-    srsError.set(error.message);
-  }
-}
-
-export async function testSRS() {
-  srsTesting.set(true);
-  srsError.set('');
-  try {
-    const response = await fetch('/api/srs/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: get(rangeEnabled) ? 'DCS Manager, test radio, five by five.' : undefined }),
-    });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    window.setTimeout(loadSRS, 2500);
-  } catch (error) {
-    srsError.set(error.message);
-  } finally {
-    srsTesting.set(false);
-  }
 }
 
 export function resetRangeFilters() {

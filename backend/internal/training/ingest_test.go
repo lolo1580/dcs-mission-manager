@@ -60,42 +60,9 @@ func (f *fakeStore) UpdateRangePassAI(passID int64, comment, modelName string, t
 
 func (f *fakeStore) SaveRangeAICall(int64, string, int, int, int, bool, string) error { return nil }
 
-type announced struct {
-	session model.RangeSession
-	pass    model.RangePass
-}
-
-type recordingAnnouncer struct {
-	mu    sync.Mutex
-	items []announced
-	ch    chan struct{}
-}
-
-func newRecordingAnnouncer() *recordingAnnouncer {
-	return &recordingAnnouncer{ch: make(chan struct{}, 8)}
-}
-
-func (r *recordingAnnouncer) Announce(session model.RangeSession, pass model.RangePass) {
-	r.mu.Lock()
-	r.items = append(r.items, announced{session: session, pass: pass})
-	r.mu.Unlock()
-	select {
-	case r.ch <- struct{}{}:
-	default:
-	}
-}
-
-func (r *recordingAnnouncer) count() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.items)
-}
-
-func TestIngestPersistsAndAnnounces(t *testing.T) {
+func TestIngestPersists(t *testing.T) {
 	store := newFakeStore()
-	ann := newRecordingAnnouncer()
 	l := NewListener(store)
-	l.SetAnnouncer(ann)
 
 	payload, err := json.Marshal(bombEnvelope())
 	if err != nil {
@@ -111,9 +78,7 @@ func TestIngestPersistsAndAnnounces(t *testing.T) {
 	if pass.SessionID != 1 || pass.ID != 1 {
 		t.Fatalf("pass = %+v", pass)
 	}
-	if ann.count() != 1 {
-		t.Fatalf("announcements = %d", ann.count())
-	}
+
 	stats := l.Stats()
 	if stats.Accepted != 1 || stats.Invalid != 0 {
 		t.Fatalf("stats = %+v", stats)
@@ -148,11 +113,11 @@ func (f fakeCommenter) Comment(context.Context, model.RangeSession, model.RangeP
 	return Comment{Text: f.text, Model: "fake", TokensIn: 12, TokensOut: 7, Latency: 25 * time.Millisecond}, nil
 }
 
-func TestAIWorkerEnrichesAndAnnounces(t *testing.T) {
+func TestAIWorkerEnriches(t *testing.T) {
 	store := newFakeStore()
-	ann := newRecordingAnnouncer()
 	l := NewListener(store)
-	l.SetAnnouncer(ann)
+	done := make(chan struct{}, 1)
+	l.SetOnAIPass(func(model.RangePass) { done <- struct{}{} })
 	l.SetCommenter(fakeCommenter{text: "Impact trop long, réduis la distance de largage."})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -163,7 +128,7 @@ func TestAIWorkerEnrichesAndAnnounces(t *testing.T) {
 		t.Fatalf("ingest: %v", err)
 	}
 	select {
-	case <-ann.ch:
+	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("announcement not emitted")
 	}
@@ -189,9 +154,9 @@ func TestServeReceivesDatagram(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	store := newFakeStore()
-	ann := newRecordingAnnouncer()
 	l := NewListener(store)
-	l.SetAnnouncer(ann)
+	done := make(chan struct{}, 1)
+	l.SetOnPass(func(model.RangeSession, model.RangePass) { done <- struct{}{} })
 	go l.Serve(ctx, conn)
 	defer conn.Close()
 
@@ -206,7 +171,7 @@ func TestServeReceivesDatagram(t *testing.T) {
 	}
 
 	select {
-	case <-ann.ch:
+	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("pass was not ingested in time")
 	}

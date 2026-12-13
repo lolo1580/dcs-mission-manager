@@ -35,8 +35,8 @@ Because it is local, it can read **DCS's own files** — the airfields, frequenc
 | Debriefings | ✅ Phase 3 | Network transfer of `debrief.log`, Lua parser and retained history, merged with missions in the **Flights** page with the full event timeline |
 | Overview | ✅ New | Flight hours, missions, kills, kill/death ratio, last flight, DCS status and recent checklists |
 | Replay | ✅ New | A read-only 2D timeline of the stored position samples: unit filtering, losses, playback speed and a higher-resolution fetch for one unit. Desktop only; see [docs/replay.md](docs/replay.md) |
-| Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP 50/90, grade distribution, systematic bias, one persisted LiteLLM comment per pass, Kokoro TTS, SRS radio calls (training missions only by default, local or Windows agent) and MCP tools. Desktop ingestion; a Linux backend can use the Windows agent; see [docs/range.md](docs/range.md) |
-| Landings | ✅ New | Touchdown score from sink rate, roll and pitch, captured from `S_EVENT_LAND`; history, training badge, grade distribution, auto-test and training-gated SRS call. Desktop only; see [docs/landing.md](docs/landing.md) |
+| Training range | ✅ New | MOOSE `RANGE` bombing, rocket and strafing passes: CEP 50/90, grade distribution, systematic bias, one persisted LiteLLM text comment per pass and MCP tools. Desktop ingestion; a Linux backend can use the Windows agent; see [docs/range.md](docs/range.md) |
+| Landings | ✅ New | Touchdown score from sink rate, roll and pitch, captured from `S_EVENT_LAND`; history, training badge, grade distribution and auto-test. Desktop only; see [docs/landing.md](docs/landing.md) |
 | Mission generator | New | MCP/API creates playable `.miz` missions and training ranges from the airfield catalogue, saves the flight plan in Flights, and optionally embeds MOOSE for range scoring. Desktop only; see [docs/missions.md](docs/missions.md) |
 | Checklists | ✅ New | 13 generic templates, create/edit/duplicate/delete, JSON/CSV import-export, an execution view with per-device progress, synchronised favourites and ordering, and a shared run history with the last run on each card |
 | Advanced stats | ✅ Phase 4 | Pilots, weapons, airframes, balance, network, recorded-mission selector and mission-by-mission trends (score, kills, landings) on the **Statistics** page |
@@ -214,10 +214,10 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_MOOSE_LUA` | *(empty)* | MOOSE.lua embedded into generated training missions; empty disables range scoring in them |
 | `DCSMANAGER_MCP_ENABLED` | `true` | Enable the desktop MCP endpoint and `dcsmanager mcp` |
 | `DCSMANAGER_MCP_TEMPLATE` | *(built-in)* | MCP client configuration template shown in Settings |
-| `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM sentence per pass |
-| `DCSMANAGER_SRS_ENABLED` | `false` | Radio announcements through `DCS-SR-ExternalAudio.exe` (desktop only; full list in [docs/range.md](docs/range.md)) |
-| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce range/landing calls in missions flagged as training |
-| `DCSMANAGER_SRS_AGENT_URL` | *(empty)* | Windows SRS agent for a Linux backend (`dcsmanager srs-agent`) |
+| `DCSMANAGER_RANGE_AI_COMMENT` | `true` | One persisted LiteLLM text comment per pass |
+| `DCSMANAGER_RANGE_LLM_URL` | *(empty)* | LiteLLM endpoint for the comment (no voice, no radio) |
+| `DCSMANAGER_RANGE_LLM_MODEL` | `nemotron-mini:4b` | Model used for the comment |
+| `DCSMANAGER_RANGE_LLM_LANG` | `fr` | Comment language |
 | `DCSMANAGER_DB_PATH` | `./data/dcsmanager.db` | SQLite database path |
 | `DCSMANAGER_MODE` | `desktop` | `server` runs the multi-user web application without DCS ingestion |
 | `DCSMANAGER_ADMIN_USER` | *(empty)* | First administrator, created only when the users table is empty |

@@ -6,8 +6,7 @@
     rangeAutoRefresh, rangeRevision,
     rangeOverview, rangeGroups, rangePasses, rangeSessions, rangeBias, rangeAIUsage,
     rangeEnabled, rangeLoading, rangeError,
-    srsStatus, srsError, srsTesting,
-    loadRange, loadDebrief, loadSRS, testSRS, resetRangeFilters,
+    loadRange, loadDebrief, resetRangeFilters,
   } from './range.js';
 
   let debrief = null;
@@ -18,7 +17,6 @@
   // many events), a 30-second fallback poll, and a reload when the tab becomes
   // visible again. The checkbox turns all three off.
   let refreshTimer = null;
-  let srsTimer = null;
   let pollTimer = null;
   let lastRevision = 0;
 
@@ -27,12 +25,6 @@
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       loadRange();
-      // The radio announcement may still be speaking when the pass is stored.
-      if (srsTimer) clearTimeout(srsTimer);
-      srsTimer = setTimeout(() => {
-        srsTimer = null;
-        loadSRS();
-      }, 2500);
     }, 600);
   }
 
@@ -52,21 +44,18 @@
 
   onMount(() => {
     loadRange();
-    loadSRS();
     pollTimer = setInterval(() => {
       if ($rangeAutoRefresh && !document.hidden) loadRange();
     }, 30000);
     const onVisible = () => {
       if ($rangeAutoRefresh && !document.hidden) {
         loadRange();
-        loadSRS();
       }
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       if (pollTimer) clearInterval(pollTimer);
       if (refreshTimer) clearTimeout(refreshTimer);
-      if (srsTimer) clearTimeout(srsTimer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   });
@@ -126,7 +115,7 @@
         <input
           type="checkbox"
           bind:checked={$rangeAutoRefresh}
-          on:change={() => { if ($rangeAutoRefresh) { loadRange(); loadSRS(); } }}
+          on:change={() => { if ($rangeAutoRefresh) loadRange(); }}
         />
         {$t('range.auto')}
       </label>
@@ -347,39 +336,12 @@
     {/if}
   {/if}
 
-  <section class="card srs">
-    <h3>{$t('range.srs')}</h3>
-    {#if $srsError}
-      <p class="error">{$srsError}</p>
-    {/if}
-    {#if !$srsStatus || !$srsStatus.enabled}
-      <p class="muted">{$t('range.srsDisabled')}</p>
-      <p class="hint">{$t('range.srsHint')}</p>
-    {:else}
-      <dl class="srs-grid">
-        <div><dt>{$t('range.srsRadio')}</dt><dd>{$srsStatus.freq} {$srsStatus.modulation}</dd></div>
-        <div><dt>{$t('range.tts')}</dt><dd>{$srsStatus.tts}{$srsStatus.voice ? ` · ${$srsStatus.voice}` : ''}</dd></div>
-        <div><dt>{$t('range.agent')}</dt><dd>{$srsStatus.agent || $t('range.local')}</dd></div>
-        <div><dt>{$t('range.srsExe')}</dt><dd>{$srsStatus.exeFound ? $t('range.srsExeFound') : $t('range.srsExeMissing')}</dd></div>
-        <div><dt>{$t('range.srsSpoken')}</dt><dd>{num($srsStatus.spoken)}</dd></div>
-        <div><dt>{$t('range.srsDropped')}</dt><dd>{num($srsStatus.dropped)}</dd></div>
-        <div><dt>{$t('range.srsFailed')}</dt><dd>{num($srsStatus.failed)}</dd></div>
-        <div><dt>{$t('range.srsLast')}</dt><dd>{$srsStatus.lastText || '—'}</dd></div>
-      </dl>
-      {#if $rangeAIUsage && $rangeAIUsage.calls > 0}
-        <p class="hint">
-          {$t('range.aiUsage', { calls: num($rangeAIUsage.calls), tokens: num($rangeAIUsage.totalTokens) })}
-          {#if $rangeAIUsage.failures} · {$t('range.aiFailures', { count: num($rangeAIUsage.failures) })}{/if}
-        </p>
-      {/if}
-      {#if $srsStatus.lastError}
-        <p class="error">{$srsStatus.lastError}</p>
-      {/if}
-      <button class="refresh" on:click={testSRS} disabled={$srsTesting || !$srsStatus.exeFound}>
-        {$srsTesting ? $t('range.srsTesting') : $t('range.srsTest')}
-      </button>
-    {/if}
-  </section>
+    {#if $rangeAIUsage && $rangeAIUsage.calls > 0}
+    <p class="hint">
+      {$t('range.aiUsage', { calls: num($rangeAIUsage.calls), tokens: num($rangeAIUsage.totalTokens) })}
+      {#if $rangeAIUsage.failures} · {$t('range.aiFailures', { count: num($rangeAIUsage.failures) })}{/if}
+    </p>
+  {/if}
 </div>
 
 <style>
@@ -547,7 +509,4 @@
   .sessions .name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sessions .training-badge { margin-left: 0.35rem; padding: 0.02rem 0.3rem; border-radius: 999px; background: var(--border); color: var(--muted); font-size: 0.62rem; text-transform: uppercase; }
 
-  .srs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem; margin: 0 0 0.5rem; }
-  .srs-grid dt { font-size: 0.7rem; color: var(--muted); }
-  .srs-grid dd { margin: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
 </style>

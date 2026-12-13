@@ -4,7 +4,7 @@
 // The DCS side sends one JSON envelope per bomb, rocket or gun pass over UDP
 // (and, for tests, over the HTTP fallback). Ingestion is deliberately
 // non-blocking: the socket reader only copies the datagram into a bounded
-// queue, and a single worker validates, persists and announces it. A burst of
+// queue, and a single worker validates and persists it. A burst of
 // rockets therefore never stalls DCS or the database.
 package training
 
@@ -30,16 +30,9 @@ type Store interface {
 	SaveRangeAICall(passID int64, modelName string, promptTokens, completionTokens, latencyMs int, ok bool, errText string) error
 }
 
-// Announcer receives accepted passes so a radio announcer can speak them. It
-// must return immediately; the implementation owns its own queue.
-type Announcer interface {
-	Announce(session model.RangeSession, pass model.RangePass)
-}
-
 // Listener ingests range payloads from a UDP socket.
 type Listener struct {
-	store     Store
-	announcer Announcer
+	store Store
 
 	commenterMu sync.RWMutex
 	commenter   Commenter
@@ -97,7 +90,7 @@ type Stats struct {
 }
 
 // NewListener creates a listener writing to store. A nil store keeps validation
-// and announcements working without persistence (useful in tests).
+// working without persistence (useful in tests).
 func NewListener(store Store) *Listener {
 	return &Listener{
 		store:   store,
@@ -106,10 +99,6 @@ func NewListener(store Store) *Listener {
 		ai:      2,
 	}
 }
-
-// SetAnnouncer installs the optional radio announcer. A nil announcer disables
-// announcements.
-func (l *Listener) SetAnnouncer(a Announcer) { l.announcer = a }
 
 // SetOnPass installs an optional callback invoked after each accepted pass. It
 // must be cheap and non-blocking.
@@ -264,14 +253,10 @@ func (l *Listener) Ingest(payload []byte) (model.RangeSession, model.RangePass, 
 	l.lastPassAt.Store(time.Now().UnixMilli())
 	l.clearLastError()
 	// Simulated passes (session UID "sim-") are persisted and traced by the
-	// /api/range/simulate endpoint, which runs the LLM/TTS/SRS stages itself.
-	// Skipping the normal pipeline here avoids a duplicate radio call.
-	if strings.HasPrefix(session.UID, "sim-") {
-		// no automatic AI or radio
-	} else if l.getCommenter() != nil && l.store != nil && pass.ID > 0 {
+	// /api/range/simulate endpoint, which runs the AI stage itself. Skipping
+	// the pipeline here avoids a duplicate comment.
+	if !strings.HasPrefix(session.UID, "sim-") && l.getCommenter() != nil && l.store != nil && pass.ID > 0 {
 		l.enqueueAI(aiJob{session: session, pass: pass})
-	} else {
-		l.announce(session, pass)
 	}
 	if l.onPass != nil {
 		l.onPass(session, pass)
@@ -284,14 +269,6 @@ func (l *Listener) enqueueAI(job aiJob) {
 	case l.aiQueue <- job:
 	default:
 		l.aiDropped.Add(1)
-		// Better a deterministic radio call than silence.
-		l.announce(job.session, job.pass)
-	}
-}
-
-func (l *Listener) announce(session model.RangeSession, pass model.RangePass) {
-	if l.announcer != nil {
-		l.announcer.Announce(session, pass)
 	}
 }
 
@@ -307,16 +284,12 @@ func (l *Listener) aiWorker(ctx context.Context) {
 				if !errors.Is(err, errCommenterDisabled) {
 					log.Printf("range: AI comment failed: %v", err)
 				}
-				// Deterministic phrase: the radio never goes silent because the
-				// LLM is down.
-				l.announce(job.session, job.pass)
 				continue
 			}
 			l.aiCompleted.Add(1)
 			if l.onAIPass != nil {
 				l.onAIPass(pass)
 			}
-			l.announce(job.session, pass)
 		}
 	}
 }

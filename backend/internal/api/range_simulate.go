@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,30 +31,26 @@ type simulateRequest struct {
 	RoundsFire *int     `json:"roundsFired"`
 	RoundsHit  *int     `json:"roundsHit"`
 	Valid      *bool    `json:"valid"`
-	BypassSRS  bool     `json:"bypassSrs"`
 }
 
 type simulateStage struct {
-	Name       string `json:"name"`
-	OK         bool   `json:"ok"`
-	Skipped    bool   `json:"skipped,omitempty"`
-	LatencyMs  int64  `json:"latencyMs"`
-	Detail     string `json:"detail,omitempty"`
-	TokensIn   int    `json:"tokensIn,omitempty"`
-	TokensOut  int    `json:"tokensOut,omitempty"`
-	AudioBytes int    `json:"audioBytes,omitempty"`
+	Name      string `json:"name"`
+	OK        bool   `json:"ok"`
+	Skipped   bool   `json:"skipped,omitempty"`
+	LatencyMs int64  `json:"latencyMs"`
+	Detail    string `json:"detail,omitempty"`
+	TokensIn  int    `json:"tokensIn,omitempty"`
+	TokensOut int    `json:"tokensOut,omitempty"`
 }
 
 type simulateResponse struct {
-	OK          bool               `json:"ok"`
-	Kind        string             `json:"kind"`
-	Session     model.RangeSession `json:"session"`
-	Pass        model.RangePass    `json:"pass"`
-	Stages      []simulateStage    `json:"stages"`
-	Text        string             `json:"text,omitempty"`
-	AudioBase64 string             `json:"audioBase64,omitempty"`
-	AudioMime   string             `json:"audioMime,omitempty"`
-	Error       string             `json:"error,omitempty"`
+	OK      bool               `json:"ok"`
+	Kind    string             `json:"kind"`
+	Session model.RangeSession `json:"session"`
+	Pass    model.RangePass    `json:"pass"`
+	Stages  []simulateStage    `json:"stages"`
+	Text    string             `json:"text,omitempty"`
+	Error   string             `json:"error,omitempty"`
 }
 
 // handleRangeSimulate injects one realistic pass. By default it sends a real
@@ -166,49 +161,6 @@ func (s *Server) handleRangeSimulate(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	// 4. TTS + 5. SRS.
-	if s.srs == nil {
-		resp.Stages = append(resp.Stages,
-			simulateStage{Name: "tts", Detail: "SRS controller is not configured"},
-			simulateStage{Name: "srs", Skipped: true, Detail: "SRS controller is not configured"},
-		)
-	} else {
-		trace := s.srs.SpeakSync(ctx, session, pass, req.BypassSRS)
-		if trace.Text != "" {
-			resp.Text = trace.Text
-		}
-		ttsStage := simulateStage{Name: "tts", LatencyMs: trace.TTSLatencyMs, AudioBytes: trace.AudioBytes}
-		if trace.TTSError != "" {
-			ttsStage.Detail = trace.TTSError
-		} else if trace.AudioBytes > 0 {
-			ttsStage.OK = true
-			ttsStage.Detail = fmt.Sprintf("%d bytes of %s", trace.AudioBytes, trace.AudioMime)
-		} else if trace.TTS == "native" {
-			ttsStage.Skipped = true
-			ttsStage.Detail = "native voice delegated to the Windows SRS agent"
-		} else {
-			ttsStage.Detail = "no audio produced"
-		}
-		srsStage := simulateStage{Name: "srs", LatencyMs: trace.SRSLatencyMs}
-		if trace.TTSError != "" {
-			// Never report SRS success when the voice stage produced no audio.
-			srsStage.Skipped = true
-			srsStage.Detail = "not attempted: TTS failed"
-		} else if trace.Skipped {
-			srsStage.Skipped = true
-			srsStage.Detail = trace.SRSDetail
-		} else if trace.SRSError != "" {
-			srsStage.Detail = trace.SRSError
-		} else {
-			srsStage.OK = true
-			srsStage.Detail = trace.SRSDetail
-		}
-		resp.Stages = append(resp.Stages, ttsStage, srsStage)
-		if len(trace.Audio) > 0 {
-			resp.AudioBase64 = base64.StdEncoding.EncodeToString(trace.Audio)
-			resp.AudioMime = trace.AudioMime
-		}
-	}
 	resp.OK = pass.ID > 0
 	writeJSON(w, http.StatusOK, resp)
 }

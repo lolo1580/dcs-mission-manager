@@ -5,8 +5,8 @@ history table, so training and live sorties are visible side by side.
 
 The landing log scores every touchdown from the aircraft state at
 `S_EVENT_LAND`: sink rate, roll, pitch and speed, plus the airfield reported by
-DCS. It is stored in SQLite, shown in the **Landings** tab, announced on SRS and
-exposed to MCP agents.
+DCS. It is stored in SQLite, shown in the **Landings** tab and exposed to MCP
+agents.
 
 The capture uses the same hook as the training range but a separate UDP port
 (`5006`). It works **without MOOSE and without the range being enabled**: the
@@ -17,20 +17,14 @@ DCS ingestion is desktop-only. Nothing is uploaded to a server profile.
 
 ## Data flow
 
+```mermaid
+flowchart LR
+  D[Mission state - S_EVENT_LAND] --> H[Hooks/dcsmanager-range.lua]
+  H -->|UDP/JSON :5006| L[internal/landing]
+  L --> DB[(landing_scores)]
+  DB --> API[/api/landing/*]
+  DB --> MCP[MCP tools]
 ```
-DCS mission state (S_EVENT_LAND)
-        │  net.dostring_in("gui", ...)
-        ▼
-Hooks/dcsmanager-range.lua ── UDP/JSON :5006 ──▶ internal/landing
-                                                       │
-                                             SQLite landing_scores
-                                                       │
-                         ┌─────────────────────────────┼──────────────────────┐
-                         ▼                             ▼                      ▼
-                   /api/landing/*                 MCP tools             internal/srs
-                   (Svelte panel)            (dcsmanager mcp, /api/mcp)  DCS-SR-ExternalAudio.exe
-```
-
 Ports: `7776/udp` telemetry, `7779/tcp` events, `5005/udp` range passes,
 `5006/udp` landings.
 
@@ -147,44 +141,14 @@ The Landings tab has a **Simulate a landing** button, backed by
 { "sinkMps": 1.2, "rollDeg": 2, "pitchDeg": 8, "airfield": "Kutaisi" }
 ```
 
-It injects a real UDP envelope, stores the row, runs the SRS announcement and
-returns the stored landing plus the generated phrase. Simulated rows use a
+It injects a real UDP envelope, stores the row and returns the stored landing.
+Simulated rows use a
 `sim-` session UID, are hidden from the overview, history and MCP queries, and
 are **purged immediately** after the response. A startup purge removes leftovers
 from a crash or an older build.
 
-## SRS
-
-When SRS is enabled, each touchdown is spoken through the existing announcer.
-With **Only announce in training missions** (default), a touchdown outside a
-training mission is stored but not spoken; the same applies to range passes.
-
-```
-Colt 1-1, landing, 236 feet per minute, roll 2 degrees, Kutaisi, excellent landing.
-```
-
-With `DCSMANAGER_SRS_LANG=fr`:
-
-```
-Colt 1-1, atterrissage, 236 pieds par minute, roulis 2 degrés, Kutaisi, excellent atterrissage.
-```
-
-A bounced landing appends `, with a bounce.` The call uses the same serial
-queue, Kokoro/SAPI voice and Windows agent settings as the range announcer; see
-[range.md](range.md).
-
-## Backend configuration
-
-| Variable | Default | Role |
 |---|---|---|
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | Landing ingestion address |
-| `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the listener (forced off in server mode) |
-| `DCSMANAGER_SRS_TRAINING_ONLY` | `true` | Only announce range/landing calls in training missions |
-
-The SRS variables are shared with the range; `DCSMANAGER_SRS_ENABLED` must be
-`true` for spoken calls.
-
-## REST API
 
 | Method | Route | Role |
 |---|---|---|
@@ -249,8 +213,6 @@ curl -X POST http://127.0.0.1:8080/api/landing/simulate \
   `Config/dcsmanager-range.cfg` is preserved; landing defaults still apply.
 - **Rows appear but the panel is empty**: simulated rows are purged by design;
   use the emitter or fly a real touchdown.
-- **SRS silent**: enable SRS in Settings and run the test button. The landing
-  call shares the range voice configuration.
 - **MCP tools fail**: the manager must be running; check
   `DCSMANAGER_MCP_API_URL` and the API token if the UI is exposed beyond
   loopback.
