@@ -22,7 +22,7 @@ the detail lives in `docs/`.
 | `backend/internal/ingest`, `tcp`, `udp`, `tracker`, `live` | Telemetry pipeline from the Lua scripts to storage |
 | `backend/internal/source` | Live vs simulated-session detection |
 | `backend/internal/debrief`, `debriefstore` | `debrief.log` transfer, parsing, retention |
-| `backend/internal/training`, `landing` | Range pass scoring, touchdown scoring |
+| `backend/internal/training` | Range pass scoring, CEP and bias |
 | `backend/internal/flightplan`, `checklist`, `stats`, `school` | Domain documents and views |
 | `backend/internal/missiongen`, `mcp` | `.miz` generation and the MCP surface |
 | `backend/internal/srs`, `tts`, `llm` | Radio calls, speech, LiteLLM comments |
@@ -83,7 +83,7 @@ install/upgrade/uninstall cycle. A local pass does not excuse a red CI.
 ## Sources
 
 - **This repository** is the primary source: `docs/architecture.md`,
-  `docs/telemetry.md`, `docs/range.md`, `docs/landing.md`, `docs/docker.md`,
+  `docs/telemetry.md`, `docs/range.md`, `docs/docker.md`,
   `docs/backup.md`, `docs/missions.md`, `docs/mcp.md`.
 - **Libraries**: resolve with Context7 by name (`svelte`, `vite`, `dompurify`,
   `marked`, `golang.org/x/crypto`) before writing or explaining their API.

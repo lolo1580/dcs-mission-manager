@@ -84,5 +84,5 @@ find. DCS-BIOS also owns UDP 7778, which is why the manager listens on 7776.
 DCS-BIOS is GPL-3.0 while this repository is MIT: interoperate through the
 documented port and the export chain, never copy its Lua into `dcs-lua/`.
 
-See `docs/telemetry.md`, `docs/range.md` and `docs/landing.md` for the wire
+See `docs/telemetry.md` and `docs/range.md` for the wire
 format and the scoring rules.
