@@ -168,10 +168,10 @@ func (d *DB) MissionTrack(missionID int64, limit int, units []string) (model.Mis
 			return track, err
 		}
 		track.Units = append(track.Units, model.TrackUnit{
-			UnitID:    a.id,
-			Name:      a.name,
-			Type:      a.typ,
-			Category:  a.category,
+			UnitID:   a.id,
+			Name:     a.name,
+			Type:     a.typ,
+			Category: a.category,
 			// Rows written before the export scripts were fixed still carry
 			// "Enemies"/"Allies"; normalise on read so old replays render.
 			Coalition: model.NormalizeCoalition(a.coalition),

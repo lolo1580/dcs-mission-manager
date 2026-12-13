@@ -412,7 +412,7 @@ func (d *DB) RangeSessionIDsForMission(missionID int64) ([]int64, error) {
 		end = time.Now().UnixMilli()
 	}
 	start := mission.StartedAt - 120_000 // two minutes of slack
-	end += 120_000                      // sessions may start just after the mission row
+	end += 120_000                       // sessions may start just after the mission row
 	rows, err := d.sql.Query(
 		`SELECT id FROM range_sessions
 		 WHERE deleted_at IS NULL AND uid NOT LIKE 'sim-%'
