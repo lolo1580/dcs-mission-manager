@@ -1,22 +1,8 @@
 <script>
   import ChartViewer from './lib/ChartViewer.svelte';
   import logo from './assets/logo.png';
-  import OverviewPanel from './lib/OverviewPanel.svelte';
-  import ServerOverview from './lib/ServerOverview.svelte';
-  import FlightsPanel from './lib/FlightsPanel.svelte';
-  import ReplayPanel from './lib/ReplayPanel.svelte';
-  import CareerPanel from './lib/CareerPanel.svelte';
-  import StatsPanel from './lib/StatsPanel.svelte';
-  import RangePanel from './lib/RangePanel.svelte';
-  import LandingPanel from './lib/LandingPanel.svelte';
-  import ChecklistsPanel from './lib/ChecklistsPanel.svelte';
-  import AerodromePanel from './lib/AerodromePanel.svelte';
-  import ModsPanel from './lib/ModsPanel.svelte';
-  import SettingsPanel from './lib/SettingsPanel.svelte';
-  import ProfilePanel from './lib/ProfilePanel.svelte';
-  import AdminPanel from './lib/AdminPanel.svelte';
-  import SchoolPanel from './lib/SchoolPanel.svelte';
-  import CulturePanel from './lib/CulturePanel.svelte';
+  import LazyPanel from './lib/LazyPanel.svelte';
+
   import LoginPage from './lib/LoginPage.svelte';
   import ResetPasswordPage from './lib/ResetPasswordPage.svelte';
   import Toasts from './lib/ui/Toasts.svelte';
@@ -235,48 +221,48 @@
     <main>
       {#if $isServer}
         {#if $routeID === 'squadron'}
-          <div class="view"><ServerOverview /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/ServerOverview.svelte')} /></div>
         {:else if $routeID === 'flights'}
-          <div class="view"><FlightsPanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/FlightsPanel.svelte')} /></div>
         {:else if $routeID === 'stats'}
-          <div class="view"><StatsPanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/StatsPanel.svelte')} /></div>
         {:else if $routeID === 'checklists'}
-          <div class="view"><ChecklistsPanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/ChecklistsPanel.svelte')} /></div>
         {:else if $routeID === 'airfields'}
-          <div class="view"><AerodromePanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/AerodromePanel.svelte')} /></div>
         {:else if $routeID === 'school'}
-          <div class="view"><SchoolPanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/SchoolPanel.svelte')} /></div>
         {:else if $routeID === 'culture'}
-          <div class="view"><CulturePanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/CulturePanel.svelte')} /></div>
         {:else if $routeID === 'admin' && $isAdmin}
-          <div class="view"><AdminPanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/AdminPanel.svelte')} /></div>
         {:else if $routeID === 'profile'}
-          <div class="view"><ProfilePanel /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/ProfilePanel.svelte')} /></div>
         {:else}
-          <div class="view"><ServerOverview /></div>
+          <div class="view"><LazyPanel load={() => import('./lib/ServerOverview.svelte')} /></div>
         {/if}
       {:else if $routeID === 'overview'}
         <div class="view"><OverviewPanel /></div>
       {:else if $routeID === 'flights'}
-        <div class="view"><FlightsPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/FlightsPanel.svelte')} /></div>
       {:else if $routeID === 'replay'}
-        <div class="view"><ReplayPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/ReplayPanel.svelte')} /></div>
       {:else if $routeID === 'career'}
-        <div class="view"><CareerPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/CareerPanel.svelte')} /></div>
       {:else if $routeID === 'stats'}
-        <div class="view"><StatsPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/StatsPanel.svelte')} /></div>
       {:else if $routeID === 'range'}
-        <div class="view"><RangePanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/RangePanel.svelte')} /></div>
       {:else if $routeID === 'landings'}
-        <div class="view"><LandingPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/LandingPanel.svelte')} /></div>
       {:else if $routeID === 'checklists'}
-        <div class="view"><ChecklistsPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/ChecklistsPanel.svelte')} /></div>
       {:else if $routeID === 'mods'}
-        <div class="view"><ModsPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/ModsPanel.svelte')} /></div>
       {:else if $routeID === 'settings'}
-        <div class="view"><SettingsPanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/SettingsPanel.svelte')} /></div>
       {:else}
-        <div class="view"><AerodromePanel /></div>
+        <div class="view"><LazyPanel load={() => import('./lib/AerodromePanel.svelte')} /></div>
       {/if}
     </main>
   </div>
