@@ -4,12 +4,8 @@
    * behind one tab. Its inner sub-tabs are the modules installed on the DCS side,
    * the scripts and mods, backups and the debug log.
    */
-  import ModulesPanel from './ModulesPanel.svelte';
-  import InstallPanel from './InstallPanel.svelte';
-  import BackupPanel from './BackupPanel.svelte';
-  import DebugPanel from './DebugPanel.svelte';
-  import SyncPanel from './SyncPanel.svelte';
-  import MCPPanel from './MCPPanel.svelte';
+  import LazyPanel from './LazyPanel.svelte';
+
   import { t } from './i18n.js';
 
   // "install" first: it is the place to check what is set up on the DCS side.
@@ -34,17 +30,17 @@
 
   <div class="body">
     {#if section === 'install'}
-      <InstallPanel />
+      <LazyPanel load={() => import('./InstallPanel.svelte')} />
     {:else if section === 'modules'}
-      <ModulesPanel />
+      <LazyPanel load={() => import('./ModulesPanel.svelte')} />
     {:else if section === 'sync'}
-      <SyncPanel />
+      <LazyPanel load={() => import('./SyncPanel.svelte')} />
     {:else if section === 'mcp'}
-      <MCPPanel />
+      <LazyPanel load={() => import('./MCPPanel.svelte')} />
     {:else if section === 'backup'}
-      <BackupPanel />
+      <LazyPanel load={() => import('./BackupPanel.svelte')} />
     {:else if section === 'debug'}
-      <DebugPanel />
+      <LazyPanel load={() => import('./DebugPanel.svelte')} />
     {/if}
   </div>
 </section>
