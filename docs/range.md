@@ -148,11 +148,17 @@ One JSON object per datagram (maximum 64 KiB):
     "headingDeg": 271,
     "altReleaseM": 1150,
     "iasReleaseMs": 148,
+    "slantRangeM": 3200,
     "quality": "fair",
     "missionTimeS": 812.5
   }
 }
 ```
+
+`slantRangeM` is optional: it is the release-to-target distance, used to derive
+`mils` and `moa` (one mil = 3.43775 MOA) at read time. MOOSE RANGE does not
+provide it, so those fields stay zero for MOOSE passes; a source that does
+(native tracker) gets the angular error for free.
 
 Validation is shared by UDP and `POST /api/range/ingest`: one pass per
 datagram, `weaponKind` in `bomb|rocket|gun`, bounded coordinates, distances,

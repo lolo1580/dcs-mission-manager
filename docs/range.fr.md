@@ -149,11 +149,17 @@ Un objet JSON par datagramme (64 Kio maximum) :
     "headingDeg": 271,
     "altReleaseM": 1150,
     "iasReleaseMs": 148,
+    "slantRangeM": 3200,
     "quality": "fair",
     "missionTimeS": 812.5
   }
 }
 ```
+
+`slantRangeM` est optionnel : c'est la distance de largage à la cible, utilisée
+pour dériver `mils` et `moa` (1 mil = 3,43775 MOA) à la lecture. MOOSE RANGE ne
+la fournit pas, donc ces champs restent à zéro pour les passes MOOSE ; une
+source qui la fournit (traqueur natif) obtient l'erreur angulaire gratuitement.
 
 La validation est partagée par l'UDP et `POST /api/range/ingest` : une passe par
 datagramme, `weaponKind` dans `bomb|rocket|gun`, coordonnées/distances/altitudes

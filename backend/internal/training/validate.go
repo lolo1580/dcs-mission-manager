@@ -51,6 +51,7 @@ type PassPayload struct {
 	DiveAngleDeg float64 `json:"diveAngleDeg,omitempty"`
 	AltReleaseM  float64 `json:"altReleaseM,omitempty"`
 	IASReleaseMs float64 `json:"iasReleaseMs,omitempty"`
+	SlantRangeM  float64 `json:"slantRangeM,omitempty"`
 
 	Quality string `json:"quality,omitempty"`
 
@@ -302,6 +303,7 @@ func (e Envelope) ToPass(sessionID int64) model.RangePass {
 		DiveAngleDeg: p.DiveAngleDeg,
 		AltReleaseM:  p.AltReleaseM,
 		IASReleaseMs: p.IASReleaseMs,
+		SlantRangeM:  p.SlantRangeM,
 		Quality:      p.Quality,
 		RoundsFired:  p.RoundsFired,
 		RoundsHit:    p.RoundsHit,

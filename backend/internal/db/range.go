@@ -1,6 +1,7 @@
 package db
 
 import (
+	"math"
 	"time"
 
 	"dcsmanager/internal/model"
@@ -131,17 +132,17 @@ func (d *DB) SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePa
 	_, err := d.sql.Exec(
 		`INSERT INTO range_passes(session_id, seq, weapon_kind, weapon_name, aircraft, pilot_name,
 		   callsign, range_name, target_name, target_lat, target_lng, impact_lat, impact_lng,
-		   distance_m, bearing_deg, heading_deg, dive_angle_deg, alt_release_m, ias_release_ms,
+		   distance_m, bearing_deg, heading_deg, dive_angle_deg, alt_release_m, ias_release_ms, slant_range_m,
 		   quality, rounds_fired, rounds_hit, hit_pct, valid,
 		   ai_comment, ai_model, ai_tokens_in, ai_tokens_out, ai_latency_ms, ai_error,
 		   mission_time_s, real_ts, created_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(session_id, seq) DO NOTHING`,
 		sessionID, pass.Seq, pass.WeaponKind, pass.WeaponName, pass.Aircraft,
 		pass.PilotName, pass.Callsign, pass.RangeName, pass.TargetName,
 		pass.TargetLat, pass.TargetLng, pass.ImpactLat, pass.ImpactLng,
 		pass.DistanceM, pass.BearingDeg, pass.HeadingDeg, pass.DiveAngleDeg,
-		pass.AltReleaseM, pass.IASReleaseMs, pass.Quality,
+		pass.AltReleaseM, pass.IASReleaseMs, pass.SlantRangeM, pass.Quality,
 		pass.RoundsFired, pass.RoundsHit, pass.HitPct, boolInt(pass.Valid),
 		pass.AIComment, pass.AIModel, pass.AITokensIn, pass.AITokensOut, pass.AILatencyMs, pass.AIError,
 		pass.MissionTimeS, pass.RealTS, pass.CreatedAt,
@@ -163,7 +164,7 @@ func (d *DB) RangePasses(filter RangeFilter) ([]model.RangePass, error) {
 	                 COALESCE(p.range_name,''), COALESCE(p.target_name,''),
 	                 p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
 	                 p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
-	                 p.alt_release_m, p.ias_release_ms, COALESCE(p.quality,''),
+	                 p.alt_release_m, p.ias_release_ms, p.slant_range_m, COALESCE(p.quality,''),
 	                 p.rounds_fired, p.rounds_hit, p.hit_pct, p.valid,
 	                 COALESCE(p.ai_comment,''), COALESCE(p.ai_model,''),
 	                 p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
@@ -221,7 +222,7 @@ func (d *DB) RangePassesForSession(sessionID int64, limit int) ([]model.RangePas
 		        COALESCE(p.range_name,''), COALESCE(p.target_name,''),
 		        p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
 		        p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
-		        p.alt_release_m, p.ias_release_ms, COALESCE(p.quality,''),
+		        p.alt_release_m, p.ias_release_ms, p.slant_range_m, COALESCE(p.quality,''),
 		        p.rounds_fired, p.rounds_hit, p.hit_pct, p.valid,
 		        COALESCE(p.ai_comment,''), COALESCE(p.ai_model,''),
 		        p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
@@ -237,7 +238,7 @@ func (d *DB) rangePassBySeq(sessionID int64, seq int) (model.RangePass, error) {
 		        COALESCE(p.range_name,''), COALESCE(p.target_name,''),
 		        p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
 		        p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
-		        p.alt_release_m, p.ias_release_ms, COALESCE(p.quality,''),
+		        p.alt_release_m, p.ias_release_ms, p.slant_range_m, COALESCE(p.quality,''),
 		        p.rounds_fired, p.rounds_hit, p.hit_pct, p.valid,
 		        COALESCE(p.ai_comment,''), COALESCE(p.ai_model,''),
 		        p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
@@ -385,10 +386,15 @@ func scanRangePass(row interface{ Scan(...any) error }) (model.RangePass, error)
 		&p.Aircraft, &p.PilotName, &p.Callsign, &p.RangeName, &p.TargetName,
 		&p.TargetLat, &p.TargetLng, &p.ImpactLat, &p.ImpactLng,
 		&p.DistanceM, &p.BearingDeg, &p.HeadingDeg, &p.DiveAngleDeg,
-		&p.AltReleaseM, &p.IASReleaseMs, &p.Quality,
+		&p.AltReleaseM, &p.IASReleaseMs, &p.SlantRangeM, &p.Quality,
 		&p.RoundsFired, &p.RoundsHit, &p.HitPct, &p.Valid,
 		&p.AIComment, &p.AIModel, &p.AITokensIn, &p.AITokensOut, &p.AILatencyMs, &p.AIError,
 		&p.MissionTimeS, &p.RealTS, &p.CreatedAt)
+	if err == nil && p.SlantRangeM > 0 && p.DistanceM > 0 {
+		// Angular miss as seen from the release point. One mil is 3.43775 MOA.
+		p.Mils = math.Atan2(p.DistanceM, p.SlantRangeM) * 1000
+		p.MOA = p.Mils * 3.43775
+	}
 	return p, err
 }
 

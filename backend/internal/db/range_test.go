@@ -312,3 +312,37 @@ func TestRangePassesForMissionLinksByIDAndTime(t *testing.T) {
 		t.Fatalf("unrelated mission returned %d passes", len(passes))
 	}
 }
+
+// TestRangePassDerivesMilsFromSlantRange locks the angular error computation.
+// MOOSE does not provide the release range, so the fields stay zero there; a
+// source that does (native tracker, TITS bridge) gets mils and MOA for free.
+func TestRangePassDerivesMilsFromSlantRange(t *testing.T) {
+	d := openTemp(t)
+	session, err := d.SaveRangeSession(model.RangeSession{UID: "angles", StartedAt: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SaveRangePass(session.ID, model.RangePass{
+		Seq: 1, WeaponKind: "bomb", DistanceM: 10, SlantRangeM: 3000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	passes, err := d.RangePassesForSession(session.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(passes) != 1 {
+		t.Fatalf("passes = %d", len(passes))
+	}
+	got := passes[0]
+	wantMils := 3.3333
+	if got.SlantRangeM != 3000 {
+		t.Fatalf("slant range = %v", got.SlantRangeM)
+	}
+	if diff := got.Mils - wantMils; diff > 0.01 || diff < -0.01 {
+		t.Fatalf("mils = %v, want ~%v", got.Mils, wantMils)
+	}
+	if diff := got.MOA - wantMils*3.43775; diff > 0.05 || diff < -0.05 {
+		t.Fatalf("moa = %v", got.MOA)
+	}
+}

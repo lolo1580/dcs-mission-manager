@@ -285,13 +285,17 @@
                       {pass.weaponKind === 'gun' ? '-' : `${num(pass.distanceM, 0)} m`}
                     </td>
                     <td class="right">
-                      {num(pass.altReleaseM, 0)} m · {num((pass.iasReleaseMs || 0) * 1.94384, 0)} kt
+                      {num(pass.altReleaseM, 0)} m · {num((pass.iasReleaseMs || 0) * 1.94384, 0)} kt{#if pass.diveAngleDeg > 0} · {num(pass.diveAngleDeg, 0)}°{/if}
                     </td>
                     <td class="right">{pass.weaponKind === 'gun' ? '-' : `${clock(pass)} h`}</td>
                     <td class="right">
-                      {pass.weaponKind === 'gun'
-                        ? `${num(pass.roundsHit)}/${num(pass.roundsFired)} · ${num(pass.hitPct, 0)} %`
-                        : '—'}
+                      {#if pass.weaponKind === 'gun'}
+                        {num(pass.roundsHit)}/{num(pass.roundsFired)} · {num(pass.hitPct, 0)} %
+                      {:else if pass.mils}
+                        {num(pass.mils, 1)} mils
+                      {:else}
+                        -
+                      {/if}
                     </td>
                     <td><span class={`grade ${pass.quality}`}>{$t(QUALITY_KEY[pass.quality] ?? 'range.q.none')}</span></td>
                     <td class="ai" title={pass.aiComment || ''}>

@@ -410,6 +410,7 @@ CREATE TABLE IF NOT EXISTS range_passes (
 	dive_angle_deg  REAL NOT NULL DEFAULT 0,
 	alt_release_m   REAL NOT NULL DEFAULT 0,
 	ias_release_ms  REAL NOT NULL DEFAULT 0,
+	slant_range_m   REAL NOT NULL DEFAULT 0,
 	quality         TEXT NOT NULL DEFAULT '',
 	rounds_fired    INTEGER NOT NULL DEFAULT 0,
 	rounds_hit      INTEGER NOT NULL DEFAULT 0,
@@ -766,6 +767,7 @@ func (d *DB) migrations() error {
 	if d.tableExists("range_passes") {
 		for _, column := range []struct{ name, def string }{
 			{"valid", "INTEGER NOT NULL DEFAULT 1"},
+			{"slant_range_m", "REAL NOT NULL DEFAULT 0"},
 			{"ai_comment", "TEXT NOT NULL DEFAULT ''"},
 			{"ai_model", "TEXT NOT NULL DEFAULT ''"},
 			{"ai_tokens_in", "INTEGER NOT NULL DEFAULT 0"},

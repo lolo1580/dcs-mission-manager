@@ -51,6 +51,12 @@ type RangePass struct {
 	DiveAngleDeg float64 `json:"diveAngleDeg,omitempty"`
 	AltReleaseM  float64 `json:"altReleaseM"`
 	IASReleaseMs float64 `json:"iasReleaseMs"`
+	// SlantRangeM is the release-to-target distance when the scoring source
+	// provides it. MOOSE RANGE does not, so it stays 0 and Mils/MOA stay 0.
+	SlantRangeM float64 `json:"slantRangeM,omitempty"`
+	// Mils and MOA are derived at read time from DistanceM and SlantRangeM.
+	Mils float64 `json:"mils,omitempty"`
+	MOA  float64 `json:"moa,omitempty"`
 
 	Quality string `json:"quality,omitempty"`
 
