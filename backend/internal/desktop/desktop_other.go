@@ -15,6 +15,8 @@ func show(string) error {
 	return errors.New("a native window is only available on Windows")
 }
 
+func hideConsole() {}
+
 func notifyAlreadyRunning(url string) {
 	log.Printf("desktop: another instance is already running (%s)", url)
 }

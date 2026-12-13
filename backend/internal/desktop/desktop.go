@@ -26,6 +26,13 @@ import (
 // reported on screen and in the log, and if the WebView2 runtime is missing it
 // falls back to headless mode so the manager stays reachable from a browser.
 func Run() {
+	// The executable is a console program, so Windows gives it a console window
+	// even when it is launched from Explorer. The window is noise once the
+	// WebView is up, and it is not where errors are read (the log file is).
+	// Detach from it before anything writes to it; `serve` and the CLI modes do
+	// not call Run, so they keep their console.
+	hideConsole()
+
 	// A double-clicked executable has no console, so errors would vanish. Keep a
 	// log file next to the database; this is where "it does not start" gets an
 	// answer.

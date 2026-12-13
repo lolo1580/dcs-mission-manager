@@ -71,6 +71,17 @@ func show(url string) error {
 	return nil
 }
 
+// hideConsole detaches the GUI process from the console Windows created for it.
+// The log file keeps receiving everything; only the extra window disappears.
+func hideConsole() {
+	kernel32 := windows.NewLazySystemDLL("kernel32.dll")
+	getConsoleWindow := kernel32.NewProc("GetConsoleWindow")
+	freeConsole := kernel32.NewProc("FreeConsole")
+	if hwnd, _, _ := getConsoleWindow.Call(); hwnd != 0 {
+		_, _, _ = freeConsole.Call()
+	}
+}
+
 // notifyAlreadyRunning brings an existing window to the front, or tells the user
 // where the manager is when it is running headless. A second launch exits on
 // purpose and a double-click has no console to explain it.
