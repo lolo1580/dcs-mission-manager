@@ -36,6 +36,7 @@ import (
 	"dcsmanager/internal/dcsdata"
 	"dcsmanager/internal/dcsdir"
 	"dcsmanager/internal/debriefstore"
+	"dcsmanager/internal/exporter"
 	"dcsmanager/internal/debuglog"
 	"dcsmanager/internal/ingest"
 	"dcsmanager/internal/install"
@@ -415,6 +416,21 @@ func Run(onReady func(addr string)) error {
 			srv.SetRange(rangeListener)
 			go rangeListener.Serve(ctx, rangeConn)
 			log.Printf("range: listening on %s", cfg.RangeUDPAddr)
+		}
+	}
+
+	// ---- Native exporter: scored passes without MOOSE ---------------------
+	// The DCS exporter fills a queue in the mission state; the hook drains it
+	// and sends one batch per datagram on its own port. Stored in the same
+	// range tables, with source = "dcs-exporter".
+	if cfg.Mode != "server" && cfg.ExporterUDPEnabled && database != nil {
+		exporterConn, err := exporter.Listen(cfg.ExporterUDPAddr)
+		if err != nil {
+			log.Printf("exporter: disabled, listen on %s: %v", cfg.ExporterUDPAddr, err)
+		} else {
+			exporterListener := exporter.NewListener(database)
+			go exporterListener.Serve(ctx, exporterConn)
+			log.Printf("exporter: listening on %s", cfg.ExporterUDPAddr)
 		}
 	}
 

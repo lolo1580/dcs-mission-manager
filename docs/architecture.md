@@ -92,6 +92,7 @@ dcsmanager version
 | `internal/idgen` | Short random identifiers for stored documents |
 | `internal/auth` | Password hashing (Argon2id), session and API token primitives |
 | `internal/training` | MOOSE RANGE ingestion: validation, bounded queue, CEP and bias |
+| `internal/exporter` | Native exporter ingestion: batch validation, mission link, no MOOSE |
 | `internal/landing` | `S_EVENT_LAND` ingestion, touchdown scoring and history |
 | `internal/missiongen` | Playable `.miz` generator: project, airfield slot, range targets, optional MOOSE |
 | `internal/mcp` | MCP tools over stdio (`dcsmanager mcp`) and HTTP (`/api/mcp`) |

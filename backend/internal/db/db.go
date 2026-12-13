@@ -375,6 +375,7 @@ CREATE TABLE IF NOT EXISTS range_sessions (
 	pilot_name    TEXT NOT NULL DEFAULT '',
 	callsign      TEXT NOT NULL DEFAULT '',
 	training      INTEGER NOT NULL DEFAULT 0,
+	source        TEXT NOT NULL DEFAULT 'moose',
 	started_at    INTEGER NOT NULL,
 	ended_at      INTEGER,
 	notes         TEXT NOT NULL DEFAULT '',
@@ -408,6 +409,7 @@ CREATE TABLE IF NOT EXISTS range_passes (
 	bearing_deg     REAL NOT NULL DEFAULT 0,
 	heading_deg     REAL NOT NULL DEFAULT 0,
 	dive_angle_deg  REAL NOT NULL DEFAULT 0,
+	roll_deg        REAL NOT NULL DEFAULT 0,
 	alt_release_m   REAL NOT NULL DEFAULT 0,
 	ias_release_ms  REAL NOT NULL DEFAULT 0,
 	slant_range_m   REAL NOT NULL DEFAULT 0,
@@ -416,6 +418,8 @@ CREATE TABLE IF NOT EXISTS range_passes (
 	rounds_hit      INTEGER NOT NULL DEFAULT 0,
 	hit_pct         REAL NOT NULL DEFAULT 0,
 	valid           INTEGER NOT NULL DEFAULT 1,
+	target_health_start REAL NOT NULL DEFAULT 0,
+	target_health_end   REAL NOT NULL DEFAULT 0,
 	ai_comment      TEXT NOT NULL DEFAULT '',
 	ai_model        TEXT NOT NULL DEFAULT '',
 	ai_tokens_in    INTEGER NOT NULL DEFAULT 0,
@@ -758,6 +762,9 @@ func (d *DB) migrations() error {
 		if err := d.ensureColumn("range_sessions", "training", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 			return err
 		}
+		if err := d.ensureColumn("range_sessions", "source", "TEXT NOT NULL DEFAULT 'moose'"); err != nil {
+			return err
+		}
 	}
 	if d.tableExists("landing_scores") {
 		if err := d.ensureColumn("landing_scores", "training", "INTEGER NOT NULL DEFAULT 0"); err != nil {
@@ -768,6 +775,9 @@ func (d *DB) migrations() error {
 		for _, column := range []struct{ name, def string }{
 			{"valid", "INTEGER NOT NULL DEFAULT 1"},
 			{"slant_range_m", "REAL NOT NULL DEFAULT 0"},
+			{"roll_deg", "REAL NOT NULL DEFAULT 0"},
+			{"target_health_start", "REAL NOT NULL DEFAULT 0"},
+			{"target_health_end", "REAL NOT NULL DEFAULT 0"},
 			{"ai_comment", "TEXT NOT NULL DEFAULT ''"},
 			{"ai_model", "TEXT NOT NULL DEFAULT ''"},
 			{"ai_tokens_in", "INTEGER NOT NULL DEFAULT 0"},

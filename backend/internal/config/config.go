@@ -101,6 +101,11 @@ type Config struct {
 	RangeUDPAddr string
 	// RangeUDPEnabled toggles the training-range listener.
 	RangeUDPEnabled bool
+	// ExporterUDPAddr receives the native DCS exporter batches on their own
+	// port, so MOOSE and the exporter never share a stream.
+	ExporterUDPAddr string
+	// ExporterUDPEnabled toggles the native exporter listener.
+	ExporterUDPEnabled bool
 	// RangeAIComment enables one persisted LLM sentence per pass.
 	RangeAIComment bool
 	// LandingUDPAddr receives S_EVENT_LAND touchdown scores.
@@ -241,6 +246,8 @@ func Load() Config {
 
 		RangeUDPAddr:      env("DCSMANAGER_RANGE_UDP_ADDR", "127.0.0.1:5005"),
 		RangeUDPEnabled:   envBool("DCSMANAGER_RANGE_UDP_ENABLED", true),
+		ExporterUDPAddr:   env("DCSMANAGER_EXPORTER_UDP_ADDR", "127.0.0.1:5007"),
+		ExporterUDPEnabled: envBool("DCSMANAGER_EXPORTER_UDP_ENABLED", true),
 		RangeAIComment:    envBool("DCSMANAGER_RANGE_AI_COMMENT", true),
 		LandingUDPAddr:    env("DCSMANAGER_LANDING_UDP_ADDR", "127.0.0.1:5006"),
 		LandingUDPEnabled: envBool("DCSMANAGER_LANDING_UDP_ENABLED", true),
@@ -259,6 +266,7 @@ func Load() Config {
 		// The server container never receives DCS telemetry and has no sound
 		// card: range and landing ingestion are desktop-only.
 		cfg.RangeUDPEnabled = false
+		cfg.ExporterUDPEnabled = false
 		cfg.LandingUDPEnabled = false
 	}
 	if executable, err := os.Executable(); err == nil {

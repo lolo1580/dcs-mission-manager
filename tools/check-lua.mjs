@@ -52,7 +52,9 @@ const files = [
   'dcs-lua/Export.lua',
   'dcs-lua/Hooks/dcsmanager.lua',
   'dcs-lua/Hooks/dcsmanager-range.lua',
+  'dcs-lua/Hooks/dcsmanager-export.lua',
   'dcs-lua/Missions/dcsmanager-range.lua',
+  'dcs-lua/Missions/dcsmanager-export.lua',
 ];
 let failed = false;
 

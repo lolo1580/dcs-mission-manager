@@ -33,9 +33,9 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 	s.UpdatedAt = now
 
 	_, err := d.sql.Exec(
-		`INSERT INTO range_sessions(uid, mission_id, name, theatre, aircraft, pilot_name, callsign, training,
+		`INSERT INTO range_sessions(uid, mission_id, name, theatre, aircraft, pilot_name, callsign, training, source,
 		   started_at, ended_at, notes, owner_id, client_id, created_at, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(uid) DO UPDATE SET
 		   mission_id = COALESCE(excluded.mission_id, range_sessions.mission_id),
 		   name = CASE WHEN excluded.name = '' THEN range_sessions.name ELSE excluded.name END,
@@ -44,6 +44,7 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 		   pilot_name = CASE WHEN excluded.pilot_name = '' THEN range_sessions.pilot_name ELSE excluded.pilot_name END,
 		   callsign = CASE WHEN excluded.callsign = '' THEN range_sessions.callsign ELSE excluded.callsign END,
 		   training = CASE WHEN excluded.training <> 0 THEN 1 ELSE range_sessions.training END,
+		   source = CASE WHEN excluded.source = '' THEN range_sessions.source ELSE excluded.source END,
 		   started_at = CASE WHEN range_sessions.started_at = 0 OR excluded.started_at < range_sessions.started_at
 		                     THEN excluded.started_at ELSE range_sessions.started_at END,
 		   ended_at = CASE WHEN COALESCE(excluded.ended_at,0) > 0
@@ -55,7 +56,7 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 		   client_id = CASE WHEN excluded.client_id = '' THEN range_sessions.client_id ELSE excluded.client_id END,
 		   updated_at = excluded.updated_at`,
 		s.UID, nullInt(s.MissionID), s.Name, s.Theatre, s.Aircraft,
-		s.PilotName, s.Callsign, boolInt(s.Training), s.StartedAt, nullInt(s.EndedAt), s.Notes,
+		s.PilotName, s.Callsign, boolInt(s.Training), s.Source, s.StartedAt, nullInt(s.EndedAt), s.Notes,
 		nullID(s.OwnerID), s.ClientID, s.CreatedAt, s.UpdatedAt,
 	)
 	if err != nil {
@@ -68,7 +69,7 @@ func (d *DB) SaveRangeSession(s model.RangeSession) (model.RangeSession, error) 
 func (d *DB) RangeSessionByUID(uid string) (model.RangeSession, error) {
 	return scanRangeSession(d.sql.QueryRow(
 		`SELECT id, uid, COALESCE(mission_id,0), COALESCE(name,''), COALESCE(theatre,''),
-		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''), COALESCE(training,0),
+		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''), COALESCE(training,0), COALESCE(source,'moose'),
 		        started_at, COALESCE(ended_at,0),
 		        COALESCE(notes,''), COALESCE(owner_id,0), COALESCE(client_id,''),
 		        created_at, updated_at
@@ -85,7 +86,7 @@ func (d *DB) RangeSessions(limit, offset int) ([]model.RangeSession, error) {
 	}
 	rows, err := d.sql.Query(
 		`SELECT s.id, s.uid, COALESCE(s.mission_id,0), COALESCE(s.name,''), COALESCE(s.theatre,''),
-		        COALESCE(s.aircraft,''), COALESCE(s.pilot_name,''), COALESCE(s.callsign,''), COALESCE(s.training,0),
+		        COALESCE(s.aircraft,''), COALESCE(s.pilot_name,''), COALESCE(s.callsign,''), COALESCE(s.training,0), COALESCE(s.source,'moose'),
 		        s.started_at, COALESCE(s.ended_at,0),
 		        COALESCE(s.notes,''), COALESCE(s.owner_id,0), COALESCE(s.client_id,''),
 		        s.created_at, s.updated_at, COUNT(p.id)
@@ -102,7 +103,7 @@ func (d *DB) RangeSessions(limit, offset int) ([]model.RangeSession, error) {
 	for rows.Next() {
 		var s model.RangeSession
 		if err := rows.Scan(&s.ID, &s.UID, &s.MissionID, &s.Name, &s.Theatre, &s.Aircraft,
-			&s.PilotName, &s.Callsign, &s.Training, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
+			&s.PilotName, &s.Callsign, &s.Training, &s.Source, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
 			&s.CreatedAt, &s.UpdatedAt, &s.PassCount); err != nil {
 			return nil, err
 		}
@@ -132,17 +133,17 @@ func (d *DB) SaveRangePass(sessionID int64, pass model.RangePass) (model.RangePa
 	_, err := d.sql.Exec(
 		`INSERT INTO range_passes(session_id, seq, weapon_kind, weapon_name, aircraft, pilot_name,
 		   callsign, range_name, target_name, target_lat, target_lng, impact_lat, impact_lng,
-		   distance_m, bearing_deg, heading_deg, dive_angle_deg, alt_release_m, ias_release_ms, slant_range_m,
+		   distance_m, bearing_deg, heading_deg, dive_angle_deg, alt_release_m, ias_release_ms, slant_range_m, roll_deg, target_health_start, target_health_end,
 		   quality, rounds_fired, rounds_hit, hit_pct, valid,
 		   ai_comment, ai_model, ai_tokens_in, ai_tokens_out, ai_latency_ms, ai_error,
 		   mission_time_s, real_ts, created_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(session_id, seq) DO NOTHING`,
 		sessionID, pass.Seq, pass.WeaponKind, pass.WeaponName, pass.Aircraft,
 		pass.PilotName, pass.Callsign, pass.RangeName, pass.TargetName,
 		pass.TargetLat, pass.TargetLng, pass.ImpactLat, pass.ImpactLng,
 		pass.DistanceM, pass.BearingDeg, pass.HeadingDeg, pass.DiveAngleDeg,
-		pass.AltReleaseM, pass.IASReleaseMs, pass.SlantRangeM, pass.Quality,
+		pass.AltReleaseM, pass.IASReleaseMs, pass.SlantRangeM, pass.RollDeg, pass.TargetHealthStart, pass.TargetHealthEnd, pass.Quality,
 		pass.RoundsFired, pass.RoundsHit, pass.HitPct, boolInt(pass.Valid),
 		pass.AIComment, pass.AIModel, pass.AITokensIn, pass.AITokensOut, pass.AILatencyMs, pass.AIError,
 		pass.MissionTimeS, pass.RealTS, pass.CreatedAt,
@@ -164,7 +165,7 @@ func (d *DB) RangePasses(filter RangeFilter) ([]model.RangePass, error) {
 	                 COALESCE(p.range_name,''), COALESCE(p.target_name,''),
 	                 p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
 	                 p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
-	                 p.alt_release_m, p.ias_release_ms, p.slant_range_m, COALESCE(p.quality,''),
+	                 p.alt_release_m, p.ias_release_ms, p.slant_range_m, p.roll_deg, p.target_health_start, p.target_health_end, COALESCE(p.quality,''),
 	                 p.rounds_fired, p.rounds_hit, p.hit_pct, p.valid,
 	                 COALESCE(p.ai_comment,''), COALESCE(p.ai_model,''),
 	                 p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
@@ -222,7 +223,7 @@ func (d *DB) RangePassesForSession(sessionID int64, limit int) ([]model.RangePas
 		        COALESCE(p.range_name,''), COALESCE(p.target_name,''),
 		        p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
 		        p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
-		        p.alt_release_m, p.ias_release_ms, p.slant_range_m, COALESCE(p.quality,''),
+		        p.alt_release_m, p.ias_release_ms, p.slant_range_m, p.roll_deg, p.target_health_start, p.target_health_end, COALESCE(p.quality,''),
 		        p.rounds_fired, p.rounds_hit, p.hit_pct, p.valid,
 		        COALESCE(p.ai_comment,''), COALESCE(p.ai_model,''),
 		        p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
@@ -238,7 +239,7 @@ func (d *DB) rangePassBySeq(sessionID int64, seq int) (model.RangePass, error) {
 		        COALESCE(p.range_name,''), COALESCE(p.target_name,''),
 		        p.target_lat, p.target_lng, p.impact_lat, p.impact_lng,
 		        p.distance_m, p.bearing_deg, p.heading_deg, p.dive_angle_deg,
-		        p.alt_release_m, p.ias_release_ms, p.slant_range_m, COALESCE(p.quality,''),
+		        p.alt_release_m, p.ias_release_ms, p.slant_range_m, p.roll_deg, p.target_health_start, p.target_health_end, COALESCE(p.quality,''),
 		        p.rounds_fired, p.rounds_hit, p.hit_pct, p.valid,
 		        COALESCE(p.ai_comment,''), COALESCE(p.ai_model,''),
 		        p.ai_tokens_in, p.ai_tokens_out, p.ai_latency_ms, COALESCE(p.ai_error,''),
@@ -298,7 +299,7 @@ type PurgeRangeResult struct {
 func (d *DB) LatestRangeSession() (model.RangeSession, error) {
 	return scanRangeSession(d.sql.QueryRow(
 		`SELECT id, uid, COALESCE(mission_id,0), COALESCE(name,''), COALESCE(theatre,''),
-		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''), COALESCE(training,0),
+		        COALESCE(aircraft,''), COALESCE(pilot_name,''), COALESCE(callsign,''), COALESCE(training,0), COALESCE(source,'moose'),
 		        started_at, COALESCE(ended_at,0),
 		        COALESCE(notes,''), COALESCE(owner_id,0), COALESCE(client_id,''),
 		        created_at, updated_at
@@ -375,7 +376,7 @@ func (d *DB) queryRangePasses(query string, args ...any) ([]model.RangePass, err
 func scanRangeSession(row interface{ Scan(...any) error }) (model.RangeSession, error) {
 	var s model.RangeSession
 	err := row.Scan(&s.ID, &s.UID, &s.MissionID, &s.Name, &s.Theatre, &s.Aircraft,
-		&s.PilotName, &s.Callsign, &s.Training, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
+		&s.PilotName, &s.Callsign, &s.Training, &s.Source, &s.StartedAt, &s.EndedAt, &s.Notes, &s.OwnerID, &s.ClientID,
 		&s.CreatedAt, &s.UpdatedAt)
 	return s, err
 }
@@ -386,7 +387,7 @@ func scanRangePass(row interface{ Scan(...any) error }) (model.RangePass, error)
 		&p.Aircraft, &p.PilotName, &p.Callsign, &p.RangeName, &p.TargetName,
 		&p.TargetLat, &p.TargetLng, &p.ImpactLat, &p.ImpactLng,
 		&p.DistanceM, &p.BearingDeg, &p.HeadingDeg, &p.DiveAngleDeg,
-		&p.AltReleaseM, &p.IASReleaseMs, &p.SlantRangeM, &p.Quality,
+		&p.AltReleaseM, &p.IASReleaseMs, &p.SlantRangeM, &p.RollDeg, &p.TargetHealthStart, &p.TargetHealthEnd, &p.Quality,
 		&p.RoundsFired, &p.RoundsHit, &p.HitPct, &p.Valid,
 		&p.AIComment, &p.AIModel, &p.AITokensIn, &p.AITokensOut, &p.AILatencyMs, &p.AIError,
 		&p.MissionTimeS, &p.RealTS, &p.CreatedAt)

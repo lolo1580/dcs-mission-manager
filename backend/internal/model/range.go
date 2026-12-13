@@ -11,6 +11,8 @@ type RangeSession struct {
 	Aircraft  string `json:"aircraft,omitempty"`
 	PilotName string `json:"pilot,omitempty"`
 	Callsign  string `json:"callsign,omitempty"`
+	// Source is the scoring source: "moose" (RANGE hook) or "dcs-exporter".
+	Source string `json:"source,omitempty"`
 	// Training is true when the DCS mission was flagged as training (explicit
 	// DCSM_TRAINING flag or a name in the training mission list).
 	Training  bool   `json:"training,omitempty"`
@@ -49,8 +51,13 @@ type RangePass struct {
 	BearingDeg   float64 `json:"bearingDeg"`
 	HeadingDeg   float64 `json:"headingDeg"`
 	DiveAngleDeg float64 `json:"diveAngleDeg,omitempty"`
+	RollDeg      float64 `json:"rollDeg,omitempty"`
 	AltReleaseM  float64 `json:"altReleaseM"`
 	IASReleaseMs float64 `json:"iasReleaseMs"`
+	// Target health before and after the pass, when the source reports it
+	// (BDA). Zero means unknown.
+	TargetHealthStart float64 `json:"targetHealthStart,omitempty"`
+	TargetHealthEnd   float64 `json:"targetHealthEnd,omitempty"`
 	// SlantRangeM is the release-to-target distance when the scoring source
 	// provides it. MOOSE RANGE does not, so it stays 0 and Mils/MOA stay 0.
 	SlantRangeM float64 `json:"slantRangeM,omitempty"`

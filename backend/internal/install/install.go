@@ -48,8 +48,11 @@ func DefaultTargets() []Target {
 		{Source: "Export.lua", DestRel: filepath.Join("Scripts", "Export.lua"), NeedsBlock: true},
 		{Source: filepath.Join("Hooks", "dcsmanager.lua"), DestRel: filepath.Join("Scripts", "Hooks", "dcsmanager.lua"), NeedsBlock: false},
 		{Source: filepath.Join("Hooks", "dcsmanager-range.lua"), DestRel: filepath.Join("Scripts", "Hooks", "dcsmanager-range.lua"), NeedsBlock: false},
+		{Source: filepath.Join("Hooks", "dcsmanager-export.lua"), DestRel: filepath.Join("Scripts", "Hooks", "dcsmanager-export.lua"), NeedsBlock: false},
+		{Source: filepath.Join("Missions", "dcsmanager-export.lua"), DestRel: filepath.Join("Scripts", "DCSManager", "dcsmanager-export.lua"), NeedsBlock: false},
 		{Source: filepath.Join("Config", "dcsmanager.cfg"), DestRel: filepath.Join("Config", "dcsmanager.cfg"), NeedsBlock: false},
 		{Source: filepath.Join("Config", "dcsmanager-range.cfg"), DestRel: filepath.Join("Config", "dcsmanager-range.cfg"), PreserveIfExists: true},
+		{Source: filepath.Join("Config", "dcsmanager-export.cfg"), DestRel: filepath.Join("Config", "dcsmanager-export.cfg"), PreserveIfExists: true},
 	}
 }
 
@@ -471,6 +474,8 @@ func (in *Installer) Uninstall() ([]Result, error) {
 	for _, rel := range []string{
 		filepath.Join("Scripts", "Hooks", "dcsmanager.lua"),
 		filepath.Join("Scripts", "Hooks", "dcsmanager-range.lua"),
+		filepath.Join("Scripts", "Hooks", "dcsmanager-export.lua"),
+		filepath.Join("Scripts", "DCSManager", "dcsmanager-export.lua"),
 	} {
 		path := filepath.Join(in.SavedGames, rel)
 		if _, err := os.Stat(path); err == nil {

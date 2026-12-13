@@ -169,6 +169,35 @@ payload invalide est compté et journalisé, sans jamais faire tomber le listene
 La session est upsertée par `uid` ; la passe est unique sur `(session_id, seq)`,
 donc les retransmissions sont idempotentes.
 
+## Exportateur natif (sans MOOSE)
+
+`dcs-lua/Missions/dcsmanager-export.lua` note les passes bombes, roquettes et
+canon à partir des événements DCS, sans MOOSE ni MIST. L'état de mission ne peut
+pas ouvrir de socket : il sérialise chaque passe et appelle
+`DCSM_EXPORT_SEND(json)`, exposé par `Hooks/dcsmanager-export.lua` ; le hook
+envoie un lot JSON à `DCSMANAGER_EXPORTER_UDP_ADDR` (défaut
+`127.0.0.1:5007`).
+
+Mise en place :
+
+1. `dcsmanager install-lua` installe le hook, sa config et une copie du script
+   de mission dans `Scripts/DCSManager/dcsmanager-export.lua`.
+2. Dans la mission, ajouter un trigger **MISSION START → DO SCRIPT FILE** vers
+   ce fichier.
+3. Optionnel : renseigner `DCSM_EXPORT_CONFIG.targets` avant le trigger pour
+   mesurer un tir raté contre une liste de cibles connues. Sans cela, la cible
+   est l'objet réellement touché ; une passe sans impact n'a pas de distance.
+4. Activer l'écouteur du manager (`DCSMANAGER_EXPORTER_UDP_ENABLED=true`,
+   défaut).
+
+Ne pas faire tourner MOOSE RANGE et l'exportateur dans la même mission : deux
+sources noteraient la même passe. L'exportateur écrit dans les mêmes tables avec
+`source = "dcs-exporter"`.
+
+> L'exportateur est un prototype. Il doit être validé en mission réelle (une
+> passe Mk-82 et une rafale canon sur des cibles connues) avant d'être présenté
+> comme une source de scoring.
+
 ## Auto-test sans DCS
 
 `POST /api/range/simulate` injecte une passe bombe, roquette ou canon :

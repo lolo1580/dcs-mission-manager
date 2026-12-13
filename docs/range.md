@@ -169,8 +169,34 @@ never crash the listener.
 The session is upserted by `uid`; the pass is unique on `(session_id, seq)`, so
 retransmissions are idempotent.
 
-## Auto-test without DCS
+## Native exporter (no MOOSE)
 
+`dcs-lua/Missions/dcsmanager-export.lua` scores bombing, rocket and gun passes
+from DCS events, without MOOSE or MIST. The mission state cannot open a socket,
+so it serialises each pass and calls `DCSM_EXPORT_SEND(json)`, exposed by
+`Hooks/dcsmanager-export.lua`; the hook sends one JSON batch to
+`DCSMANAGER_EXPORTER_UDP_ADDR` (default `127.0.0.1:5007`).
+
+Setup:
+
+1. `dcsmanager install-lua` installs the hook, its config and a copy of the
+   mission script under `Scripts/DCSManager/dcsmanager-export.lua`.
+2. In the mission, add a **MISSION START → DO SCRIPT FILE** trigger pointing at
+   that file.
+3. Optional: set `DCSM_EXPORT_CONFIG.targets` before the trigger so a miss is
+   measured against a known target list. Without it, the nearest target is the
+   object actually hit; a pass with no hit has no distance.
+4. Enable the manager listener (`DCSMANAGER_EXPORTER_UDP_ENABLED=true`, default).
+
+Do not run MOOSE RANGE and the exporter in the same mission: two sources would
+score the same pass. The exporter stores in the same tables with
+`source = "dcs-exporter"`.
+
+> The exporter is a prototype. It must be validated in a real mission (one
+> Mk-82 pass and one gun burst against known targets) before being advertised as
+> a scoring source.
+
+## Auto-test without DCS
 `POST /api/range/simulate` injects a bomb, rocket or gun pass:
 
 ```json

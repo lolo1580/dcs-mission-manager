@@ -209,6 +209,8 @@ compatibility) with sensible defaults. None of them is required for a normal ins
 | `DCSMANAGER_UDP_ADDR` | `127.0.0.1:7776` | UDP listening address (unit telemetry). Not 7778: **DCS-BIOS owns that port**, and the two are meant to run together |
 | `DCSMANAGER_TCP_ADDR` | `127.0.0.1:7779` | TCP listening address (events + commands) |
 | `DCSMANAGER_RANGE_UDP_ADDR` | `127.0.0.1:5005` | UDP listening address for MOOSE `RANGE` passes (desktop only) |
+| `DCSMANAGER_EXPORTER_UDP_ADDR` | `127.0.0.1:5007` | UDP address for the native exporter, no MOOSE required (desktop only) |
+| `DCSMANAGER_EXPORTER_UDP_ENABLED` | `true` | Enable the native exporter listener |
 | `DCSMANAGER_LANDING_UDP_ADDR` | `127.0.0.1:5006` | UDP listening address for `S_EVENT_LAND` touchdowns (desktop only) |
 | `DCSMANAGER_LANDING_UDP_ENABLED` | `true` | Enable the landing listener (forced off in server mode) |
 | `DCSMANAGER_MOOSE_LUA` | *(empty)* | MOOSE.lua embedded into generated training missions; empty disables range scoring in them |
