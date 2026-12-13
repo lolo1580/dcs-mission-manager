@@ -65,7 +65,6 @@ func TestLandingSimulateIsPurged(t *testing.T) {
 	var body struct {
 		OK      bool          `json:"ok"`
 		Landing model.Landing `json:"landing"`
-		Phrase  string        `json:"phrase"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)

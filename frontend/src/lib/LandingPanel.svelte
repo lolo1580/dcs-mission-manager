@@ -116,8 +116,11 @@
           <button class="primary" on:click={() => simulateLanding()} disabled={$landingSimulating}>
             {$landingSimulating ? $t('landing.simulating') : $t('landing.simulate')}
           </button>
-          {#if $landingSimulation}
-            <p class="ok">{$landingSimulation.phrase}</p>
+          {#if $landingSimulation?.landing}
+            <p class="ok">{$t('landing.simulated', {
+              score: $landingSimulation.landing.score,
+              grade: $t(gradeKey($landingSimulation.landing.grade)),
+            })}</p>
           {/if}
         </section>
       </div>
