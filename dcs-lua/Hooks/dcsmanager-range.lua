@@ -2,9 +2,7 @@
   DCS Manager - training range hook
   ---------------------------------------------------------------------------
   Scores bombing, rocket and strafing passes with MOOSE RANGE and sends one
-  JSON envelope per pass to the DCS Manager backend over UDP. The same hook
-  also reports S_EVENT_LAND touchdowns on a second port, even when the range
-  is disabled; no MOOSE mission is required for that part.
+  JSON envelope per pass to the DCS Manager backend over UDP.
 
   Install: Saved Games\DCS\Scripts\Hooks\dcsmanager-range.lua
   Config : Saved Games\DCS\Config\dcsmanager-range.cfg
